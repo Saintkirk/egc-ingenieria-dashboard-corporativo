@@ -902,3 +902,57 @@ body :where(h1, h2, h3, h4, h5, h6, p, a, button, input, select, textarea, label
   .requirements-list { grid-template-columns: 1fr; }
   .advance-cell { min-width: 0; }
 }
+
+
+/* Login empresarial · flujo de identificación por perfil */
+.login-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-bottom: 22px;
+  padding: 7px 10px;
+  border: 1px solid #c9d2ee;
+  border-radius: 999px;
+  background: #f4f6ff;
+  color: var(--egc-blue);
+  font-size: 11px;
+  font-weight: 750;
+}
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #2e9b70; box-shadow: 0 0 0 4px #dcefe7; }
+.login-step { animation: login-step-in .28s var(--ease) both; }
+.step-heading { display: flex; align-items: center; gap: 11px; margin-bottom: 13px; }
+.step-heading > span { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: var(--egc-blue); color: #fff; font-size: 10px; font-weight: 800; }
+.step-heading b, .step-heading small { display: block; }
+.step-heading b { color: var(--egc-navy); font-size: 13px; }
+.step-heading small { margin-top: 3px; color: var(--egc-gray); font-size: 11px; }
+.profile-card { padding: 0; overflow: hidden; }
+.profile-card-select { display: flex; height: 100%; flex-direction: column; padding: 18px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.profile-card-select:focus-visible { outline: 3px solid rgba(12, 28, 140, .25); outline-offset: -3px; }
+.profile-card.is-selected { border-color: var(--egc-blue); box-shadow: 0 0 0 3px rgba(12, 28, 140, .1), 0 12px 28px rgba(12, 28, 140, .1); }
+.profile-card-cta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 13px; border-top: 1px solid var(--egc-line); color: var(--egc-blue); font-size: 12px; font-weight: 800; }
+.login-form { animation: login-step-in .28s var(--ease) both; }
+.login-form[hidden], .login-step[hidden] { display: none; }
+.login-change { margin-left: auto; border: 0; background: transparent; color: var(--egc-blue); font-size: 11px; font-weight: 800; cursor: pointer; text-decoration: underline; }
+.selected-profile { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; padding: 11px 12px; border: 1px solid #d5dbef; border-radius: 7px; background: #f7f8fd; }
+.selected-profile b, .selected-profile small { display: block; }
+.selected-profile b { color: var(--egc-navy); font-size: 13px; }
+.selected-profile small { margin-top: 3px; color: var(--egc-gray); font-size: 11px; }
+.field-label { display: block; margin: 13px 0 6px; color: var(--egc-ink); font-size: 12px; font-weight: 800; }
+.password-field { position: relative; }
+.password-field .in { padding-right: 82px; }
+.password-toggle { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); border: 0; background: transparent; color: var(--egc-blue); font-size: 11px; font-weight: 800; cursor: pointer; }
+.field-hint { margin: 8px 0 0; color: var(--egc-gray); font-size: 11px; line-height: 1.5; }
+.login-error { margin: 12px 0 0; padding: 9px 10px; border: 1px solid #e4b9bd; border-radius: 6px; background: #fff4f4; color: #8b2028; font-size: 11px; line-height: 1.45; }
+.login-submit { margin-top: 18px; }
+.login-assurance { display: flex; align-items: flex-start; gap: 9px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--egc-line); }
+.login-assurance > span { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: #e1f2e9; color: #21734d; font-size: 12px; font-weight: 800; }
+.login-assurance b, .login-assurance small { display: block; }
+.login-assurance b { color: var(--egc-ink); font-size: 11px; }
+.login-assurance small { margin-top: 3px; color: var(--egc-gray); font-size: 11px; }
+@keyframes login-step-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 760px) {
+  .login-status { margin-bottom: 18px; }
+  .step-heading { align-items: flex-start; }
+  .login-change { padding-top: 4px; }
+}

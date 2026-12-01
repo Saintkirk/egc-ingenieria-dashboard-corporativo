@@ -62,6 +62,12 @@ const leerRol = () => { try { return localStorage.getItem(CLAVE_ROL); } catch { 
 const guardarRol = rol => { try { localStorage.setItem(CLAVE_ROL, rol); } catch { /* sin almacenamiento */ } };
 const borrarRol = () => { try { localStorage.removeItem(CLAVE_ROL); } catch { /* sin almacenamiento */ } };
 
+export function iniciarSesionDemo(rol) {
+  if (!Object.hasOwn(ROLES, rol)) return false;
+  guardarRol(rol);
+  return true;
+}
+
 export function resolverSesion(ruta) {
   const permitidos = PANTALLAS[ruta];
   if (!permitidos) {
