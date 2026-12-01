@@ -17,7 +17,9 @@ function tarjeta(s, rol) {
     ? `<p class="flow-blocked text-sm mt-1"><b>Avance bloqueado:</b> ${esc(bloqueo)}</p>`
     : puede ? '' : `<p class="text-sm text-muted mt-1">${
     s.estado === 5 ? 'Plano enlazado. El jefe de área registra la entrega.' : 'En revisión: sin acciones pendientes para ti.'}</p>`;
-  const acciones = `<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
+  const visitaFallida = rol === 'terreno' && s.estado === 1
+    ? '<button class="btn g" type="button" data-accion="visita_fallida">Registrar visita fallida</button>' : '';
+  const acciones = `<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
   return `
       <article class="card" data-sitio="${esc(s.id)}">
         <div class="card-heading"><b>${esc(s.id)} · ${esc(s.nombre)}</b>${chip(s.estado)}</div>
@@ -42,7 +44,8 @@ function iniciar(rol, filtro, vacio) {
     const boton = e.target.closest('[data-accion]');
     if (!boton) return;
     const id = boton.closest('[data-sitio]').dataset.sitio;
-    const r = aplicarAccion(id, boton.dataset.accion, rol);
+    const datos = boton.dataset.accion === 'visita_fallida' ? { motivo: window.prompt('Indica el motivo de la visita fallida:')?.trim() } : {};
+    const r = aplicarAccion(id, boton.dataset.accion, rol, datos);
     if (!r.ok) { avisoRechazo(r.error, ROLES[rol].etiqueta); return; }
     pintar(id);
     avisoTransicion(r, ROLES[rol].etiqueta);
@@ -52,12 +55,12 @@ function iniciar(rol, filtro, vacio) {
 
 export const initTerrenoFlow = rol => iniciar(
   rol,
-  s => s.equipo === ACTORES.terreno && s.estado >= 1 && s.estado <= 3,
+  s => s.equipo === ACTORES.terreno && ((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno')),
   'No tienes visitas programadas esta semana.'
 );
 
 export const initDibujanteFlow = rol => iniciar(
   rol,
-  s => s.dibujante === ACTORES.dibujante && s.estado >= 4 && s.estado <= 5,
+  s => s.dibujante === ACTORES.dibujante && ((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'plano')),
   'No tienes planos asignados por ahora.'
 );

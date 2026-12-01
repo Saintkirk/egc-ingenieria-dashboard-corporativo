@@ -20,11 +20,11 @@
 
       <main class="content">
         <div class="card filtros">
-          <div><b style="font-size:20px">0</b><br>listos para revisar</div>
-          <div><b style="font-size:20px">3</b><br>con requisitos pendientes</div>
+          <div><b style="font-size:20px">0</b><br>en revisión</div>
+          <div><b style="font-size:20px">3</b><br>en corrección / pendientes</div>
           <div style="flex:1"></div>
           <div style="font-size:12px;color:#52606d;max-width:360px">
-            Solo aparecen como «listos» los sitios con informe, croquis y plano cargados. No hace falta preguntar a terreno ni a dibujantes.
+            Solo aparecen en «En revisión» cuando los entregables exigidos por el tipo de visita están completos. Las observaciones se derivan a terreno, dibujante o al mismo revisor.
           </div>
         </div>
 
@@ -33,7 +33,7 @@
             <tr>
               <th>Sitio</th>
               <th class="hm">Cliente</th>
-              <th>Contenido</th>
+              <th>Entregables y estado</th>
               <th>Completitud</th>
               <th>Acción</th>
             </tr>
@@ -42,22 +42,22 @@
             <tr>
               <td><b>0388</b> · Lomas Norte</td>
               <td class="hm">WOM</td>
-              <td>Fotografías, croquis e informe · plano pendiente</td>
-              <td>75 %</td>
+              <td>PN y FM · evidencias completas</td>
+              <td>En revisión</td>
               <td><a class="btn" href="#resultado-revision">Verificar requisitos</a></td>
             </tr>
             <tr>
               <td><b>0431</b> · Valle Sur</td>
               <td class="hm">Entel</td>
-              <td>Fotografías, croquis e informe · plano pendiente</td>
-              <td>75 %</td>
+              <td>PN pendiente · evidencias completas</td>
+              <td>En dibujo</td>
               <td><a class="btn" href="#resultado-revision">Verificar requisitos</a></td>
             </tr>
             <tr>
               <td><b>0377</b> · Pampa Alta</td>
               <td class="hm">WOM</td>
-              <td>Faltan fotografías, croquis e informe</td>
-              <td>25 %</td>
+              <td>LVES · evidencias pendientes</td>
+              <td>Visitado</td>
               <td class="waiting">Esperando terreno</td>
             </tr>
           </tbody>
@@ -68,6 +68,9 @@
           <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
             <a class="btn ok" href="#resultado-revision">Aprobar</a>
             <a class="btn g" href="#resultado-revision">Registrar observación</a>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px">Destino
+              <select class="in" id="destino-observacion"><option value="terreno">Terreno · informe / fotos</option><option value="plano">Dibujante · PN</option><option value="revisor">Mismo revisor · criterio</option></select>
+            </label>
             <div class="in" style="flex:1;min-width:200px">Comentario: el croquis no coincide con el informe en el acceso&hellip;</div>
           </div>
         </div>

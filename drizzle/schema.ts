@@ -27,7 +27,8 @@ export type InsertUser = typeof users.$inferInsert;
 
 export const sites = mysqlTable("sites", {
   id: int("id").autoincrement().primaryKey(),
-  codigoSubtel: varchar("codigoSubtel", { length: 10 }).notNull().unique(),
+  // El mismo nemónico puede repetirse entre clientes, alternativas o intentos.
+  codigoSubtel: varchar("codigoSubtel", { length: 10 }).notNull(),
   nombre: varchar("nombre", { length: 100 }).notNull(),
   cliente: varchar("cliente", { length: 80 }).notNull(),
   tipo: varchar("tipo", { length: 60 }).notNull(),

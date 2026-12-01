@@ -3,19 +3,23 @@ import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "./db";
 import { siteFiles, siteHistory, sites } from "../drizzle/schema";
 
-export const ESTADOS = ["Recibido", "Visita programada", "Visitado", "Informe cargado", "En dibujo", "Plano listo", "En revisión", "Aprobado", "Entregado", "Facturado"] as const;
+export const ESTADOS = ["Recibido", "Visita programada", "Visitado", "Evidencias completas", "En dibujo", "Plano listo", "En revisión", "En corrección", "Aprobado interno", "Entregado", "Con observaciones del cliente", "Aprobado por el cliente", "Facturado", "Anulado", "Visita fallida"] as const;
 const stateIndex = new Map(ESTADOS.map((estado, index) => [estado.toLowerCase().replaceAll(" ", "_"), index]));
 stateIndex.set("en_revision", 6);
+stateIndex.set("informe_cargado", 3);
+stateIndex.set("aprobado", 8);
+stateIndex.set("entregado", 9);
+stateIndex.set("facturado", 12);
 const ACTORES: Record<string, string> = { jefe: "Jefe de área", terreno: "Equipo A", dibujante: "Dibujante 2", revisor: "Revisor" };
-const fileKinds = ["fotografias", "croquis", "informe", "plano"] as const;
+const fileKinds = ["fotografias", "croquis", "informe", "plano", "fotomontaje"] as const;
 type Role = keyof typeof ACTORES;
 
 const seedSites = [
-  { codigoSubtel: "0412", nombre: "Cerro Alegre", cliente: "Entel", tipo: "Proyección", comuna: "Valparaíso · Valparaíso", latitud: -33.0458, longitud: -71.6197, elevacion: 118, visitaProgramada: "2026-11-28", plazo: "28-11-2026", estado: "visita_programada", equipo: "Equipo A", responsable: "Equipo A", atraso: 0 },
-  { codigoSubtel: "0388", nombre: "Lomas Norte", cliente: "WOM", tipo: "Levantamiento estructural", comuna: "Quilicura · Metropolitana", latitud: -33.3662, longitud: -70.7351, elevacion: 612, visitaProgramada: "2026-11-27", plazo: "25-11-2026", estado: "informe_cargado", equipo: "Equipo A", responsable: "Revisor", atraso: 1 },
-  { codigoSubtel: "0431", nombre: "Valle Sur", cliente: "Entel", tipo: "Levantamiento fotográfico", comuna: "Maipú · Metropolitana", latitud: -33.5104, longitud: -70.7528, elevacion: 486, visitaProgramada: "2026-11-30", plazo: "30-11-2026", estado: "en_dibujo", equipo: "Equipo B", responsable: "Dibujante 2", dibujante: "Dibujante 2", atraso: 0 },
-  { codigoSubtel: "0377", nombre: "Pampa Alta", cliente: "WOM", tipo: "Proyección", comuna: "Calama · Antofagasta", latitud: -22.4544, longitud: -68.9294, elevacion: 2260, visitaProgramada: "2026-11-26", plazo: "24-11-2026", estado: "visitado", equipo: "Contratista 1", responsable: "Contratista 1", atraso: 1 },
-  { codigoSubtel: "0420", nombre: "Santa Rosa", cliente: "Entel", tipo: "Levantamiento estructural", comuna: "La Granja · Metropolitana", latitud: -33.5319, longitud: -70.6287, elevacion: 570, visitaProgramada: "2026-12-02", plazo: "02-12-2026", estado: "recibido", equipo: "Equipo A", responsable: "Jefe de área", atraso: 0 },
+  { codigoSubtel: "0412", nombre: "Cerro Alegre", cliente: "WOM", tipo: "TSS Nuevo", comuna: "Valparaíso · Valparaíso", latitud: -33.0458, longitud: -71.6197, elevacion: 118, visitaProgramada: "2026-11-28", plazo: "28-11-2026", estado: "visita_programada", equipo: "Equipo A", responsable: "Equipo A", atraso: 0 },
+  { codigoSubtel: "0388", nombre: "Lomas Norte", cliente: "WOM", tipo: "TSS Nuevo", comuna: "Quilicura · Metropolitana", latitud: -33.3662, longitud: -70.7351, elevacion: 612, visitaProgramada: "2026-11-27", plazo: "25-11-2026", estado: "en_revision", equipo: "Equipo A", responsable: "Revisor", dibujante: "Dibujante 2", atraso: 1 },
+  { codigoSubtel: "0431", nombre: "Valle Sur", cliente: "Entel", tipo: "Survey", comuna: "Maipú · Metropolitana", latitud: -33.5104, longitud: -70.7528, elevacion: 486, visitaProgramada: "2026-11-30", plazo: "30-11-2026", estado: "en_dibujo", equipo: "Equipo B", responsable: "Dibujante 2", dibujante: "Dibujante 2", atraso: 0 },
+  { codigoSubtel: "0377", nombre: "Pampa Alta", cliente: "WOM", tipo: "LVES", comuna: "Calama · Antofagasta", latitud: -22.4544, longitud: -68.9294, elevacion: 2260, visitaProgramada: "2026-11-26", plazo: "24-11-2026", estado: "visitado", equipo: "Contratista 1", responsable: "Contratista 1", atraso: 1 },
+  { codigoSubtel: "0420", nombre: "Santa Rosa", cliente: "Entel", tipo: "Drone", comuna: "La Granja · Metropolitana", latitud: -33.5319, longitud: -70.6287, elevacion: 570, visitaProgramada: "2026-12-02", plazo: "02-12-2026", estado: "recibido", equipo: "Equipo A", responsable: "Jefe de área", atraso: 0 },
 ];
 
 async function ensureSeed() {
@@ -38,6 +42,7 @@ async function ensureSeed() {
     const state = stateIndex.get(seed.estado) ?? 0;
     const files = state >= 3 ? ["fotografias", "croquis", "informe"] : [];
     if (state >= 4) files.push("plano");
+    if (seed.tipo === "TSS Nuevo" && seed.cliente === "WOM" && state >= 6) files.push("fotomontaje");
     if (files.length) await db.insert(siteFiles).values(files.map(tipo => ({ siteId: id, tipo, nombre: `${tipo}-${seed.codigoSubtel}-v1.pdf`, url: `demo://egc/${seed.codigoSubtel}/${tipo}/v1`, version: 1, registradoPor: ACTORES[seed.equipo === "Equipo A" ? "terreno" : "jefe"] ?? "Jefe de área" })));
     await db.insert(siteHistory).values({ siteId: id, estadoNuevo: seed.estado, accion: "seed", rol: "jefe", actor: "Sistema demo", comentario: "Registro ficticio inicial" });
   }
@@ -68,10 +73,23 @@ async function transition(code: string, action: string, role: Role, comment = ""
   const files = await requirements(db, site.id); const has = (type: string) => files.some((file: any) => file.tipo === type);
   const current = stateIndex.get(site.estado) ?? 0;
   const allowed: Record<string, { from: number[]; to: string; roles: Role[] }> = {
-    programar: { from: [0], to: "visita_programada", roles: ["jefe"] }, visita: { from: [1], to: "visitado", roles: ["jefe", "terreno"] },
-    informe: { from: [2], to: "informe_cargado", roles: ["jefe", "terreno"] }, dibujante: { from: [3], to: "en_dibujo", roles: ["jefe"] },
-    plano: { from: [4], to: "plano_listo", roles: ["jefe", "dibujante"] }, enviar_revision: { from: [5], to: "en_revision", roles: ["jefe"] },
-    entregar: { from: [7], to: "entregado", roles: ["jefe"] }, facturar: { from: [8], to: "facturado", roles: ["jefe"] },
+    programar: { from: [0], to: "visita_programada", roles: ["jefe"] },
+    visita: { from: [1], to: "visitado", roles: ["jefe", "terreno"] },
+    informe: { from: [2], to: "evidencias_completas", roles: ["jefe", "terreno"] },
+    dibujante: { from: [3], to: "en_dibujo", roles: ["jefe"] },
+    plano: { from: [4], to: "plano_listo", roles: ["jefe", "dibujante"] },
+    enviar_revision: { from: [5, 3], to: "en_revision", roles: ["jefe"] },
+    enviar_revision_directa: { from: [3], to: "en_revision", roles: ["jefe"] },
+    corregir: { from: [7], to: "en_revision", roles: ["jefe", "terreno", "dibujante"] },
+    observar: { from: [6], to: "en_correccion", roles: ["revisor"] },
+    aprobar: { from: [6], to: "aprobado_interno", roles: ["revisor"] },
+    entregar: { from: [8], to: "entregado", roles: ["jefe", "revisor"] },
+    observacion_cliente: { from: [9], to: "con_observaciones_del_cliente", roles: ["revisor"] },
+    aprobar_cliente: { from: [9], to: "aprobado_por_el_cliente", roles: ["revisor"] },
+    facturar: { from: [11], to: "facturado", roles: ["jefe"] },
+    anular: { from: [0, 1], to: "anulado", roles: ["jefe"] },
+    visita_fallida: { from: [1], to: "visita_fallida", roles: ["jefe", "terreno"] },
+    facturar_fallida: { from: [14], to: "facturado", roles: ["jefe"] },
   };
   const rule = allowed[action]; if (!rule || !rule.roles.includes(role)) return { ok: false, error: "Tu rol no puede ejecutar esta acción." };
   if (!rule.from.includes(current)) return { ok: false, error: `La acción requiere un estado válido; el sitio está en «${ESTADOS[current]}».` };
@@ -89,4 +107,4 @@ demoRouter.get("/snapshot", async (_req, res) => { try { const db = await ensure
 demoRouter.post("/sites", async (req, res) => { try { const db = await ensureSeed(); const { id, nombre } = req.body; const plazo = String(req.body.plazo || "2026-12-05"); const [yyyy, mm, dd] = plazo.split("-"); if (!/^\\d{4}$/.test(id) || !nombre) return res.status(400).json({ ok: false, error: "Código de cuatro dígitos y nombre son obligatorios." }); if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plazo) || !yyyy || !mm || !dd) return res.status(400).json({ ok: false, error: "El plazo debe tener formato AAAA-MM-DD." }); if (await siteByCode(db, id)) return res.status(409).json({ ok: false, error: "Ya existe un sitio con ese código." }); const [created] = await db.insert(sites).values({ codigoSubtel: id, nombre, cliente: "Entel", tipo: "Levantamiento estructural", comuna: "Puente Alto · Metropolitana", plazo: `${dd}-${mm}-${yyyy}`, visitaProgramada: plazo, estado: "recibido", equipo: "Equipo A", responsable: "Jefe de área" }).$returningId(); await db.insert(siteHistory).values({ siteId: Number(created.id), estadoNuevo: "recibido", accion: "crear", rol: "jefe", actor: ACTORES.jefe, comentario: "Jefe registró la asignación" }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, id))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/actions", async (req, res) => { try { const result = await transition(req.params.code, req.body.action, req.body.role, req.body.comment); res.status(result.ok ? 200 : 409).json(result); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/reschedule", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const date = String(req.body.fecha || ""); if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." }); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ ok: false, error: "La fecha debe tener formato AAAA-MM-DD." }); await db.update(sites).set({ visitaProgramada: date, updatedAt: new Date() }).where(eq(sites.id, site.id)); await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: site.estado, accion: "reagendar_visita", rol: "jefe", actor: ACTORES.jefe, comentario: `Visita reagendada para ${date}` }); res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
-demoRouter.post("/sites/:code/review", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." }); if (req.body.role !== "revisor" || site.estado !== "en_revision") return res.status(409).json({ ok: false, error: "Solo el revisor puede dictaminar un sitio en revisión." }); const files = await requirements(db, site.id); if (!["fotografias", "croquis", "informe", "plano"].every(type => files.some((file: any) => file.tipo === type))) return res.status(409).json({ ok: false, error: "La revisión requiere las cuatro evidencias." }); const approved = req.body.resultado === "aprobar"; const next = approved ? "aprobado" : "visitado"; await db.update(sites).set({ estado: next, revisionResultado: approved ? "aprobado" : "observado", observacion: approved ? null : req.body.comment || "Observación del revisor", responsable: approved ? ACTORES.jefe : site.equipo, updatedAt: new Date() }).where(eq(sites.id, site.id)); await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: next, accion: approved ? "aprobar" : "observar", rol: "revisor", actor: ACTORES.revisor, comentario: approved ? "Revisor aprobó el plano" : req.body.comment }); res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+demoRouter.post("/sites/:code/review", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." }); if (req.body.role !== "revisor" || site.estado !== "en_revision") return res.status(409).json({ ok: false, error: "Solo el revisor puede dictaminar un sitio en revisión." }); const files = await requirements(db, site.id); const required = ["fotografias", "croquis", "informe", ...(site.tipo === "TSS Nuevo" || site.tipo === "Survey" ? ["plano"] : [])]; if (site.tipo === "TSS Nuevo" && site.cliente === "WOM") required.push("fotomontaje"); if (!required.every(type => files.some((file: any) => file.tipo === type))) return res.status(409).json({ ok: false, error: "La revisión requiere los entregables del tipo de visita." }); const approved = req.body.resultado === "aprobar"; const next = approved ? "aprobado_interno" : "en_correccion"; const destination = ["terreno", "plano", "revisor"].includes(req.body.destination) ? req.body.destination : "terreno"; await db.update(sites).set({ estado: next, revisionResultado: approved ? "aprobado" : "observado", observacion: approved ? null : req.body.comment || "Observación del revisor", responsable: approved ? ACTORES.jefe : (destination === "plano" ? (site.dibujante || ACTORES.dibujante) : destination === "terreno" ? site.equipo : ACTORES.revisor), updatedAt: new Date() }).where(eq(sites.id, site.id)); await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: next, accion: approved ? "aprobar" : "observar", rol: "revisor", actor: ACTORES.revisor, comentario: approved ? "Revisor aprobó internamente" : req.body.comment }); res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
