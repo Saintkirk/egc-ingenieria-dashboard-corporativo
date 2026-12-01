@@ -13,7 +13,7 @@
   justify-content: center;
   gap: 9px;
   min-height: 44px;
-  background: var(--rojo);
+  background: var(--azul);
   color: #ffffff;
   padding: 10px 16px;
   border-radius: var(--radio-sm);
@@ -26,8 +26,8 @@
 }
 
 .btn:hover {
-  background: var(--rojo-oscuro);
-  box-shadow: 0 5px 12px rgba(238, 0, 0, 0.16);
+  background: var(--azul-oscuro);
+  box-shadow: 0 5px 12px rgba(12, 28, 140, 0.16);
 }
 
 .btn:active {
@@ -54,7 +54,7 @@
   background: var(--ok-hover);
 }
 
-/* Chips de los 8 estados */
+/* Chips de los 15 estados del flujo v2 */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -75,6 +75,13 @@
 .s6 { background: #def1db; color: #1f5e2b; }
 .s7 { background: #d0ebcb; color: #174d21; }
 .s8 { background: #344251; color: #ffffff; }
+.s9 { background: #d7f0df; color: #175b2b; }
+.s10 { background: #dbe9ff; color: #173f7a; }
+.s11 { background: #fff0cb; color: #704800; }
+.s12 { background: #ccefe6; color: #135c48; }
+.s13 { background: #e6e0ff; color: #503389; }
+.s14 { background: #f3d8d8; color: #7d2020; }
+.s15 { background: #ffe3ba; color: #7a4a00; }
 
 /* Alertas y estados de texto */
 .warn {
@@ -117,7 +124,7 @@
 /* KPIs y filtros */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 9px;
   margin-bottom: 16px;
 }

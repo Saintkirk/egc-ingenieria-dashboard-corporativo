@@ -18,10 +18,12 @@ export function initReviewFlow(rol = 'revisor') {
       const celda = tr.cells[tr.cells.length - 1];
       if (!sitio || !tr.querySelector('a.btn')) return;
       if (sitio.estado < 6) {
-        celda.innerHTML = '<span class="waiting">Devuelto a terreno</span>';
+        celda.innerHTML = '<span class="waiting">Esperando producción</span>';
+      } else if (sitio.estado === 7) {
+        celda.innerHTML = `<span class="waiting">En corrección · ${esc(sitio.observacionDestino === 'plano' ? 'dibujante' : 'terreno')}</span>`;
       } else if (requisitosFaltantes(sitio, ['fotografias', 'croquis', 'informe', 'plano']).length) {
         celda.innerHTML = '<span class="waiting">Esperando requisitos</span>';
-      } else if (sitio.revision?.resultado === 'aprobado' || sitio.estado >= 7) {
+      } else if (sitio.revision?.resultado === 'aprobado' || sitio.estado >= 8) {
         celda.innerHTML = `<span class="ok-texto">Aprobado ${esc(sitio.revision.fecha)}</span>`;
       }
     });
@@ -71,7 +73,10 @@ export function initReviewFlow(rol = 'revisor') {
 
     reviewHeadingSpan.textContent = `(sitio ${siteText})`;
     const sitio = obtenerSitio(siteText.match(/\d{4}/)?.[0]);
-    const faltantes = sitio ? requisitosFaltantes(sitio, ['fotografias', 'croquis', 'informe', 'plano']) : [];
+    const ids = sitio?.tipo === 'TSS Nuevo' && sitio?.cliente === 'WOM'
+      ? ['fotografias', 'croquis', 'informe', 'plano', 'fotomontaje']
+      : ['fotografias', 'croquis', 'informe', 'plano'];
+    const faltantes = sitio ? requisitosFaltantes(sitio, ids) : [];
     summaryEl.innerHTML =
       `<b>Cargado para revisión:</b> sitio ${siteText} (${clientText}). ` +
       `Documentación disponible: ${formatContentLower(contentText)} (${completionText}). ` +
@@ -111,7 +116,8 @@ export function initReviewFlow(rol = 'revisor') {
   const sitioSeleccionado = () => reviewHeadingSpan.textContent.match(/\d{4}/)?.[0];
 
   const revisar = (resultado, textoExito) => {
-    const r = revisarInforme(sitioSeleccionado(), resultado, comentario());
+    const destino = reviewCard.querySelector('#destino-observacion')?.value || 'terreno';
+    const r = revisarInforme(sitioSeleccionado(), resultado, comentario(), destino);
     feedbackEl.style.display = 'block';
     if (!r.ok) {
       feedbackEl.textContent = `No se pudo registrar ${reviewHeadingSpan.textContent}: ${r.error}`;
@@ -125,11 +131,11 @@ export function initReviewFlow(rol = 'revisor') {
 
   approveBtn?.addEventListener('click', e => {
     e.preventDefault();
-    revisar('aprobar', 'Aprobado: informe validado; el jefe ya puede asignar dibujante para pasar a «En dibujo».');
+    revisar('aprobar', 'Aprobado internamente: el expediente queda listo para entrega al cliente.');
   });
 
   observeBtn?.addEventListener('click', e => {
     e.preventDefault();
-    revisar('observar', 'Observación registrada: el sitio vuelve a «Visitado» para corrección de terreno.');
+    revisar('observar', 'Observación registrada: el expediente pasa a «En corrección» y se deriva al responsable.');
   });
 }

@@ -4,11 +4,12 @@
 // EstadoService (PU-01): cada acción sale de un estado exacto, la ejecuta un rol permitido y,
 // para terreno y dibujante, solo sobre sitios propios. Los datos viven en localStorage del navegador.
 
-const CLAVE = 'egc-demo-v1';
+const CLAVE = 'egc-demo-v2';
 
 export const ESTADOS = [
-  'Recibido', 'Visita programada', 'Visitado', 'Informe cargado', 'En dibujo',
-  'Plano listo', 'En revisión', 'Aprobado', 'Entregado', 'Facturado'
+  'Recibido', 'Visita programada', 'Visitado', 'Evidencias completas', 'En dibujo',
+  'Plano listo', 'En revisión', 'En corrección', 'Aprobado interno', 'Entregado',
+  'Con observaciones del cliente', 'Aprobado por el cliente', 'Facturado', 'Anulado', 'Visita fallida'
 ];
 
 // Identidad de los usuarios de demostración que tienen alcance "propios"
@@ -17,26 +18,37 @@ export const ACTORES = { terreno: 'Equipo A', dibujante: 'Dibujante 2' };
 export const REQUISITOS = [
   { id: 'fotografias', etiqueta: 'Fotografías de terreno' },
   { id: 'croquis', etiqueta: 'Croquis de terreno' },
-  { id: 'informe', etiqueta: 'Informe de visita' },
+  { id: 'informe', etiqueta: 'Informe de visita (Excel)' },
   { id: 'dibujante', etiqueta: 'Dibujante asignado' },
-  { id: 'plano', etiqueta: 'Plano final enlazado' },
-  { id: 'revision', etiqueta: 'Dictamen del revisor aprobado' }
+  { id: 'plano', etiqueta: 'Plano PN (DWG y PDF)' },
+  { id: 'fotomontaje', etiqueta: 'Fotomontaje (FM)' },
+  { id: 'revision', etiqueta: 'Dictamen interno aprobado' }
 ];
 
 // desde / hacia son índices de ESTADOS
 export const ACCIONES = [
   { id: 'programar', etiqueta: 'Programar visita', desde: 0, hacia: 1, roles: ['jefe'] },
   { id: 'visita', etiqueta: 'Registrar visita', desde: 1, hacia: 2, roles: ['jefe', 'terreno'] },
-  { id: 'informe', etiqueta: 'Enlazar informe', desde: 2, hacia: 3, roles: ['jefe', 'terreno'] },
+  { id: 'informe', etiqueta: 'Completar evidencias', desde: 2, hacia: 3, roles: ['jefe', 'terreno'] },
   { id: 'dibujante', etiqueta: 'Asignar dibujante', desde: 3, hacia: 4, roles: ['jefe'] },
-  { id: 'plano', etiqueta: 'Enlazar plano', desde: 4, hacia: 5, roles: ['jefe', 'dibujante'] },
+  { id: 'plano', etiqueta: 'Enlazar PN', desde: 4, hacia: 5, roles: ['jefe', 'dibujante'] },
   { id: 'enviar_revision', etiqueta: 'Enviar a revisión', desde: 5, hacia: 6, roles: ['jefe'] },
-  { id: 'entregar', etiqueta: 'Marcar Entregado', desde: 7, hacia: 8, roles: ['jefe'] },
-  { id: 'facturar', etiqueta: 'Marcar Facturado', desde: 8, hacia: 9, roles: ['jefe'] }
+  { id: 'enviar_revision_directa', etiqueta: 'Enviar a revisión', desde: 3, hacia: 6, roles: ['jefe'] },
+  { id: 'observar', etiqueta: 'Registrar corrección', desde: 6, hacia: 7, roles: ['revisor'] },
+  { id: 'corregir', etiqueta: 'Cerrar corrección', desde: 7, hacia: 6, roles: ['jefe', 'terreno', 'dibujante'] },
+  { id: 'aprobar', etiqueta: 'Aprobar internamente', desde: 6, hacia: 8, roles: ['revisor'] },
+  { id: 'entregar', etiqueta: 'Registrar entrega', desde: 8, hacia: 9, roles: ['revisor', 'jefe'] },
+  { id: 'observacion_cliente', etiqueta: 'Registrar observación del cliente', desde: 9, hacia: 10, roles: ['revisor'] },
+  { id: 'aprobar_cliente', etiqueta: 'Registrar aprobación del cliente', desde: 9, hacia: 11, roles: ['revisor'] },
+  { id: 'facturar', etiqueta: 'Facturar', desde: 11, hacia: 12, roles: ['jefe'] },
+  { id: 'anular', etiqueta: 'Anular sitio', desde: 0, hacia: 13, roles: ['jefe'] },
+  { id: 'anular_programado', etiqueta: 'Anular sitio', desde: 1, hacia: 13, roles: ['jefe'] },
+  { id: 'visita_fallida', etiqueta: 'Registrar visita fallida', desde: 1, hacia: 14, roles: ['jefe', 'terreno'] },
+  { id: 'facturar_fallida', etiqueta: 'Facturar visita fallida', desde: 14, hacia: 12, roles: ['jefe'] }
 ];
 
 // Contadores del panel para sitios que no se listan en la tabla de la maqueta
-const KPI_BASE = [3, 2, 1, 2, 4, 1, 5, 6];
+const KPI_BASE = [3, 2, 1, 2, 4, 1, 2, 1, 2, 5, 1, 2, 6, 0, 0];
 
 // Sitios históricos que no aparecen en la tabla pero sí cuentan para el aviso de duplicado
 const SITIOS_FUERA_DE_VISTA = {
@@ -50,21 +62,31 @@ const textoHistorial = (estado, s) => [
   'Jefe registró la asignación',
   'Jefe programó la visita',
   `${s.equipo} registró la visita`,
-  `${s.equipo} enlazó informe`,
+  `${s.equipo} completó las evidencias`,
   `Jefe asignó a ${s.dibujante ?? ACTORES.dibujante}`,
-  `${s.dibujante ?? ACTORES.dibujante} enlazó plano`,
-  'Jefe marcó Entregado',
-  'Jefe marcó Facturado'
+  `${s.dibujante ?? ACTORES.dibujante} enlazó PN`,
+  'Jefe envió el expediente a revisión',
+  'Revisor registró correcciones',
+  'Revisor aprobó internamente',
+  'Revisor registró la entrega',
+  'Cliente devolvió observaciones',
+  'Cliente aprobó el expediente',
+  'Jefe registró la facturación',
+  'Jefe anuló el sitio',
+  `${s.equipo} registró visita fallida`
 ][estado];
 
 export const requisitosSitio = sitio => {
   const evidencias = sitio.evidencias ?? {};
+  const requierePlano = ['TSS Nuevo', 'Survey'].includes(sitio.tipo);
+  const requiereFotomontaje = sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo';
   return {
     fotografias: evidencias.fotografias ?? sitio.estado >= 3,
     croquis: evidencias.croquis ?? sitio.estado >= 3,
     informe: evidencias.informe ?? sitio.estado >= 3,
-    dibujante: Boolean(sitio.dibujante),
-    plano: evidencias.plano ?? sitio.estado >= 5,
+    dibujante: requierePlano ? Boolean(sitio.dibujante) : true,
+    plano: requierePlano ? (evidencias.plano ?? sitio.estado >= 5) : true,
+    fotomontaje: requiereFotomontaje ? Boolean(evidencias.fotomontaje) : true,
     revision: sitio.revision?.resultado === 'aprobado'
   };
 };
@@ -76,9 +98,11 @@ export const requisitosFaltantes = (sitio, ids = Object.keys(requisitosSitio(sit
 
 const requisitosPorAccion = {
   informe: ['fotografias', 'croquis', 'informe'],
-  dibujante: ['fotografias', 'croquis', 'informe', 'revision'],
+  dibujante: ['fotografias', 'croquis', 'informe'],
   plano: ['dibujante'],
-  entregar: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano', 'revision'],
+  enviar_revision: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano'],
+  enviar_revision_directa: ['fotografias', 'croquis', 'informe'],
+  entregar: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano', 'revision', 'fotomontaje'],
   facturar: ['revision']
 };
 
@@ -91,18 +115,18 @@ const conHistorial = s => {
 
 const crearSemilla = () => {
   const sitios = [
-    { id: '0412', nombre: 'Cerro Alegre', cliente: 'Entel', tipo: 'Proyección', comuna: 'Valparaíso · Valparaíso',
+    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso',
       plazo: '28-11-2026', estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, atraso: false },
-    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', tipo: 'Levantamiento estructural', comuna: 'Quilicura · Metropolitana',
-      plazo: '25-11-2026', estado: 3, equipo: 'Equipo A', responsable: 'Revisor', dibujante: null, revision: null,
-      evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: true },
-    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', tipo: 'Levantamiento fotográfico', comuna: 'Maipú · Metropolitana',
+    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana',
+      plazo: '25-11-2026', estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null,
+      evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, atraso: true },
+    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', tipo: 'Survey', comuna: 'Maipú · Metropolitana',
       plazo: '30-11-2026', estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2',
       revision: { resultado: 'aprobado', fecha: '21-11' },
       evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: false },
-    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', tipo: 'Proyección', comuna: 'Calama · Antofagasta',
+    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', tipo: 'LVES', comuna: 'Calama · Antofagasta',
       plazo: '24-11-2026', estado: 2, equipo: 'Contratista 1', responsable: 'Contratista 1', dibujante: null, revision: null, atraso: true },
-    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', tipo: 'Levantamiento estructural', comuna: 'La Granja · Metropolitana',
+    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', tipo: 'Drone', comuna: 'La Granja · Metropolitana',
       plazo: '02-12-2026', estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false }
   ].map(conHistorial);
 
@@ -227,7 +251,15 @@ export const registrarSitio = ({ id, nombre, plazo }) => {
   return sitio;
 };
 
-export const accionSiguiente = sitio => ACCIONES.find(a => a.desde === sitio.estado) ?? null;
+export const accionSiguiente = sitio => {
+  if (sitio.estado === 3 && !['TSS Nuevo', 'Survey'].includes(sitio.tipo)) {
+    return { id: 'enviar_revision_directa', etiqueta: 'Enviar a revisión', desde: 3, hacia: 6, roles: ['jefe'] };
+  }
+  if (sitio.estado === 7) {
+    return { id: 'corregir', etiqueta: 'Cerrar corrección', desde: 7, hacia: 6, roles: ['jefe', 'terreno', 'dibujante'] };
+  }
+  return ACCIONES.find(a => a.desde === sitio.estado) ?? null;
+};
 
 // Un sitio es "propio" para terreno si es de su equipo, y para dibujante si está asignado a él
 export const esPropio = (rol, sitio) => {
@@ -259,20 +291,33 @@ const quienEjecuta = (rol, sitio) => ({
 const verboHistorial = (accion, rol, sitio) => ({
   programar: 'Jefe programó la visita',
   visita: `${quienEjecuta(rol, sitio)} registró la visita`,
-  informe: `${quienEjecuta(rol, sitio)} enlazó informe`,
+  informe: `${quienEjecuta(rol, sitio)} completó las evidencias`,
   dibujante: `Jefe asignó a ${ACTORES.dibujante}`,
-  plano: `${quienEjecuta(rol, sitio)} enlazó plano`,
-  entregar: 'Jefe marcó Entregado',
-  facturar: 'Jefe marcó Facturado'
+  plano: `${quienEjecuta(rol, sitio)} enlazó PN`,
+  enviar_revision: 'Jefe envió el expediente a revisión',
+  enviar_revision_directa: 'Jefe envió el expediente a revisión',
+  observar: 'Revisor registró correcciones',
+  aprobar: 'Revisor aprobó internamente',
+  entregar: 'Revisor registró la entrega',
+  observacion_cliente: 'Cliente devolvió observaciones',
+  aprobar_cliente: 'Cliente aprobó el expediente',
+  facturar: 'Jefe registró Facturado',
+  anular: 'Jefe anuló el sitio',
+  anular_programado: 'Jefe anuló el sitio',
+  visita_fallida: `${quienEjecuta(rol, sitio)} registró visita fallida`,
+  facturar_fallida: 'Jefe facturó la visita fallida',
+  corregir: 'Se cerró la corrección y volvió a revisión'
 }[accion.id]);
 
 const responsableTras = (estado, sitio) => [
   'Jefe de área', sitio.equipo, sitio.equipo,
-  sitio.revision?.resultado === 'aprobado' ? 'Jefe de área' : 'Revisor',
-  sitio.dibujante ?? ACTORES.dibujante, 'Jefe de área', 'Jefe de área', 'Jefe de área'
+  sitio.tipo === 'LVES' || sitio.tipo === 'Drone' ? 'Revisor' : (sitio.dibujante ?? 'Jefe de área'),
+  sitio.dibujante ?? ACTORES.dibujante, 'Jefe de área', 'Revisor',
+  sitio.observacionDestino === 'plano' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.equipo,
+  'Jefe de área', 'Revisor', 'Cliente', 'Cliente', 'Jefe de área', 'Jefe de área', sitio.equipo
 ][estado];
 
-export const aplicarAccion = (id, accionId, rol) => {
+export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
   const d = datos();
   const sitio = d.sitios.find(s => s.id === id);
   const accion = ACCIONES.find(a => a.id === accionId);
@@ -280,18 +325,23 @@ export const aplicarAccion = (id, accionId, rol) => {
 
   const error = motivoBloqueo(rol, sitio, accion);
   if (error) return { ok: false, error };
+  if (accion.id === 'visita_fallida' && !detalles.motivo) return { ok: false, error: 'La visita fallida requiere un motivo.' };
 
   if (accion.id === 'dibujante') sitio.dibujante = ACTORES.dibujante;
   if (accion.id === 'informe') {
     sitio.evidencias = { ...(sitio.evidencias ?? {}), fotografias: true, croquis: true, informe: true };
+    if (sitio.tipo === 'TSS Nuevo' && sitio.cliente === 'WOM') sitio.evidencias.fotomontaje = true;
   }
   if (accion.id === 'plano') {
     sitio.evidencias = { ...(sitio.evidencias ?? {}), plano: true };
   }
+  if (accion.id === 'observar') sitio.observacionDestino = sitio.observacionDestino || 'terreno';
+  if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; }
+  if (accion.id === 'visita_fallida') sitio.motivoVisitaFallida = detalles.motivo;
   sitio.estado = accion.hacia;
   sitio.responsable = responsableTras(accion.hacia, sitio);
   if (accion.hacia >= 6) sitio.atraso = false;
-  // Un informe nuevo (p. ej. tras una observación) vuelve a requerir revisión
+  // Una nueva evidencia limpia el dictamen anterior y permite una nueva ronda.
   if (accion.id === 'informe') { delete sitio.observacion; sitio.revision = null; }
   sitio.historial.push({ fecha: hoy(), texto: verboHistorial(accion, rol, sitio), estado: accion.hacia });
   guardar(d);
@@ -299,15 +349,17 @@ export const aplicarAccion = (id, accionId, rol) => {
   return { ok: true, sitio, desde: ESTADOS[accion.desde], hacia: ESTADOS[accion.hacia] };
 };
 
-// Revisión: solo se dictamina en «En revisión»; aprobar habilita la entrega y observar devuelve a «Observado».
-export const revisarInforme = (id, resultado, comentario = '') => {
+// Revisión: solo se dictamina en «En revisión»; aprobar habilita la entrega y observar abre una ronda de corrección.
+export const revisarInforme = (id, resultado, comentario = '', destino = 'terreno') => {
   const d = datos();
   const sitio = d.sitios.find(s => s.id === id);
   if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
   if (sitio.estado !== 6) {
     return { ok: false, error: `Solo se revisa un plano en «${ESTADOS[6]}»; el sitio está en «${ESTADOS[sitio.estado]}».` };
   }
-  const faltantes = requisitosFaltantes(sitio, ['fotografias', 'croquis', 'informe', 'plano']);
+  const idsRevision = ['fotografias', 'croquis', 'informe', ...(sitio.tipo === 'TSS Nuevo' || sitio.tipo === 'Survey' ? ['plano'] : [])];
+  if (sitio.tipo === 'TSS Nuevo' && sitio.cliente === 'WOM') idsRevision.push('fotomontaje');
+  const faltantes = requisitosFaltantes(sitio, idsRevision);
   if (faltantes.length) {
     return { ok: false, error: `No se puede revisar: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` };
   }
@@ -317,29 +369,30 @@ export const revisarInforme = (id, resultado, comentario = '') => {
 
   if (resultado === 'aprobar') {
     sitio.revision = { resultado: 'aprobado', fecha: hoy() };
-    sitio.estado = 7;
+    sitio.estado = 8;
     sitio.responsable = 'Jefe de área';
-    sitio.historial.push({ fecha: hoy(), texto: 'Revisor aprobó el plano', estado: 7 });
+    sitio.historial.push({ fecha: hoy(), texto: 'Revisor aprobó internamente', estado: 8 });
     guardar(d);
-    if (apiActiva) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'revisor', resultado, comment: comentario }) });
-    return { ok: true, sitio, desde: ESTADOS[6], hacia: ESTADOS[7] };
+    if (apiActiva) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'revisor', resultado, comment: comentario, destination: destino }) });
+    return { ok: true, sitio, desde: ESTADOS[6], hacia: ESTADOS[8] };
   }
 
   sitio.revision = { resultado: 'observado', fecha: hoy() };
   sitio.observacion = comentario;
-  sitio.estado = 2;
-  sitio.responsable = sitio.equipo;
-  sitio.historial.push({ fecha: hoy(), texto: 'Revisor observó el informe', estado: 2 });
+  sitio.observacionDestino = ['terreno', 'plano', 'revisor'].includes(destino) ? destino : 'terreno';
+  sitio.estado = 7;
+  sitio.responsable = sitio.observacionDestino === 'plano' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.observacionDestino === 'revisor' ? 'Revisor' : sitio.equipo;
+  sitio.historial.push({ fecha: hoy(), texto: 'Revisor registró correcciones', estado: 7 });
   guardar(d);
-  if (apiActiva) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'revisor', resultado, comment: comentario }) });
-  return { ok: true, sitio, desde: ESTADOS[6], hacia: ESTADOS[2] };
+  if (apiActiva) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'revisor', resultado, comment: comentario, destination: destino }) });
+  return { ok: true, sitio, desde: ESTADOS[6], hacia: ESTADOS[7] };
 };
 
 // Contadores del panel: base fija de la maqueta + diferencias de los sitios listados
 export const contarPorEstado = () => {
-  const ahora = Array(8).fill(0);
+  const ahora = Array(ESTADOS.length).fill(0);
   listarSitios().forEach(s => { ahora[s.estado]++; });
-  const inicial = Array(8).fill(0);
+  const inicial = Array(ESTADOS.length).fill(0);
   crearSemilla().sitios.forEach(s => { inicial[s.estado]++; });
   return KPI_BASE.map((base, i) => base - inicial[i] + ahora[i]);
 };

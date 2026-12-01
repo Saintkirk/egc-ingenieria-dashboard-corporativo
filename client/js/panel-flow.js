@@ -21,7 +21,7 @@ function renderizarPanel(rol) {
               <td>${esc(s.tipo)}</td>
               <td>${chip(s.estado)}</td>
               <td>${esc(s.responsable)}</td>
-              <td class="advance-cell"><div class="advance-count"><strong>${completos}/6</strong><span>Requisitos completos</span></div>${avance}</td>
+              <td class="advance-cell"><div class="advance-count"><strong>${completos}/7</strong><span>Requisitos completos</span></div>${avance}</td>
               <td>${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
             </tr>`;
   }).join('');
@@ -91,7 +91,7 @@ export function initPanelFlow(rol = 'jefe') {
       activeEstadoFilter = (activeEstadoFilter === chipText) ? '' : chipText;
       onlyLate = false;
       kpis.forEach(el => { el.style.outline = ''; });
-      if (activeEstadoFilter) kpi.style.outline = '2px solid var(--rojo)';
+      if (activeEstadoFilter) kpi.style.outline = '2px solid var(--azul)';
       applyPanelFilters();
     });
   });
