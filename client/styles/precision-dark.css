@@ -889,7 +889,7 @@ body :where(h1, h2, h3, h4, h5, h6, p, a, button, input, select, textarea, label
 .flow-blocked { display: block; margin-top: 7px; padding: 8px 10px; border-left: 3px solid #b98537; background: #fbf6ed; color: #76501b; border-radius: 3px; }
 .advance-cell { min-width: 220px; padding: 14px 16px; }
 .advance-count { display: block; padding-bottom: 10px; border-bottom: 1px solid var(--egc-line); }
-.advance-count strong { display: block; color: var(--egc-navy); font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; }
+.advance-count strong { display: inline-flex; justify-content: center; min-width: 3.25ch; color: var(--egc-navy); font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .02em; text-align: center; }
 .advance-count span { display: block; margin-top: 5px; color: var(--egc-gray); font-size: 10px; letter-spacing: .02em; text-transform: uppercase; }
 .advance-next { display: grid; gap: 5px; padding-top: 11px; }
 .advance-next strong { display: block; color: var(--egc-navy); font-size: 13px; line-height: 1.3; }
