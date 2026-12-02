@@ -1,4 +1,4 @@
-import { obtenerSitio, revisarInforme, requisitosFaltantes } from './store.js';
+import { obtenerSitio, revisarInforme, requisitosFaltantes, registrarEvidencia } from './store.js';
 import { ROLES } from './roles.js';
 import { avisoTransicion, avisoRechazo, checklistHtml, esc } from './ui.js';
 
@@ -21,7 +21,7 @@ export function initReviewFlow(rol = 'revisor') {
         celda.innerHTML = '<span class="waiting">Esperando producción</span>';
       } else if (sitio.estado === 7) {
         celda.innerHTML = `<span class="waiting">En corrección · ${esc(sitio.observacionDestino === 'plano' ? 'dibujante' : 'terreno')}</span>`;
-      } else if (requisitosFaltantes(sitio, ['fotografias', 'croquis', 'informe', 'plano']).length) {
+      } else if (requisitosFaltantes(sitio, ['fotografias', 'croquis', 'informe', ...(sitio.tipo === 'TSS Nuevo' || sitio.tipo === 'Survey' ? ['plano'] : [])]).length) {
         celda.innerHTML = '<span class="waiting">Esperando requisitos</span>';
       } else if (sitio.revision?.resultado === 'aprobado' || sitio.estado >= 8) {
         celda.innerHTML = `<span class="ok-texto">Aprobado ${esc(sitio.revision.fecha)}</span>`;
@@ -73,9 +73,10 @@ export function initReviewFlow(rol = 'revisor') {
 
     reviewHeadingSpan.textContent = `(sitio ${siteText})`;
     const sitio = obtenerSitio(siteText.match(/\d{4}/)?.[0]);
-    const ids = sitio?.tipo === 'TSS Nuevo' && sitio?.cliente === 'WOM'
-      ? ['fotografias', 'croquis', 'informe', 'plano', 'fotomontaje']
-      : ['fotografias', 'croquis', 'informe', 'plano'];
+    const ids = sitio?.tipo === 'TSS Nuevo' || sitio?.tipo === 'Survey'
+      ? ['fotografias', 'croquis', 'informe', 'plano']
+      : ['fotografias', 'croquis', 'informe'];
+    const fmPendiente = sitio?.tipo === 'TSS Nuevo' && sitio?.cliente === 'WOM' && !sitio.evidencias?.fotomontaje;
     const faltantes = sitio ? requisitosFaltantes(sitio, ids) : [];
     summaryEl.innerHTML =
       `<b>Cargado para revisión:</b> sitio ${siteText} (${clientText}). ` +
@@ -83,10 +84,12 @@ export function initReviewFlow(rol = 'revisor') {
       (faltantes.length
         ? `<span class="flow-blocked"><b>Dictamen bloqueado:</b> falta${faltantes.length > 1 ? 'n' : ''} ${esc(faltantes.join(', '))}.</span>`
         : 'Revisa los antecedentes y selecciona <b>Aprobar</b> o <b>Registrar observación</b>.') +
+      (fmPendiente ? `<div class="mt-2"><button class="btn g" type="button" data-review-fm>Registrar fotomontaje FM</button> <small>El FM lo adjunta el revisor antes de entregar.</small></div>` : '') +
       (sitio ? checklistHtml(sitio, 'Requisitos antes del dictamen') : '');
 
     feedbackEl.style.display = 'none';
     feedbackEl.textContent = '';
+    summaryEl.querySelector('[data-review-fm]')?.addEventListener('click', () => { const r = registrarEvidencia(sitio.id, 'fotomontaje', `fotomontaje-${sitio.id}-v1`, rol); if (r.ok) { Object.assign(sitio, r.sitio); selectRowForReview(tr, false); feedbackEl.textContent = 'Fotomontaje FM registrado en el expediente.'; feedbackEl.style.display = 'block'; } });
 
     if (shouldScroll) {
       reviewCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
