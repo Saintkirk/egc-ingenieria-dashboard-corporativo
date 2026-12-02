@@ -1,94 +1,19 @@
 import { listarSitios, ESTADOS, reagendarSitioLocal } from './store.js';
 import { esc } from './ui.js';
-
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-let mapa;
-let capa;
-let seleccionado;
-
-const cargarLeaflet = () => new Promise((resolve, reject) => {
-  if (window.L) return resolve(window.L);
-  if (!document.querySelector(`script[src="${LEAFLET_JS}"]`)) {
-    const script = document.createElement('script'); script.src = LEAFLET_JS; script.onload = () => resolve(window.L); script.onerror = reject; document.head.append(script);
-  } else {
-    document.querySelector(`script[src="${LEAFLET_JS}"]`).addEventListener('load', () => resolve(window.L), { once: true });
-  }
-});
-
+let mapa; let capa; let seleccionado;
+const cargarLeaflet = () => new Promise((resolve, reject) => { if (window.L) return resolve(window.L); if (!document.querySelector(`script[src="${LEAFLET_JS}"]`)) { const script = document.createElement('script'); script.src = LEAFLET_JS; script.onload = () => resolve(window.L); script.onerror = reject; document.head.append(script); } else document.querySelector(`script[src="${LEAFLET_JS}"]`).addEventListener('load', () => resolve(window.L), { once: true }); });
+const fechaISO = date => { const offset = date.getTimezoneOffset() * 60000; return new Date(date.getTime() - offset).toISOString().slice(0, 10); };
+const hoyISO = () => fechaISO(new Date());
 const fechaLegible = value => value ? new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: 'short' }).format(new Date(`${value}T12:00:00`)) : 'Sin programar';
+const fechaCorta = value => new Intl.DateTimeFormat('es-CL', { weekday: 'short', day: '2-digit', month: 'short' }).format(new Date(`${value}T12:00:00`));
 const wmo = code => ({ 0: 'Despejado', 1: 'Principalmente despejado', 2: 'Parcialmente nublado', 3: 'Nublado', 45: 'Niebla', 48: 'Niebla', 51: 'Llovizna', 53: 'Llovizna', 55: 'Llovizna intensa', 61: 'Lluvia', 63: 'Lluvia', 65: 'Lluvia intensa', 71: 'Nieve', 80: 'Chubascos', 81: 'Chubascos', 82: 'Chubascos intensos', 95: 'Tormenta', 96: 'Tormenta', 99: 'Tormenta' }[code] ?? 'Condición variable');
-const aptitud = (probabilidad = 0, code = 0, viento = 0) => {
-  const lluvia = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(code);
-  if (lluvia || probabilidad >= 55 || viento >= 45) return { clase: 'weather-bad', label: 'No recomendable', texto: 'Reagendar visita: lluvia, tormenta o viento elevado.' };
-  if (probabilidad >= 30 || [2, 3, 45, 48].includes(code) || viento >= 30) return { clase: 'weather-warn', label: 'Precaución', texto: 'Revisar condiciones antes de movilizar al equipo.' };
-  return { clase: 'weather-good', label: 'Óptimo', texto: 'Condiciones favorables para visita en terreno.' };
-};
+const aptitud = (probabilidad = 0, code = 0, viento = 0) => { const lluvia = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(code); if (lluvia || probabilidad >= 55 || viento >= 45) return { clase: 'weather-bad', label: 'No recomendable', texto: 'Reagendar: lluvia, tormenta o viento elevado.' }; if (probabilidad >= 30 || [2, 3, 45, 48].includes(code) || viento >= 30) return { clase: 'weather-warn', label: 'Precaución', texto: 'Revisar condiciones antes de movilizar al equipo.' }; return { clase: 'weather-good', label: 'Óptimo', texto: 'Condiciones favorables para visita en terreno.' }; };
 const colorEstado = estado => `status-${Math.min(Number(estado) + 1, 10)}`;
-
-async function pronostico(site) {
-  if (!site.latitud || !site.longitud) throw new Error('El sitio no tiene coordenadas registradas.');
-  const params = new URLSearchParams({ latitude: site.latitud, longitude: site.longitud, daily: 'weather_code,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,temperature_2m_max,temperature_2m_min', timezone: 'America/Santiago', forecast_days: '16' });
-  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
-  if (!response.ok) throw new Error('No fue posible consultar el pronóstico.');
-  const data = await response.json();
-  const index = data.daily?.time?.indexOf(site.visitaProgramada);
-  if (index === undefined || index < 0) throw new Error(`El pronóstico está disponible hasta ${data.daily?.time?.at(-1) ?? 'la fecha actual'}.`);
-  return { fecha: site.visitaProgramada, code: data.daily.weather_code[index], probabilidad: data.daily.precipitation_probability_max[index], lluvia: data.daily.precipitation_sum[index], viento: data.daily.wind_speed_10m_max[index], max: data.daily.temperature_2m_max[index], min: data.daily.temperature_2m_min[index] };
-}
-
+async function pronosticoVentana(site) { if (!site.latitud || !site.longitud) throw new Error('El sitio no tiene coordenadas registradas.'); const params = new URLSearchParams({ latitude: site.latitud, longitude: site.longitud, daily: 'weather_code,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,temperature_2m_max,temperature_2m_min', timezone: 'America/Santiago', forecast_days: '16' }); const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`); if (!response.ok) throw new Error('No fue posible consultar el pronóstico.'); const data = await response.json(); const days = data.daily?.time?.map((date, i) => ({ fecha: date, code: data.daily.weather_code[i], probabilidad: data.daily.precipitation_probability_max[i], lluvia: data.daily.precipitation_sum[i], viento: data.daily.wind_speed_10m_max[i], max: data.daily.temperature_2m_max[i], min: data.daily.temperature_2m_min[i] })).filter(day => day.fecha >= hoyISO()).slice(0, 10) ?? []; if (!days.length) throw new Error('No hay días futuros disponibles en el pronóstico.'); return days; }
 const markerHtml = site => `<span class="geo-marker ${colorEstado(site.estado)}" aria-label="${esc(site.id)}"></span>`;
-const fechaMinima = () => new Date().toISOString().slice(0, 10);
-const detalleBase = site => `<div class="geo-detail"><div class="geo-detail-head"><div><strong>${esc(site.id)} · ${esc(site.nombre)}</strong><small>${esc(site.comuna)}</small></div><span class="chip s${Math.min(site.estado + 1, 8)}">${esc(ESTADOS[site.estado])}</span></div><div class="geo-facts"><span><b>Coordenadas</b>${Number(site.latitud).toFixed(5)}, ${Number(site.longitud).toFixed(5)}</span><span><b>Elevación</b>${site.elevacion ?? '—'} m s. n. m.</span><span><b>Visita agendada</b>${fechaLegible(site.visitaProgramada)}</span></div><div class="geo-weather" data-weather><span class="weather-loading">Consultando pronóstico para la visita…</span></div><label class="geo-date-label" for="geo-reschedule-date">Nueva fecha de visita</label><div class="geo-reschedule-form"><input class="in geo-date" id="geo-reschedule-date" type="date" value="${esc(site.visitaProgramada || '')}" min="${fechaMinima()}" aria-label="Nueva fecha de visita"><button class="btn g geo-reschedule" type="button">Reagendar visita</button></div></div>`;
-
-async function seleccionar(site, panel, marker) {
-  seleccionado = site;
-  document.querySelectorAll('.geo-marker').forEach(el => el.classList.remove('is-selected'));
-  marker?.getElement()?.classList.add('is-selected');
-  panel.innerHTML = detalleBase(site);
-  const weatherEl = panel.querySelector('[data-weather]');
-  try {
-    const forecast = await pronostico(site); const status = aptitud(forecast.probabilidad, forecast.code, forecast.viento);
-    weatherEl.innerHTML = `<div class="weather-status ${status.clase}"><strong>${status.label}</strong><span>${esc(status.texto)}</span></div><div class="weather-grid"><span><b>${wmo(forecast.code)}</b>Condición</span><span><b>${forecast.probabilidad ?? 0}%</b>Prob. lluvia</span><span><b>${forecast.min}° / ${forecast.max}°</b>Temperatura</span><span><b>${forecast.viento} km/h</b>Viento máximo</span></div>`;
-  } catch (error) { weatherEl.innerHTML = `<div class="weather-status weather-warn"><strong>Pronóstico no disponible</strong><span>${esc(error.message)}</span></div>`; }
-  panel.querySelector('.geo-reschedule')?.addEventListener('click', async () => {
-    const dateInput = panel.querySelector('.geo-date');
-    const nueva = dateInput?.value || '';
-    if (!nueva || !/^\d{4}-\d{2}-\d{2}$/.test(nueva)) {
-      dateInput?.focus();
-      return;
-    }
-    let persistencia = 'local';
-    try {
-      const response = await fetch(`/api/demo/sites/${encodeURIComponent(site.id)}/reschedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fecha: nueva }) });
-      const result = await response.json();
-      if (response.ok && result.ok) {
-        Object.assign(site, result.sitio);
-        persistencia = 'servidor';
-      } else {
-        Object.assign(site, reagendarSitioLocal(site.id, nueva));
-      }
-    } catch {
-      Object.assign(site, reagendarSitioLocal(site.id, nueva));
-    }
-    window.alert(persistencia === 'servidor'
-      ? 'Visita reagendada y persistida en el servidor.'
-      : 'Visita reagendada en esta demo y guardada localmente en este navegador.');
-    await seleccionar(site, panel, marker);
-  });
-}
-
-export async function initMapFlow() {
-  const el = document.getElementById('sites-map'); const panel = document.getElementById('geo-detail-panel');
-  if (!el || !panel) return;
-  const sites = listarSitios().filter(site => Number.isFinite(Number(site.latitud)) && Number.isFinite(Number(site.longitud)) && Number(site.latitud) !== 0);
-  if (!sites.length) { el.innerHTML = '<div class="map-empty">No hay sitios con coordenadas registradas.</div>'; return; }
-  try {
-    const L = await cargarLeaflet(); mapa = L.map(el, { scrollWheelZoom: false }).setView([-33.2, -70.75], 7);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapa);
-    capa = L.featureGroup().addTo(mapa);
-    sites.forEach(site => { const marker = L.marker([site.latitud, site.longitud], { icon: L.divIcon({ className: 'geo-icon', html: markerHtml(site), iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(capa); marker.on('click', () => seleccionar(site, panel, marker)); });
-    mapa.fitBounds(capa.getBounds().pad(0.18));
-    seleccionar(sites[0], panel, capa.getLayers()[0]);
-  } catch { el.innerHTML = '<div class="map-empty">No fue posible cargar el mapa. Revisa la conexión y vuelve a intentar.</div>'; }
-}
+const detalleBase = site => `<div class="geo-detail"><div class="geo-detail-head"><div><strong>${esc(site.id)} · ${esc(site.nombre)}</strong><small>${esc(site.comuna)}</small></div><span class="chip s${Math.min(site.estado + 1, 8)}">${esc(ESTADOS[site.estado])}</span></div><div class="geo-facts"><span><b>Coordenadas</b>${Number(site.latitud).toFixed(5)}, ${Number(site.longitud).toFixed(5)}</span><span><b>Elevación</b>${site.elevacion ?? '—'} m s. n. m.</span><span><b>Visita agendada</b>${fechaLegible(site.visitaProgramada)}</span></div><div class="geo-weather" data-weather><span class="weather-loading">Consultando próximos 10 días…</span></div><label class="geo-date-label" for="geo-reschedule-date">Nueva fecha de visita</label><div class="geo-reschedule-form"><input class="in geo-date" id="geo-reschedule-date" type="date" value="${esc(site.visitaProgramada || '')}" min="${hoyISO()}" aria-label="Nueva fecha de visita"><button class="btn g geo-reschedule" type="button">Reagendar visita</button></div></div>`;
+const weatherHtml = (days, selected) => { const chosen = days.find(day => day.fecha === selected) || days[0]; const status = aptitud(chosen.probabilidad, chosen.code, chosen.viento); return `<div class="weather-status ${status.clase}"><strong>${status.label}</strong><span>${esc(status.texto)} Seleccionado: ${esc(fechaLegible(chosen.fecha))}.</span></div><div class="weather-grid"><span><b>${wmo(chosen.code)}</b>Condición</span><span><b>${chosen.probabilidad ?? 0}%</b>Prob. lluvia</span><span><b>${chosen.min}° / ${chosen.max}°</b>Temperatura</span><span><b>${chosen.viento} km/h</b>Viento máximo</span></div><div class="forecast-heading"><b>Próximos días disponibles</b><small>Selecciona una fecha para evaluar y reagendar.</small></div><div class="forecast-list">${days.map(day => { const dayStatus = aptitud(day.probabilidad, day.code, day.viento); return `<button type="button" class="forecast-day ${dayStatus.clase}${day.fecha === chosen.fecha ? ' is-selected' : ''}" data-forecast-date="${day.fecha}"><strong>${esc(fechaCorta(day.fecha))}</strong><span>${esc(wmo(day.code))}</span><small>${day.probabilidad ?? 0}% lluvia · ${day.min}°–${day.max}°</small><em>${dayStatus.label}</em></button>`; }).join('')}</div>`; };
+async function seleccionar(site, panel, marker) { seleccionado = site; document.querySelectorAll('.geo-marker').forEach(el => el.classList.remove('is-selected')); marker?.getElement()?.classList.add('is-selected'); panel.innerHTML = detalleBase(site); const weatherEl = panel.querySelector('[data-weather]'); try { const days = await pronosticoVentana(site); let selected = days.some(day => day.fecha === site.visitaProgramada) ? site.visitaProgramada : days[0].fecha; const render = () => { weatherEl.innerHTML = weatherHtml(days, selected); const input = panel.querySelector('.geo-date'); input.value = selected; input.min = days[0].fecha; input.max = days.at(-1).fecha; weatherEl.querySelectorAll('[data-forecast-date]').forEach(button => button.addEventListener('click', () => { selected = button.dataset.forecastDate; render(); })); }; render(); panel.querySelector('.geo-reschedule')?.addEventListener('click', async () => { const nueva = panel.querySelector('.geo-date')?.value || selected; if (!days.some(day => day.fecha === nueva)) return window.alert('Elige una fecha visible en el pronóstico para asegurar una recomendación climática.'); let persistencia = 'local'; try { const response = await fetch(`/api/demo/sites/${encodeURIComponent(site.id)}/reschedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fecha: nueva }) }); const result = await response.json(); if (response.ok && result.ok) { Object.assign(site, result.sitio); persistencia = 'servidor'; } else Object.assign(site, reagendarSitioLocal(site.id, nueva)); } catch { Object.assign(site, reagendarSitioLocal(site.id, nueva)); } window.alert(persistencia === 'servidor' ? 'Visita reagendada y persistida en el servidor.' : 'Visita reagendada en esta demo y guardada localmente.'); await seleccionar(site, panel, marker); }); } catch (error) { weatherEl.innerHTML = `<div class="weather-status weather-warn"><strong>Pronóstico no disponible</strong><span>${esc(error.message)} Puedes volver a intentar cuando haya conexión.</span></div>`; } }
+export async function initMapFlow() { const el = document.getElementById('sites-map'); const panel = document.getElementById('geo-detail-panel'); if (!el || !panel) return; const sites = listarSitios().filter(site => Number.isFinite(Number(site.latitud)) && Number.isFinite(Number(site.longitud)) && Number(site.latitud) !== 0); if (!sites.length) { el.innerHTML = '<div class="map-empty">No hay sitios con coordenadas registradas.</div>'; return; } try { const L = await cargarLeaflet(); mapa = L.map(el, { scrollWheelZoom: false }).setView([-33.2, -70.75], 7); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapa); capa = L.featureGroup().addTo(mapa); sites.forEach(site => { const marker = L.marker([site.latitud, site.longitud], { icon: L.divIcon({ className: 'geo-icon', html: markerHtml(site), iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(capa); marker.on('click', () => seleccionar(site, panel, marker)); }); mapa.fitBounds(capa.getBounds().pad(0.18)); seleccionar(sites[0], panel, capa.getLayers()[0]); } catch { el.innerHTML = '<div class="map-empty">No fue posible cargar el mapa. Revisa la conexión y vuelve a intentar.</div>'; } }
