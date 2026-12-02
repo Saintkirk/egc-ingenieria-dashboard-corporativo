@@ -2,6 +2,10 @@ import { listarSitios, contarPorEstado, accionSiguiente, motivoBloqueo, requisit
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
 
+const GRUPOS = { planificacion: [0, 1], terreno: [2, 3], produccion: [4, 5], revision: [6, 7, 8], cierre: [9, 10, 11, 12], excepciones: [13, 14] };
+const estadosDelGrupo = nombre => GRUPOS[nombre] ?? [];
+const contarGrupo = (conteo, estados) => estados.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
+
 // La tabla y los contadores salen del estado del demo: así reflejan las transiciones y los sitios nuevos
 function renderizarPanel(rol) {
   const tbody = document.querySelector('table.res tbody');
@@ -15,7 +19,7 @@ function renderizarPanel(rol) {
       ? `<div class="advance-next"><span class="advance-label">Próxima acción</span><strong>${esc(siguiente.etiqueta)}</strong><small class="table-gate ${bloqueo ? 'is-blocked' : 'is-ready'}">${bloqueo ? esc(bloqueo) : 'Listo para avanzar'}</small></div>`
       : '<div class="advance-next"><span class="advance-label">Estado</span><strong>Ciclo completo</strong></div>';
     return `
-            <tr class="clic" data-sitio="${esc(s.id)}">
+            <tr class="clic" data-sitio="${esc(s.id)}" data-estado="${s.estado}">
               <td><b>${esc(s.id)}</b> · ${esc(s.nombre)}</td>
               <td>${esc(s.cliente)}</td>
               <td>${esc(s.tipo)}</td>
@@ -32,7 +36,7 @@ function renderizarPanel(rol) {
   });
 
   const conteo = contarPorEstado();
-  document.querySelectorAll('.kpis .kpi b').forEach((b, i) => { b.textContent = conteo[i]; });
+  document.querySelectorAll('.kpis-operativos .kpi').forEach(kpi => { const grupo = kpi.dataset.group; const value = kpi.querySelector('b'); if (value) value.textContent = contarGrupo(conteo, estadosDelGrupo(grupo)); });
 
   const atrasados = listarSitios().filter(s => s.atraso).length;
   const totalSitios = conteo.reduce((total, cantidad) => total + cantidad, 0);
@@ -65,6 +69,7 @@ export function initPanelFlow(rol = 'jefe') {
   if (!rows.length) return;
 
   let activeEstadoFilter = '';
+  let activeGroupStates = null;
   let onlyLate = false;
 
   const applyPanelFilters = () => {
@@ -72,11 +77,12 @@ export function initPanelFlow(rol = 'jefe') {
     const estadoVal = (activeEstadoFilter || estadoSelect?.value || '').toLowerCase();
     const equipoVal = (equipoSelect?.value || '').toLowerCase();
     const clienteVal = (clienteSelect?.value || '').toLowerCase();
+    const estadosSeleccionados = activeGroupStates;
 
     rows.forEach(tr => {
       const text = tr.textContent.toLowerCase();
       const isLateRow = Boolean(tr.querySelector('.late'));
-      const matchEstado = !estadoVal || estadoVal.includes('todos') || text.includes(estadoVal);
+      const matchEstado = (!estadosSeleccionados || estadosSeleccionados.includes(Number(tr.dataset.estado))) && (!estadoVal || estadoVal.includes('todos') || text.includes(estadoVal));
       const matchEquipo = !equipoVal || equipoVal.includes('todos') || text.includes(equipoVal);
       const matchCliente = !clienteVal || clienteVal.includes('todos') || clienteVal.includes('entel y wom') || text.includes(clienteVal);
       const matchLate = !onlyLate || isLateRow;
@@ -87,17 +93,20 @@ export function initPanelFlow(rol = 'jefe') {
   kpis.forEach(kpi => {
     kpi.style.cursor = 'pointer';
     kpi.addEventListener('click', () => {
-      const chipText = kpi.querySelector('.chip')?.textContent.trim().toLowerCase() || '';
-      activeEstadoFilter = (activeEstadoFilter === chipText) ? '' : chipText;
+      const groupStates = estadosDelGrupo(kpi.dataset.group);
+      const sameGroup = activeGroupStates && groupStates.every(state => activeGroupStates.includes(state));
+      activeGroupStates = sameGroup ? null : groupStates;
+      activeEstadoFilter = '';
       onlyLate = false;
       kpis.forEach(el => { el.style.outline = ''; });
-      if (activeEstadoFilter) kpi.style.outline = '2px solid var(--azul)';
+      if (activeGroupStates) kpi.style.outline = '2px solid var(--azul)';
       applyPanelFilters();
     });
   });
 
   selects.forEach(sel => sel.addEventListener('change', () => {
     activeEstadoFilter = '';
+    activeGroupStates = null;
     kpis.forEach(el => { el.style.outline = ''; });
     applyPanelFilters();
   }));
