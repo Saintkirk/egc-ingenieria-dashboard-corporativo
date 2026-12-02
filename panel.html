@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0C1C8C">
   <title>Panel de sitios · EGC Ingeniería</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-Dff4819W.js"></script>
-  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/app-UUEV5QgQ.css">
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-C31ISJxX.js"></script>
+  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/app-DuXKtJgr.css">
 </head>
 <body>
   <div class="app">
@@ -21,19 +21,12 @@
 
       <main class="content">
         <section class="kpis" aria-label="Estados del sitio">
-          <div class="kpi"><b>3</b><span class="chip s1">Recibido</span></div>
-          <div class="kpi"><b>2</b><span class="chip s2">Visita programada</span></div>
-          <div class="kpi"><b>1</b><span class="chip s3">Visitado</span></div>
-          <div class="kpi"><b>2</b><span class="chip s4">Informe cargado</span></div>
-          <div class="kpi"><b>4</b><span class="chip s5">En dibujo</span></div>
-          <div class="kpi"><b>1</b><span class="chip s6">Plano listo</span></div>
-          <div class="kpi"><b>5</b><span class="chip s7">Entregado</span></div>
-          <div class="kpi"><b>6</b><span class="chip s8">Facturado</span></div>
+          <div class="kpi"><b>3</b><span class="chip s1">Recibido</span></div><div class="kpi"><b>2</b><span class="chip s2">Visita programada</span></div><div class="kpi"><b>1</b><span class="chip s3">Visitado</span></div><div class="kpi"><b>2</b><span class="chip s4">Evidencias completas</span></div><div class="kpi"><b>4</b><span class="chip s5">En dibujo</span></div><div class="kpi"><b>1</b><span class="chip s6">Plano listo</span></div><div class="kpi"><b>2</b><span class="chip s7">En revisión</span></div><div class="kpi"><b>1</b><span class="chip s8">En corrección</span></div><div class="kpi"><b>2</b><span class="chip s9">Aprobado interno</span></div><div class="kpi"><b>5</b><span class="chip s10">Entregado</span></div><div class="kpi"><b>1</b><span class="chip s11">Obs. cliente</span></div><div class="kpi"><b>2</b><span class="chip s12">Aprobado cliente</span></div><div class="kpi"><b>6</b><span class="chip s13">Facturado</span></div><div class="kpi"><b>0</b><span class="chip s14">Anulado</span></div><div class="kpi"><b>0</b><span class="chip s15">Visita fallida</span></div>
         </section>
 
         <section class="ops-summary" aria-label="Resumen operativo">
           <div class="summary-metric"><strong id="metric-sites">24</strong><span>sitios activos</span><small>Total de sitios en seguimiento</small></div>
-          <div class="summary-metric"><strong id="metric-states">8</strong><span>estados</span><small>Etapas del flujo operativo</small></div>
+          <div class="summary-metric"><strong id="metric-states">15</strong><span>estados</span><small>Etapas y excepciones del flujo operativo</small></div>
           <div class="summary-metric summary-alert"><strong id="metric-late">2</strong><span>atrasos</span><small>Asignaciones vencidas</small></div>
         </section>
 
@@ -52,14 +45,7 @@
             <p>Seguimiento de visitas, informes y planos</p>
           </div>
           <ol class="workflow-timeline">
-            <li class="is-complete"><span class="workflow-dot">01</span><strong>Recibido</strong><small>Solicitud</small></li>
-            <li class="is-complete"><span class="workflow-dot">02</span><strong>Visita programada</strong><small>Planificación</small></li>
-            <li class="is-complete"><span class="workflow-dot">03</span><strong>Visitado</strong><small>Terreno</small></li>
-            <li class="is-complete"><span class="workflow-dot">04</span><strong>Informe cargado</strong><small>Documentos</small></li>
-            <li class="is-active"><span class="workflow-dot">05</span><strong>En dibujo</strong><small>Producción</small></li>
-            <li><span class="workflow-dot">06</span><strong>Plano listo</strong><small>Control</small></li>
-            <li><span class="workflow-dot">07</span><strong>Entregado</strong><small>Cierre</small></li>
-            <li><span class="workflow-dot">08</span><strong>Facturado</strong><small>Fin del ciclo</small></li>
+            <li class="is-complete"><span class="workflow-dot">01</span><strong>Recibido</strong><small>Solicitud</small></li><li class="is-complete"><span class="workflow-dot">02</span><strong>Visita programada</strong><small>Planificación</small></li><li class="is-complete"><span class="workflow-dot">03</span><strong>Visitado</strong><small>Terreno</small></li><li class="is-complete"><span class="workflow-dot">04</span><strong>Evidencias completas</strong><small>Fotos · croquis · informe</small></li><li class="is-active"><span class="workflow-dot">05</span><strong>En dibujo</strong><small>PN</small></li><li><span class="workflow-dot">06</span><strong>Plano listo</strong><small>Control</small></li><li><span class="workflow-dot">07</span><strong>En revisión</strong><small>Dictamen técnico</small></li><li><span class="workflow-dot">08</span><strong>En corrección</strong><small>Ronda de observaciones</small></li><li><span class="workflow-dot">09</span><strong>Aprobado interno</strong><small>Visto bueno</small></li><li><span class="workflow-dot">10</span><strong>Entregado</strong><small>Cliente</small></li><li><span class="workflow-dot">11</span><strong>Obs. cliente</strong><small>Retorno</small></li><li><span class="workflow-dot">12</span><strong>Aprobado cliente</strong><small>Cierre</small></li><li><span class="workflow-dot">13</span><strong>Facturado</strong><small>Fin del ciclo</small></li>
           </ol>
         </section>
 
@@ -71,11 +57,10 @@
               <option>Recibido</option>
               <option>Visita programada</option>
               <option>Visitado</option>
-              <option>Informe cargado</option>
+              <option>Evidencias completas</option>
               <option>En dibujo</option>
               <option>Plano listo</option>
-              <option>Entregado</option>
-              <option>Facturado</option>
+              <option>En revisión</option><option>En corrección</option><option>Aprobado interno</option><option>Entregado</option><option>Con observaciones del cliente</option><option>Aprobado por el cliente</option><option>Facturado</option><option>Anulado</option><option>Visita fallida</option>
             </select>
           </div>
           <div>
@@ -118,7 +103,7 @@
               <th>Estado</th>
               <th>Responsable</th>
               <th>Control de avance</th>
-              <th>Plazo</th>
+              <th>Plazo proyectado / definitivo</th>
             </tr>
           </thead>
           <tbody></tbody>

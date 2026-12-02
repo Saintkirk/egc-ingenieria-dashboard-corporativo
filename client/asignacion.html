@@ -1,74 +1,20 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0C1C8C">
-  <title>Nueva asignación · EGC Ingeniería</title>
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.js"></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0C1C8C">
+  <title>Nueva asignación · EGC Ingeniería</title><link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script>
 </head>
-<body>
-  <div class="app">
-    <aside class="side"></aside>
-
-    <div class="main">
-      <header class="top">
-        <h1>Nueva asignación</h1>
-        <div class="u">jefe@empresa.cl &nbsp;|&nbsp; <a href="login.html">Salir</a></div>
-      </header>
-
-      <main class="content">
-        <div class="card" style="max-width:720px">
-          <b>Registro de asignación de sitio</b>
-          <p style="font-size:12px;color:#52606d;margin-top:4px">
-            En la V1 el registro es manual y queda en estado <b>Recibido</b>. Si el código Subtel ya existe, se debe alertar duplicidad.
-          </p>
-
-          <form id="form-asignacion" novalidate>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px">
-            <div>
-              <label for="codigo" style="display:block;font-size:12px;margin-bottom:4px">Código Subtel *</label>
-              <input class="in" id="codigo" name="codigo" type="text" value="0445" autocomplete="off" inputmode="numeric" aria-describedby="aviso-duplicado" style="width:100%">
-            </div>
-            <div>
-              <label for="nombre" style="display:block;font-size:12px;margin-bottom:4px">Nombre del sitio *</label>
-              <input class="in" id="nombre" name="nombre" type="text" value="Mirador Sur" autocomplete="off" style="width:100%">
-            </div>
-            <div>
-              <label style="display:block;font-size:12px;margin-bottom:4px">Cliente</label>
-              <div class="in">Entel</div>
-            </div>
-            <div>
-              <label style="display:block;font-size:12px;margin-bottom:4px">Tipo de visita</label>
-              <div class="in">Levantamiento estructural</div>
-            </div>
-            <div>
-              <label style="display:block;font-size:12px;margin-bottom:4px">Comuna / región</label>
-              <div class="in">Puente Alto · Metropolitana</div>
-            </div>
-            <div>
-              <label for="plazo" style="display:block;font-size:12px;margin-bottom:4px">Plazo objetivo *</label>
-              <input class="in" id="plazo" name="plazo" type="date" value="2026-12-05" min="2026-11-26" required style="width:100%">
-            </div>
-            <div>
-              <label style="display:block;font-size:12px;margin-bottom:4px">Equipo asignado</label>
-              <div class="in">Equipo A</div>
-            </div>
-          </div>
-
-          <div id="aviso-duplicado" class="warn" role="alert" aria-live="polite" hidden style="margin-top:14px"></div>
-
-          <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-            <button class="btn" type="submit" id="guardar">Guardar asignación</button>
-            <a class="btn g" href="panel.html">Cancelar</a>
-          </div>
-          </form>
-        </div>
-      </main>
-    </div>
-  </div>
-
-  <div class="demo">Prototipo navegable · datos ficticios · <a href="login.html"><u>Inicio de sesión</u></a></div>
-</body>
-</html>
+<body><div class="app"><aside class="side"></aside><div class="main"><header class="top"><h1>Nueva asignación</h1><div class="u">jefe@empresa.cl &nbsp;|&nbsp; <a href="login.html">Salir</a></div></header>
+<main class="content"><div class="card" style="max-width:860px"><b>Registro de asignación de sitio</b><p style="font-size:12px;color:#52606d;margin-top:4px">La identidad operativa se compone de cliente, nemónico, alternativa e intento. El Código Subtel es opcional y no bloquea alternativas válidas.</p>
+<form id="form-asignacion" novalidate><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px">
+<div><label for="cliente">Cliente *</label><select class="in" id="cliente" name="cliente" required style="width:100%"><option>Entel</option><option>WOM</option><option>Movistar</option><option>Claro</option></select></div>
+<div><label for="nemonico">Nemónico *</label><input class="in" id="nemonico" name="nemonico" type="text" value="MIRADOR-SUR" required autocomplete="off" style="width:100%"></div>
+<div><label for="alternativa">Alternativa *</label><input class="in" id="alternativa" name="alternativa" type="text" value="A" required maxlength="12" style="width:100%"></div>
+<div><label for="intento">Intento *</label><input class="in" id="intento" name="intento" type="number" value="1" min="1" step="1" required style="width:100%"></div>
+<div><label for="codigo">Código Subtel <span style="font-weight:400">(opcional)</span></label><input class="in" id="codigo" name="codigo" type="text" value="0445" autocomplete="off" inputmode="numeric" style="width:100%"></div>
+<div><label for="nombre">Nombre del sitio *</label><input class="in" id="nombre" name="nombre" type="text" value="Mirador Sur" required autocomplete="off" style="width:100%"></div>
+<div><label for="tipo">Tipo de visita *</label><select class="in" id="tipo" name="tipo" style="width:100%"><option>TSS Nuevo</option><option>Survey</option><option>LVES</option><option>Drone</option></select></div>
+<div><label for="comuna">Comuna / región *</label><input class="in" id="comuna" name="comuna" type="text" value="Puente Alto · Metropolitana" required style="width:100%"></div>
+<div><label for="plazo">Plazo objetivo *</label><input class="in" id="plazo" name="plazo" type="date" value="2026-12-05" required style="width:100%"></div>
+<div><label for="equipo">Equipo asignado *</label><select class="in" id="equipo" name="equipo" style="width:100%"><option>Equipo A</option><option>Equipo B</option><option>Contratista 1</option></select></div>
+</div><div id="aviso-duplicado" class="warn" role="alert" aria-live="polite" hidden style="margin-top:14px"></div><div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" type="submit" id="guardar">Guardar asignación</button><a class="btn g" href="panel.html">Cancelar</a></div></form></div></main></div></div><div class="demo">Prototipo navegable · datos ficticios · <a href="login.html"><u>Inicio de sesión</u></a></div></body></html>
