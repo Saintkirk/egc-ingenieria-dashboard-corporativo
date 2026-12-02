@@ -1,6 +1,8 @@
 // Estado espejo de la demo. La fuente principal es la API persistente cuando está disponible;
 // localStorage permite abrir las páginas estáticas de GitHub Pages sin servidor.
-const CLAVE = 'egc-demo-v2';
+// v3 invalida la colección antigua que sembraba sitios fuera del dataset geolocalizado.
+// Desde esta versión, la persistencia comienza con los cinco sitios reales de la demo.
+const CLAVE = 'egc-demo-v3';
 
 export const ESTADOS = [
   'Recibido', 'Visita programada', 'Visitado', 'Evidencias completas', 'En dibujo',
