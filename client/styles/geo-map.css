@@ -21,3 +21,4 @@
 .geo-date-label { display: block; margin-top: 14px; color: var(--egc-navy); font-size: 11px; font-weight: 700; }.geo-reschedule-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 6px; }.geo-date { min-width: 0; width: 100%; }.geo-reschedule { white-space: nowrap; }.geo-source { margin: 12px 0 0; color: var(--egc-gray); font-size: 10px; line-height: 1.4; }
 @media (max-width: 920px) { .geo-layout { grid-template-columns: 1fr; } #sites-map, #geo-detail-panel { min-height: 320px; } .geo-head { flex-direction: column; } .geo-legend { justify-content: flex-start; white-space: normal; } }
 @media (max-width: 480px) { .forecast-list { grid-template-columns: 1fr; } .forecast-heading { display: block; }.forecast-heading small { display: block; margin-top: 3px; } }
+.geo-reschedule:disabled { opacity: .55; cursor: not-allowed; }
