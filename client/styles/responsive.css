@@ -236,7 +236,7 @@
     letter-spacing: 0.04em;
   }
 
-  /* Línea de 8 estados en 2 filas de 4 */
+  /* La línea de 15 estados se presenta en una cuadrícula compacta en móvil. */
   .steps {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

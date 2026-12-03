@@ -199,7 +199,7 @@ tr.clic:hover td {
   border-radius: var(--radio-md);
 }
 
-/* Línea de progreso de 8 estados */
+/* Línea de progreso de 15 estados del flujo v2 */
 .steps {
   display: flex;
   align-items: flex-start;
