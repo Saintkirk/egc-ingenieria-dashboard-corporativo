@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { ACCIONES, ESTADOS } from './store.js';
+
+const tiposValidos = new Set(['TSS Nuevo', 'Survey', 'LVES', 'Drone']);
+
+function leerSitios() {
+  return JSON.parse(readFileSync(resolve(process.cwd(), 'data/sites.json'), 'utf8'));
+}
+
+describe('contrato del flujo v2', () => {
+  it('define exactamente los 15 estados en orden', () => {
+    expect(ESTADOS).toHaveLength(15);
+    expect(new Set(ESTADOS).size).toBe(15);
+    expect(ESTADOS).toEqual([
+      'Recibido', 'Visita programada', 'Visitado', 'Evidencias completas', 'En dibujo',
+      'Plano listo', 'En revisión', 'En corrección', 'Aprobado interno', 'Entregado',
+      'Con observaciones del cliente', 'Aprobado por el cliente', 'Facturado', 'Anulado', 'Visita fallida'
+    ]);
+  });
+
+  it('mantiene las acciones dentro del rango de los 15 estados', () => {
+    for (const accion of ACCIONES) {
+      expect(accion.desde).toBeGreaterThanOrEqual(0);
+      expect(accion.desde).toBeLessThan(ESTADOS.length);
+      expect(accion.hacia).toBeGreaterThanOrEqual(0);
+      expect(accion.hacia).toBeLessThan(ESTADOS.length);
+      expect(accion.roles.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('usa solo tipos de visita v2 en todos los sitios semilla', () => {
+    const sitios = leerSitios();
+    expect(sitios).toHaveLength(5);
+    expect(sitios.every(site => tiposValidos.has(site.tipo))).toBe(true);
+    expect(new Set(sitios.map(site => site.tipo))).toEqual(tiposValidos);
+  });
+});

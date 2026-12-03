@@ -163,7 +163,7 @@ td { border-bottom-color: #25313e; color: #dbe3e8; }
 td b { color: #f7f9fa; }
 tr.clic:hover td { background: #17212d; }
 
-/* Eight-stage operations timeline added to panel.html. */
+/* Timeline operativo del flujo v2 de 15 estados. */
 .workflow-overview {
   border: 1px solid #2b3745;
   border-radius: 10px;
@@ -901,6 +901,29 @@ body :where(h1, h2, h3, h4, h5, h6, p, a, button, input, select, textarea, label
 @media (max-width: 760px) {
   .requirements-list { grid-template-columns: 1fr; }
   .advance-cell { min-width: 0; }
+}
+
+/* Contención responsive del flujo v2: el contenido interno nunca ensancha el shell. */
+.content,
+.workflow-overview,
+.workflow-timeline,
+.ops-summary,
+.grid2,
+.grid3,
+.card,
+.res,
+.steps { min-width: 0; max-width: 100%; }
+.workflow-timeline { width: 100%; }
+.steps { width: 100%; }
+table.res { table-layout: fixed; }
+table.res th,
+table.res td { overflow-wrap: anywhere; word-break: normal; }
+@media (max-width: 900px) {
+  html, body { max-width: 100%; overflow-x: hidden; }
+  .main, .content { min-width: 0; width: 100%; }
+  .workflow-overview { overflow: hidden; }
+  .workflow-timeline { overflow-x: auto; overscroll-behavior-x: contain; }
+  .steps { overflow-x: auto; overscroll-behavior-x: contain; }
 }
 
 
