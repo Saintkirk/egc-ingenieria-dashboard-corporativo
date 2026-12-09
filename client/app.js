@@ -7,7 +7,7 @@ import { initTerrenoFlow, initDibujanteFlow } from './js/mobile-flow.js';
 import { initLoginFlow } from './js/login-flow.js';
 import { resolverSesion, ROLES, urlPara } from './js/roles.js';
 import { mostrarAccesoDenegado } from './js/ui.js';
-import { reiniciarDemo, hidratarDesdeApi } from './js/store.js';
+import { hidratarDesdeApi } from './js/store.js';
 import { initSectionMotion } from './js/section-motion.js';
 import { initMapFlow } from './js/map-flow.js';
 
@@ -52,15 +52,3 @@ if (sesion.permitido) {
 
 enhanceResponsiveTables();
 initSectionMotion();
-
-// 3. Herramienta de demostración: volver a los datos iniciales
-const botonReinicio = () => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'demo-reset';
-  b.textContent = 'Reiniciar datos de la demo';
-  b.addEventListener('click', () => { reiniciarDemo(); location.href = 'login.html'; });
-  return b;
-};
-document.querySelector('.demo')?.append(' · ', botonReinicio());
-document.querySelector('.index-heading')?.append(botonReinicio());
