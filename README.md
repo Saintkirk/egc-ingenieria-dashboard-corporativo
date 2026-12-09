@@ -19,6 +19,14 @@ La demo funcional usa el servidor Express + Drizzle sobre la base MySQL-compatib
 
 El flujo v2 validado usa 15 estados: `Recibido`, `Visita programada`, `Visitado`, `Evidencias completas`, `En dibujo`, `Plano listo`, `En revisión`, `En corrección`, `Aprobado interno`, `Entregado`, `Con observaciones del cliente`, `Aprobado por el cliente`, `Facturado`, `Anulado` y `Visita fallida`. Las transiciones se validan en servidor según estado, rol, pertenencia del sitio, tipo de visita y evidencias requeridas. Una observación del revisor pasa a `En corrección` con destino explícito y luego retorna a `En revisión`. Los tipos de visita válidos son `TSS Nuevo`, `Survey`, `LVES` y `Drone`. La API `/api/demo` es un modo demostrativo público para la interfaz estática; antes de producción debe conectarse a autenticación real y endurecerse el control de acceso.
 
+## Arquitectura implementada frente al informe
+
+El informe propone conceptualmente una separación de frontend Next.js, backend Django y servicios especializados. Este repositorio no reemplaza su stack real: implementa la misma separación de responsabilidades sobre React/Vite en el frontend, Express en el backend, Drizzle ORM y una base MySQL-compatible. El frontend conserva el espejo estático `client/js/store.js` para GitHub Pages, mientras que las reglas del flujo se centralizan en `shared/workflow.ts` y `server/workflow-service.ts`.
+
+El modelo separa `sites` de `visits`, `reviews`, `deliveries`, `billing`, `visitFailureTariffs`, `fileTypes` y `visitTypeRequirements`. La identidad lógica del sitio se compone de cliente, nemónico, alternativa e intento; `codigoSubtel` se mantiene como referencia operacional y no como identidad única. Las evidencias se guardan como metadatos en `siteFiles`, por lo que el prototipo funciona con datos ficticios persistentes sin depender de Google Drive.
+
+La API estructurada bajo `/api/sites/:code` expone acciones permitidas, timeline, programación/reagendamiento y cierre de visitas, entregas, respuesta del cliente y facturación. Las operaciones sensibles comprueban estado, rol, requisitos, comentarios obligatorios y monto antes de persistir. El plazo se calcula desde la fecha realizada más siete días; una visita futura puede mostrar esa fecha como proyección.
+
 Comandos principales: `pnpm db:migrate`, `pnpm dev`, `pnpm check`, `pnpm test`, `pnpm build` y `GITHUB_ACTIONS=true pnpm build:static`. La suite actual incluye pruebas de autenticación/plataforma y pruebas de contrato del flujo v2; se ejecuta con `pnpm test` y debe repetirse después de cada cambio de estados o requisitos.
 
 ## Mapa operativo y clima

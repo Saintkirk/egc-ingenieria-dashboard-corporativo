@@ -1,0 +1,111 @@
+export const WORKFLOW_STATES = [
+  { key: "recibido", label: "Recibido" },
+  { key: "visita_programada", label: "Visita programada" },
+  { key: "visitado", label: "Visitado" },
+  { key: "evidencias_completas", label: "Evidencias completas" },
+  { key: "en_dibujo", label: "En dibujo" },
+  { key: "plano_listo", label: "Plano listo" },
+  { key: "en_revision", label: "En revisión" },
+  { key: "en_correccion", label: "En corrección" },
+  { key: "aprobado_interno", label: "Aprobado interno" },
+  { key: "entregado", label: "Entregado" },
+  { key: "con_observaciones_cliente", label: "Con observaciones del cliente" },
+  { key: "aprobado_cliente", label: "Aprobado por el cliente" },
+  { key: "facturado", label: "Facturado" },
+  { key: "anulado", label: "Anulado" },
+  { key: "visita_fallida", label: "Visita fallida" },
+] as const;
+
+export type WorkflowState = (typeof WORKFLOW_STATES)[number]["key"];
+export const ESTADO_KEYS = WORKFLOW_STATES.map(state => state.key) as WorkflowState[];
+export const ESTADO_LABELS = WORKFLOW_STATES.map(state => state.label);
+export const STATE_INDEX = new Map<WorkflowState, number>(ESTADO_KEYS.map((state, index) => [state, index]));
+export const STATE_BY_LABEL = new Map<string, WorkflowState>(WORKFLOW_STATES.map(state => [state.label, state.key]));
+
+export const VISIT_TYPES = ["TSS Nuevo", "Survey", "LVES", "Drone"] as const;
+export type VisitType = (typeof VISIT_TYPES)[number];
+
+export const ROLES = ["jefe", "terreno", "contratista", "dibujante", "revisor"] as const;
+export type WorkflowRole = (typeof ROLES)[number];
+
+export const FILE_TYPES = ["fotografias", "croquis", "informe", "plano_dwg", "plano_pdf", "fotomontaje"] as const;
+export type FileType = (typeof FILE_TYPES)[number];
+
+export const OBSERVATION_DESTINATIONS = ["terreno", "dibujante", "revisor"] as const;
+export type ObservationDestination = (typeof OBSERVATION_DESTINATIONS)[number];
+
+export type WorkflowAction =
+  | "programar"
+  | "visita"
+  | "completar_evidencias"
+  | "asignar_dibujante"
+  | "enlazar_plano"
+  | "enviar_revision"
+  | "observar"
+  | "corregir"
+  | "aprobar_interno"
+  | "entregar"
+  | "observacion_cliente"
+  | "aprobar_cliente"
+  | "facturar"
+  | "anular"
+  | "visita_fallida"
+  | "facturar_visita_fallida";
+
+export type Transition = {
+  action: WorkflowAction;
+  from: WorkflowState[];
+  to: WorkflowState;
+  roles: WorkflowRole[];
+  label: string;
+};
+
+export const TRANSITIONS: readonly Transition[] = [
+  { action: "programar", from: ["recibido"], to: "visita_programada", roles: ["jefe"], label: "Programar visita" },
+  { action: "visita", from: ["visita_programada"], to: "visitado", roles: ["jefe", "terreno", "contratista"], label: "Registrar visita" },
+  { action: "completar_evidencias", from: ["visitado"], to: "evidencias_completas", roles: ["terreno", "contratista", "jefe"], label: "Completar evidencias" },
+  { action: "asignar_dibujante", from: ["evidencias_completas"], to: "en_dibujo", roles: ["jefe"], label: "Asignar dibujante" },
+  { action: "enlazar_plano", from: ["en_dibujo"], to: "plano_listo", roles: ["dibujante", "jefe"], label: "Enlazar plano" },
+  { action: "enviar_revision", from: ["plano_listo", "evidencias_completas"], to: "en_revision", roles: ["jefe"], label: "Enviar a revisión" },
+  { action: "observar", from: ["en_revision"], to: "en_correccion", roles: ["revisor"], label: "Registrar corrección" },
+  { action: "corregir", from: ["en_correccion"], to: "en_revision", roles: ["terreno", "contratista", "dibujante", "jefe"], label: "Cerrar corrección" },
+  { action: "aprobar_interno", from: ["en_revision"], to: "aprobado_interno", roles: ["revisor"], label: "Aprobar internamente" },
+  { action: "entregar", from: ["aprobado_interno"], to: "entregado", roles: ["revisor", "jefe"], label: "Registrar entrega" },
+  { action: "observacion_cliente", from: ["entregado"], to: "con_observaciones_cliente", roles: ["revisor"], label: "Registrar observación del cliente" },
+  { action: "aprobar_cliente", from: ["entregado"], to: "aprobado_cliente", roles: ["revisor"], label: "Registrar aprobación del cliente" },
+  { action: "facturar", from: ["aprobado_cliente"], to: "facturado", roles: ["jefe"], label: "Facturar" },
+  { action: "anular", from: ["recibido", "visita_programada"], to: "anulado", roles: ["jefe"], label: "Anular sitio" },
+  { action: "visita_fallida", from: ["visita_programada", "visitado"], to: "visita_fallida", roles: ["terreno", "contratista", "jefe"], label: "Registrar visita fallida" },
+  { action: "facturar_visita_fallida", from: ["visita_fallida"], to: "facturado", roles: ["jefe"], label: "Facturar visita fallida" },
+] as const;
+
+export type RequirementKey = "fotografias" | "croquis" | "informe" | "plano_dwg" | "plano_pdf" | "fotomontaje";
+
+export function requirementsForVisit(type: VisitType, client?: string): RequirementKey[] {
+  const base: RequirementKey[] = ["fotografias", "croquis", "informe"];
+  if (type === "TSS Nuevo" || type === "Survey") base.push("plano_dwg", "plano_pdf");
+  if (type === "TSS Nuevo" && client === "WOM") base.push("fotomontaje");
+  return base;
+}
+
+export function transitionFor(action: WorkflowAction): Transition | undefined {
+  return TRANSITIONS.find(transition => transition.action === action);
+}
+
+export function stateKey(value: string | number): WorkflowState | undefined {
+  if (typeof value === "number") return ESTADO_KEYS[value];
+  return STATE_BY_LABEL.get(value) ?? (ESTADO_KEYS.includes(value as WorkflowState) ? value as WorkflowState : undefined);
+}
+
+export function allowedTransitions(state: WorkflowState, role: WorkflowRole, visitType?: VisitType): Transition[] {
+  return TRANSITIONS.filter(transition => transition.from.includes(state) && transition.roles.includes(role))
+    .filter(transition => transition.action !== "asignar_dibujante" || visitType === "TSS Nuevo" || visitType === "Survey")
+    .filter(transition => transition.action !== "enlazar_plano" || visitType === "TSS Nuevo" || visitType === "Survey");
+}
+
+export function projectedDeadline(date: string): string {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) throw new Error("Fecha inválida");
+  parsed.setUTCDate(parsed.getUTCDate() + 7);
+  return parsed.toISOString().slice(0, 10);
+}

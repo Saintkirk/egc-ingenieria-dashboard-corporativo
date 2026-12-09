@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "./db";
-import { siteFiles, siteHistory, sites } from "../drizzle/schema";
+import { billing, deliveries, fileTypes, reviews, siteFiles, siteHistory, sites, visitFailureTariffs, visitTypeRequirements, visits } from "../drizzle/schema";
+import { ESTADO_KEYS, ESTADO_LABELS, STATE_INDEX, VISIT_TYPES, projectedDeadline, stateKey, type VisitType, type WorkflowRole } from "../shared/workflow";
+import { actionsFor, evaluateTransition, normalizeFiles } from "./workflow-service";
 
-export const ESTADOS = ["Recibido", "Visita programada", "Visitado", "Evidencias completas", "En dibujo", "Plano listo", "En revisión", "En corrección", "Aprobado interno", "Entregado", "Con observaciones del cliente", "Aprobado por el cliente", "Facturado", "Anulado", "Visita fallida"] as const;
+export const ESTADOS = ESTADO_LABELS;
 const stateIndex = new Map(ESTADOS.map((estado, index) => [estado.toLowerCase().replaceAll(" ", "_"), index]));
 stateIndex.set("en_revision", 6);
 stateIndex.set("informe_cargado", 3);
@@ -22,6 +24,49 @@ const seedSites = [
   { codigoSubtel: "0420", nombre: "Santa Rosa", cliente: "Entel", nemonico: "0420", alternativa: "A", intento: 1, tipo: "Drone", comuna: "La Granja · Metropolitana", latitud: -33.5319, longitud: -70.6287, elevacion: 570, visitaProgramada: "2026-12-02", plazo: "02-12-2026", estado: "recibido", equipo: "Equipo A", responsable: "Jefe de área", atraso: 0 },
 ];
 
+const catalog = [
+  ["fotografias", "Fotografías de terreno", ["image/jpeg", "image/png"]],
+  ["croquis", "Croquis de terreno", ["image/jpeg", "image/png", "application/pdf"]],
+  ["informe", "Informe de visita", ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/pdf"]],
+  ["plano_dwg", "Plano de negociación DWG", ["application/acad", "application/octet-stream"]],
+  ["plano_pdf", "Plano de negociación PDF", ["application/pdf"]],
+  ["fotomontaje", "Fotomontaje PDF", ["application/pdf"]],
+] as const;
+
+async function ensureStructuredData(db: any) {
+  const existingTypes = await db.select({ id: fileTypes.id }).from(fileTypes).limit(1);
+  if (!existingTypes.length) {
+    await db.insert(fileTypes).values(catalog.map(([key, label, mimeTypes]) => ({ key, label, mimeTypes })));
+  }
+  const existingRequirements = await db.select({ id: visitTypeRequirements.id }).from(visitTypeRequirements).limit(1);
+  if (!existingRequirements.length) {
+    const requirements = VISIT_TYPES.flatMap(type => {
+      const base = [["fotografias", "evidencias"], ["croquis", "evidencias"], ["informe", "evidencias"]] as const;
+      const drawing = type === "TSS Nuevo" || type === "Survey" ? [["plano_dwg", "dibujo"], ["plano_pdf", "dibujo"]] as const : [];
+      const montage = type === "TSS Nuevo" ? [["fotomontaje", "revision"]] as const : [];
+      return [...base, ...drawing, ...montage].map(([fileType, stage]) => ({ visitType: type, fileType, stage, mandatory: 1 }));
+    });
+    await db.insert(visitTypeRequirements).values(requirements);
+  }
+  const rows = await db.select({ id: sites.id, equipo: sites.equipo, visitaProgramada: sites.visitaProgramada, plazo: sites.plazo, estado: sites.estado, responsable: sites.responsable }).from(sites);
+  for (const site of rows) {
+    const currentVisits = await db.select({ id: visits.id }).from(visits).where(eq(visits.siteId, site.id)).limit(1);
+    if (!currentVisits.length) {
+      const scheduled = site.visitaProgramada || "2026-12-05";
+      const completed = (stateIndex.get(site.estado) ?? 0) >= 2 ? scheduled : null;
+      await db.insert(visits).values({
+        siteId: site.id,
+        team: site.equipo,
+        scheduledDate: scheduled,
+        completedDate: completed,
+        result: (stateIndex.get(site.estado) ?? 0) >= 2 ? "completed" : "pending",
+        calculatedDeadline: completed ? projectedDeadline(completed) : projectedDeadline(scheduled),
+        createdBy: site.responsable || ACTORES.jefe,
+      });
+    }
+  }
+}
+
 async function ensureSeed() {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
@@ -34,6 +79,7 @@ async function ensureSeed() {
         await db.update(sites).set({ latitud: seed.latitud, longitud: seed.longitud, elevacion: seed.elevacion, visitaProgramada: seed.visitaProgramada }).where(eq(sites.id, current[0].id));
       }
     }
+    await ensureStructuredData(db);
     return db;
   }
   for (const seed of seedSites) {
@@ -45,6 +91,7 @@ async function ensureSeed() {
     if (files.length) await db.insert(siteFiles).values(files.map(tipo => ({ siteId: id, tipo, nombre: `${tipo}-${seed.codigoSubtel}-v1.pdf`, url: `demo://egc/${seed.codigoSubtel}/${tipo}/v1`, version: 1, registradoPor: ACTORES[seed.equipo === "Equipo A" ? "terreno" : "jefe"] ?? "Jefe de área" })));
     await db.insert(siteHistory).values({ siteId: id, estadoNuevo: seed.estado, accion: "seed", rol: "jefe", actor: "Sistema demo", comentario: "Registro ficticio inicial" });
   }
+  await ensureStructuredData(db);
   return db;
 }
 
@@ -52,6 +99,10 @@ const fileMap = (files: Array<typeof siteFiles.$inferSelect>) => files.reduce<Re
 async function siteDto(db: any, site: typeof sites.$inferSelect) {
   const files = await db.select().from(siteFiles).where(eq(siteFiles.siteId, site.id));
   const history = await db.select().from(siteHistory).where(eq(siteHistory.siteId, site.id)).orderBy(desc(siteHistory.createdAt));
+  const siteVisits = await db.select().from(visits).where(eq(visits.siteId, site.id)).orderBy(desc(visits.createdAt));
+  const siteReviews = await db.select().from(reviews).where(eq(reviews.siteId, site.id)).orderBy(desc(reviews.createdAt));
+  const siteDeliveries = await db.select().from(deliveries).where(eq(deliveries.siteId, site.id)).orderBy(desc(deliveries.createdAt));
+  const siteBilling = await db.select().from(billing).where(eq(billing.siteId, site.id)).orderBy(desc(billing.createdAt));
   const index = stateIndex.get(site.estado) ?? 0;
   return {
     id: site.codigoSubtel, dbId: site.id, nombre: site.nombre, cliente: site.cliente, nemonico: site.nemonico, alternativa: site.alternativa, intento: site.intento, tipo: site.tipo, comuna: site.comuna, plazo: site.plazo,
@@ -59,6 +110,11 @@ async function siteDto(db: any, site: typeof sites.$inferSelect) {
     estado: index, equipo: site.equipo, responsable: site.responsable, dibujante: site.dibujante ?? null, atraso: Boolean(site.atraso), observacion: site.observacion ?? null,
     revision: site.revisionResultado ? { resultado: site.revisionResultado, fecha: site.updatedAt } : null,
     evidencias: fileMap(files), archivos: files, historial: history.reverse().map((item: any) => ({ fecha: item.createdAt, texto: item.comentario || item.accion, estado: stateIndex.get(item.estadoNuevo) ?? null })),
+    visita: siteVisits[0] ?? null,
+    visitas: siteVisits,
+    revisiones: siteReviews,
+    entregas: siteDeliveries,
+    facturacion: siteBilling[0] ?? null,
   };
 }
 

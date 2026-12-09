@@ -22,6 +22,20 @@
       "when": 1795666884624,
       "tag": "0002_cynical_korg",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1796777000000,
+      "tag": "0003_logical_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796777544178,
+      "tag": "0004_amazing_leo",
+      "breakpoints": true
     }
   ]
 }
