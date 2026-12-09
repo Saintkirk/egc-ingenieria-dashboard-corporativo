@@ -15,6 +15,9 @@ describe('contrato del flujo v2', () => {
     expect(html).toContain('id="comentario-revision"');
     expect(html).toContain('maxlength="200"');
     expect(html).toContain('data-review-result="observar"');
+    expect(html).toContain('<th>Entregables</th>');
+    expect(html).toContain('<th>Estado actual</th>');
+    expect(html).not.toContain('<th>Completitud</th>');
     expect(html).not.toContain('class="btn g" href="#resultado-revision"');
   });
 
