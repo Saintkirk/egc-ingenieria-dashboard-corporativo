@@ -1,36 +1,57 @@
-# EGC Ingeniería · Panel de sitios
+# EGC Ingeniería · Dashboard corporativo
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+Dashboard operativo para sitios y planos de EGC Ingeniería. La aplicación implementa el flujo de trabajo con datos ficticios persistidos en MySQL-compatible y mantiene una demo estática compatible con GitHub Pages.
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+## Requisitos
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+- Node.js 22 o superior.
+- pnpm 10.18.0.
+- MySQL 8 o una base MySQL-compatible.
+- `DATABASE_URL` configurada en el entorno.
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+Copia `.env.example` como `.env` y reemplaza solo los valores de tu entorno. No subas `.env` ni secretos al repositorio.
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial settings, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+## Ejecutar localmente
 
-## Demo funcional persistente EGC
+```bash
+pnpm install
+pnpm db:migrate
+pnpm dev
+```
 
-La demo funcional usa el servidor Express + Drizzle sobre la base MySQL-compatible administrada del proyecto. Al consultar `/api/demo/snapshot` se crea un seed idempotente con sitios ficticios como `0388 · Lomas Norte`, `0431 · Valle Sur` y `0420 · Santa Rosa`. Los registros de fotografías, croquis, informe y plano se almacenan como metadatos ficticios en `siteFiles`; no se requiere Google Drive ni acceso a carpetas externas.
+La aplicación queda disponible en `http://localhost:3000`. Para la demo estática usa `pnpm dev:static`. El build de GitHub Pages se genera con `GITHUB_ACTIONS=true pnpm build:static`.
 
-El flujo v2 validado usa 15 estados: `Recibido`, `Visita programada`, `Visitado`, `Evidencias completas`, `En dibujo`, `Plano listo`, `En revisión`, `En corrección`, `Aprobado interno`, `Entregado`, `Con observaciones del cliente`, `Aprobado por el cliente`, `Facturado`, `Anulado` y `Visita fallida`. Las transiciones se validan en servidor según estado, rol, pertenencia del sitio, tipo de visita y evidencias requeridas. Una observación del revisor pasa a `En corrección` con destino explícito y luego retorna a `En revisión`. Los tipos de visita válidos son `TSS Nuevo`, `Survey`, `LVES` y `Drone`. La API `/api/demo` es un modo demostrativo público para la interfaz estática; antes de producción debe conectarse a autenticación real y endurecerse el control de acceso.
+## Base de datos normalizada
 
-## Arquitectura implementada frente al informe
+La migración `drizzle/0005_petite_tomas.sql` crea las 14 entidades del diccionario TIHV43: `cliente`, `usuario`, `equipo`, `miembro_equipo`, `tarifa_visita_fallida`, `sitio`, `visita`, `archivo_drive`, `requisito_entregable`, `asignacion_dibujo`, `revision`, `entrega`, `historial_estado` y `notificacion`. La migración `drizzle/0006_amazing_timeslip.sql` añade el índice operativo de `semana` en `visita`.
 
-El informe propone conceptualmente una separación de frontend Next.js, backend Django y servicios especializados. Este repositorio no reemplaza su stack real: implementa la misma separación de responsabilidades sobre React/Vite en el frontend, Express en el backend, Drizzle ORM y una base MySQL-compatible. El frontend conserva el espejo estático `client/js/store.js` para GitHub Pages, mientras que las reglas del flujo se centralizan en `shared/workflow.ts` y `server/workflow-service.ts`.
+`sitio` usa la identidad única `(cliente_id, nemonico, alternativa, intento)`. `codigo_subtel` es opcional y no único. La regla de negocio permite ese código solo para WOM. Las tablas de negocio usan `ON DELETE RESTRICT`; `miembro_equipo` usa `CASCADE` en sus dos relaciones. Los índices cubren `estado`, `plazo`, `cliente_id` y `semana`. La combinación `(sitio_id, file_id)` es única en `archivo_drive`.
 
-El modelo separa `sites` de `visits`, `reviews`, `deliveries`, `billing`, `visitFailureTariffs`, `fileTypes` y `visitTypeRequirements`. La identidad lógica del sitio se compone de cliente, nemónico, alternativa e intento; `codigoSubtel` se mantiene como referencia operacional y no como identidad única. Las evidencias se guardan como metadatos en `siteFiles`, por lo que el prototipo funciona con datos ficticios persistentes sin depender de Google Drive.
+El esquema legacy (`sites`, `visits`, `siteFiles` y tablas relacionadas) se conserva para que la demo existente siga funcionando durante la transición. Las entidades normalizadas son la base del desarrollo productivo.
 
-La API estructurada bajo `/api/sites/:code` expone acciones permitidas, timeline, programación/reagendamiento y cierre de visitas, entregas, respuesta del cliente y facturación. Las operaciones sensibles comprueban estado, rol, requisitos, comentarios obligatorios y monto antes de persistir. El plazo se calcula desde la fecha realizada más siete días; una visita futura puede mostrar esa fecha como proyección.
+## Flujo y control de acceso
 
-Comandos principales: `pnpm db:migrate`, `pnpm dev`, `pnpm check`, `pnpm test`, `pnpm build` y `GITHUB_ACTIONS=true pnpm build:static`. La suite actual incluye pruebas de autenticación/plataforma y pruebas de contrato del flujo v2; se ejecuta con `pnpm test` y debe repetirse después de cada cambio de estados o requisitos.
+El contrato compartido define 15 estados, cinco roles (`jefe`, `revisor`, `terreno`, `contratista` y `dibujante`) y cuatro claves de visita (`tss_nuevo`, `survey`, `lves` y `drone`). Las etiquetas visibles son `TSS Nuevo`, `Survey`, `LVES` y `Drone`.
 
-## Mapa operativo y clima
+El servicio de flujo bloquea saltos inválidos, entregables faltantes, comentarios de observación sobre 200 caracteres y facturación sin `monto_facturar` positivo. El plazo se calcula como `fecha_realizada + 7 días`. Una visita fallida exige zona y tarifa vigente antes de pasar a facturación.
 
-El Panel de sitios incorpora un mapa Leaflet con puntos geolocalizados por antena. El color del punto representa el tramo de avance del sitio. Al seleccionar un punto se muestran coordenadas, elevación, fecha programada y una ficha climatológica para esa fecha. La recomendación considera código meteorológico WMO, probabilidad de precipitación y viento máximo; si las condiciones no son convenientes, el jefe puede reagendar la visita desde la misma ficha y la nueva fecha queda registrada en `sites.visitaProgramada` y `siteHistory`.
+La autorización de backend valida sesión, rol, estado activo y pertenencia del sitio. Terreno se limita a su equipo, contratista a sus asignaciones y dibujante a sus asignaciones de dibujo. Revisor no recibe `monto_facturar` y no puede facturar ni anular. Solo jefe gestiona usuarios, monto, anulación y facturación. Estas reglas se aplican en middleware tRPC, rutas estructuradas Express y el servicio de autorización.
 
-El mapa base usa OpenStreetMap con atribución visible y el pronóstico diario usa Open-Meteo sin clave para esta demo. Para operación productiva deberán revisarse las políticas y límites de los proveedores, además de definir umbrales de seguridad aprobados por prevención de riesgos.
+La demo pública bajo `/api/demo` sigue siendo un modo demostrativo para GitHub Pages y usa actores ficticios. Las operaciones productivas bajo `/api/sites/...` requieren sesión firmada. Los archivos se guardan como enlaces y metadatos ficticios; Google Drive no es necesario para ejecutar la demostración.
+
+## Calidad y CI
+
+```bash
+pnpm check
+pnpm test
+pnpm build
+pnpm db:migrate
+```
+
+La suite Vitest cubre estados, transiciones, requisitos de los cuatro tipos de visita, duplicados, plazo, observaciones, anulación, visita fallida y RBAC/IDOR. GitHub Actions ejecuta instalación reproducible, TypeScript, pruebas y build en cada push y pull request hacia `main` o `develop`. El workflow de Pages se mantiene separado cuando se configure en el repositorio.
+
+## Stack implementado frente al informe
+
+El informe de Diseño Etapa II propone Next.js, Django REST Framework, PostgreSQL, Google OAuth/JWT, Google Drive, Vercel y Render o Cloud Run. Este repositorio implementa el prototipo funcional con React/Vite, vistas HTML estáticas, Express, tRPC, TypeScript, Drizzle ORM y MySQL-compatible. La separación de responsabilidades y las reglas de negocio se mantienen, pero los proveedores y frameworks no se sustituyen automáticamente.
+
+El mapa usa Leaflet y OpenStreetMap en la demo. El pronóstico usa Open-Meteo sin clave. Para producción deben configurarse límites, políticas de uso y un proveedor meteorológico aprobado. OAuth real depende de las credenciales del entorno. La integración real con Google Drive también depende de credenciales OAuth y permisos de la carpeta; el repositorio funciona sin ellas mediante enlaces ficticios persistidos.

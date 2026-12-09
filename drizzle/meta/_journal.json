@@ -36,6 +36,20 @@
       "when": 1796777544178,
       "tag": "0004_amazing_leo",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796825016662,
+      "tag": "0005_petite_tomas",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1796825033581,
+      "tag": "0006_amazing_timeslip",
+      "breakpoints": true
     }
   ]
 }

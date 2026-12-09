@@ -1,8 +1,9 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { billing, deliveries, reviews, siteFiles, siteHistory, sites, visits } from "../drizzle/schema";
 import { ESTADO_KEYS, ESTADO_LABELS, STATE_INDEX, stateKey, type VisitType, type WorkflowRole } from "../shared/workflow";
 import { actionsFor, evaluateTransition, normalizeFiles } from "./workflow-service";
+import { sdk } from "./_core/sdk";
 
 const ACTORS: Record<WorkflowRole, string> = {
   jefe: "Jefe de área",
@@ -16,6 +17,10 @@ function role(value: unknown): WorkflowRole {
   return value === "terreno" || value === "contratista" || value === "dibujante" || value === "revisor" ? value : "jefe";
 }
 
+function requestRole(req: Request): WorkflowRole {
+  return role((req as Request & { workflowRole?: unknown }).workflowRole);
+}
+
 function visitType(value: string): VisitType {
   return value === "Survey" || value === "LVES" || value === "Drone" ? value : "TSS Nuevo";
 }
@@ -26,6 +31,21 @@ function validDate(value: unknown): value is string {
 
 export function createReportRouter(getDatabase: () => Promise<any>) {
   const router = Router();
+
+  router.use(async (req, res, next) => {
+    try {
+      const user = await sdk.authenticateRequest(req);
+      if (user.active === 0) return res.status(403).json({ ok: false, error: "Usuario desactivado." });
+      const workflowRole = user.role === "admin" ? "jefe" : user.role;
+      if (!["jefe", "revisor", "terreno", "contratista", "dibujante"].includes(workflowRole)) {
+        return res.status(403).json({ ok: false, error: "La sesión no tiene un rol operativo." });
+      }
+      (req as Request & { workflowRole?: unknown }).workflowRole = workflowRole;
+      return next();
+    } catch {
+      return res.status(401).json({ ok: false, error: "Sesión requerida." });
+    }
+  });
 
   async function siteByCode(code: string) {
     const db = await getDatabase();
@@ -44,7 +64,7 @@ export function createReportRouter(getDatabase: () => Promise<any>) {
       if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." });
       const current = stateKey(site.estado) ?? ESTADO_KEYS[Number(site.estado) || 0];
       if (!current) return res.status(409).json({ ok: false, error: "Estado del sitio no reconocido." });
-      const result = actionsFor({ state: current, role: role(req.query.role), visitType: visitType(site.tipo) });
+      const result = actionsFor({ state: current, role: requestRole(req), visitType: visitType(site.tipo) });
       return res.json({ ok: true, estado: { key: current, label: ESTADO_LABELS[STATE_INDEX.get(current) ?? 0] }, acciones: result });
     } catch (error) {
       return res.status(503).json({ ok: false, error: String(error) });
@@ -67,7 +87,7 @@ export function createReportRouter(getDatabase: () => Promise<any>) {
       const { db, site } = await siteByCode(req.params.code);
       if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." });
       const action = String(req.body.action || "schedule");
-      const actorRole = role(req.body.role);
+      const actorRole = requestRole(req);
       const scheduledDate = String(req.body.scheduledDate || "");
       if (!validDate(scheduledDate)) return res.status(400).json({ ok: false, error: "La fecha debe tener formato AAAA-MM-DD." });
       const current = stateKey(site.estado) ?? ESTADO_KEYS[Number(site.estado) || 0];
@@ -108,7 +128,7 @@ export function createReportRouter(getDatabase: () => Promise<any>) {
     try {
       const { db, site } = await siteByCode(req.params.code);
       if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." });
-      const actorRole = role(req.body.role);
+      const actorRole = requestRole(req);
       if (actorRole !== "jefe" && actorRole !== "revisor") return res.status(403).json({ ok: false, error: "Solo jefe o revisor pueden registrar una entrega." });
       if (site.estado !== "aprobado_interno") return res.status(409).json({ ok: false, error: "La entrega requiere aprobación interna." });
       const previous = await db.select({ number: deliveries.number }).from(deliveries).where(eq(deliveries.siteId, site.id)).orderBy(desc(deliveries.number)).limit(1);
@@ -126,7 +146,7 @@ export function createReportRouter(getDatabase: () => Promise<any>) {
     try {
       const { db, site } = await siteByCode(req.params.code);
       if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." });
-      if (role(req.body.role) !== "revisor") return res.status(403).json({ ok: false, error: "Solo el revisor registra la respuesta del cliente." });
+      if (requestRole(req) !== "revisor") return res.status(403).json({ ok: false, error: "Solo el revisor registra la respuesta del cliente." });
       const result = req.body.result === "observed" ? "observed" : "approved";
       const next = result === "approved" ? "aprobado_cliente" : "con_observaciones_cliente";
       if (site.estado !== "entregado") return res.status(409).json({ ok: false, error: "La respuesta del cliente requiere una entrega." });
@@ -144,7 +164,7 @@ export function createReportRouter(getDatabase: () => Promise<any>) {
     try {
       const { db, site } = await siteByCode(req.params.code);
       if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." });
-      const actorRole = role(req.body.role);
+      const actorRole = requestRole(req);
       const files = await fileKeys(db, site.id);
       const current = stateKey(site.estado) ?? ESTADO_KEYS[Number(site.estado) || 0];
       if (!current) return res.status(409).json({ ok: false, error: "Estado del sitio no reconocido." });

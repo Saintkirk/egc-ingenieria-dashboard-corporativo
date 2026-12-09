@@ -24,6 +24,17 @@ export const STATE_BY_LABEL = new Map<string, WorkflowState>(WORKFLOW_STATES.map
 
 export const VISIT_TYPES = ["TSS Nuevo", "Survey", "LVES", "Drone"] as const;
 export type VisitType = (typeof VISIT_TYPES)[number];
+export const VISIT_TYPE_KEYS = ["tss_nuevo", "survey", "lves", "drone"] as const;
+export type VisitTypeKey = (typeof VISIT_TYPE_KEYS)[number];
+export const VISIT_TYPE_LABELS: Record<VisitTypeKey, VisitType> = {
+  tss_nuevo: "TSS Nuevo",
+  survey: "Survey",
+  lves: "LVES",
+  drone: "Drone",
+};
+export function normalizeVisitType(value: VisitType | VisitTypeKey): VisitType {
+  return value in VISIT_TYPE_LABELS ? VISIT_TYPE_LABELS[value as VisitTypeKey] : value as VisitType;
+}
 
 export const ROLES = ["jefe", "terreno", "contratista", "dibujante", "revisor"] as const;
 export type WorkflowRole = (typeof ROLES)[number];
@@ -81,7 +92,8 @@ export const TRANSITIONS: readonly Transition[] = [
 
 export type RequirementKey = "fotografias" | "croquis" | "informe" | "plano_dwg" | "plano_pdf" | "fotomontaje";
 
-export function requirementsForVisit(type: VisitType, client?: string): RequirementKey[] {
+export function requirementsForVisit(type: VisitType | VisitTypeKey, client?: string): RequirementKey[] {
+  type = normalizeVisitType(type);
   const base: RequirementKey[] = ["fotografias", "croquis", "informe"];
   if (type === "TSS Nuevo" || type === "Survey") base.push("plano_dwg", "plano_pdf");
   if (type === "TSS Nuevo" && client === "WOM") base.push("fotomontaje");
@@ -97,10 +109,11 @@ export function stateKey(value: string | number): WorkflowState | undefined {
   return STATE_BY_LABEL.get(value) ?? (ESTADO_KEYS.includes(value as WorkflowState) ? value as WorkflowState : undefined);
 }
 
-export function allowedTransitions(state: WorkflowState, role: WorkflowRole, visitType?: VisitType): Transition[] {
+export function allowedTransitions(state: WorkflowState, role: WorkflowRole, visitType?: VisitType | VisitTypeKey): Transition[] {
+  const normalizedType = visitType ? normalizeVisitType(visitType) : undefined;
   return TRANSITIONS.filter(transition => transition.from.includes(state) && transition.roles.includes(role))
-    .filter(transition => transition.action !== "asignar_dibujante" || visitType === "TSS Nuevo" || visitType === "Survey")
-    .filter(transition => transition.action !== "enlazar_plano" || visitType === "TSS Nuevo" || visitType === "Survey");
+    .filter(transition => transition.action !== "asignar_dibujante" || normalizedType === "TSS Nuevo" || normalizedType === "Survey")
+    .filter(transition => transition.action !== "enlazar_plano" || normalizedType === "TSS Nuevo" || normalizedType === "Survey");
 }
 
 export function projectedDeadline(date: string): string {

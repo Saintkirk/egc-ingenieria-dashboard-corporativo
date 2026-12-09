@@ -12,7 +12,7 @@ stateIndex.set("informe_cargado", 3);
 stateIndex.set("aprobado", 8);
 stateIndex.set("entregado", 9);
 stateIndex.set("facturado", 12);
-const ACTORES: Record<string, string> = { jefe: "Jefe de área", terreno: "Equipo A", dibujante: "Dibujante 2", revisor: "Revisor" };
+const ACTORES: Record<string, string> = { jefe: "Jefe de área", terreno: "Equipo A", contratista: "Contratista 1", dibujante: "Dibujante 2", revisor: "Revisor" };
 const fileKinds = ["fotografias", "croquis", "informe", "plano", "fotomontaje"] as const;
 type Role = keyof typeof ACTORES;
 
@@ -119,7 +119,12 @@ async function siteDto(db: any, site: typeof sites.$inferSelect) {
 }
 
 const siteByCode = async (db: any, code: string) => { const rows = await db.select().from(sites).where(eq(sites.codigoSubtel, code)).limit(1); return rows[0]; };
-function own(role: Role, site: typeof sites.$inferSelect) { return role === "terreno" ? site.equipo === ACTORES.terreno : role === "dibujante" ? site.dibujante === ACTORES.dibujante : true; }
+function own(role: Role, site: typeof sites.$inferSelect) {
+  if (role === "terreno") return site.equipo === ACTORES.terreno;
+  if (role === "contratista") return site.responsable === ACTORES.contratista || site.equipo === ACTORES.contratista;
+  if (role === "dibujante") return site.dibujante === ACTORES.dibujante;
+  return true;
+}
 function requirements(db: any, siteId: number) { return db.select().from(siteFiles).where(eq(siteFiles.siteId, siteId)); }
 
 async function transition(code: string, action: string, role: Role, comment = "") {
@@ -129,13 +134,13 @@ async function transition(code: string, action: string, role: Role, comment = ""
   const current = stateIndex.get(site.estado) ?? 0;
   const allowed: Record<string, { from: number[]; to: string; roles: Role[] }> = {
     programar: { from: [0], to: "visita_programada", roles: ["jefe"] },
-    visita: { from: [1], to: "visitado", roles: ["jefe", "terreno"] },
-    informe: { from: [2], to: "evidencias_completas", roles: ["jefe", "terreno"] },
+    visita: { from: [1], to: "visitado", roles: ["jefe", "terreno", "contratista"] },
+    informe: { from: [2], to: "evidencias_completas", roles: ["jefe", "terreno", "contratista"] },
     dibujante: { from: [3], to: "en_dibujo", roles: ["jefe"] },
     plano: { from: [4], to: "plano_listo", roles: ["jefe", "dibujante"] },
     enviar_revision: { from: [5, 3], to: "en_revision", roles: ["jefe"] },
     enviar_revision_directa: { from: [3], to: "en_revision", roles: ["jefe"] },
-    corregir: { from: [7], to: "en_revision", roles: ["jefe", "terreno", "dibujante"] },
+    corregir: { from: [7], to: "en_revision", roles: ["jefe", "terreno", "contratista", "dibujante"] },
     observar: { from: [6], to: "en_correccion", roles: ["revisor"] },
     aprobar: { from: [6], to: "aprobado_interno", roles: ["revisor"] },
     entregar: { from: [8], to: "entregado", roles: ["jefe", "revisor"] },
@@ -143,7 +148,7 @@ async function transition(code: string, action: string, role: Role, comment = ""
     aprobar_cliente: { from: [9], to: "aprobado_por_el_cliente", roles: ["revisor"] },
     facturar: { from: [11], to: "facturado", roles: ["jefe"] },
     anular: { from: [0, 1], to: "anulado", roles: ["jefe"] },
-    visita_fallida: { from: [1], to: "visita_fallida", roles: ["jefe", "terreno"] },
+    visita_fallida: { from: [1], to: "visita_fallida", roles: ["jefe", "terreno", "contratista"] },
     facturar_fallida: { from: [14], to: "facturado", roles: ["jefe"] },
   };
   const rule = allowed[action]; if (!rule || !rule.roles.includes(role)) return { ok: false, error: "Tu rol no puede ejecutar esta acción." };
@@ -166,4 +171,4 @@ demoRouter.post("/sites", async (req, res) => { try { const db = await ensureSee
 demoRouter.post("/sites/:code/files", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const tipo = String(req.body.tipo || ""); if (!site || !fileKinds.includes(tipo as any)) return res.status(400).json({ ok: false, error: "Sitio o tipo de archivo inválido." }); const nombre = String(req.body.nombre || `${tipo}-${req.params.code}-v1`); await db.insert(siteFiles).values({ siteId: site.id, tipo, nombre, url: `demo://egc/${req.params.code}/${tipo}/v1`, version: 1, registradoPor: ACTORES[req.body.role as Role] || ACTORES.jefe }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/actions", async (req, res) => { try { const result = await transition(req.params.code, req.body.action, req.body.role, req.body.comment); res.status(result.ok ? 200 : 409).json(result); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/reschedule", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const date = String(req.body.fecha || ""); if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." }); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ ok: false, error: "La fecha debe tener formato AAAA-MM-DD." }); await db.update(sites).set({ visitaProgramada: date, updatedAt: new Date() }).where(eq(sites.id, site.id)); await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: site.estado, accion: "reagendar_visita", rol: "jefe", actor: ACTORES.jefe, comentario: `Visita reagendada para ${date}` }); res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
-demoRouter.post("/sites/:code/review", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." }); if (req.body.role !== "revisor" || site.estado !== "en_revision") return res.status(409).json({ ok: false, error: "Solo el revisor puede dictaminar un sitio en revisión." }); if (typeof req.body.comment === "string" && req.body.comment.length > 200) return res.status(400).json({ ok: false, error: "El comentario no puede superar los 200 caracteres." }); const files = await requirements(db, site.id); const required = ["fotografias", "croquis", "informe", ...(site.tipo === "TSS Nuevo" || site.tipo === "Survey" ? ["plano"] : [])]; if (!required.every(type => files.some((file: any) => file.tipo === type))) return res.status(409).json({ ok: false, error: "La revisión requiere los entregables del tipo de visita." }); const approved = req.body.resultado === "aprobar"; const next = approved ? "aprobado_interno" : "en_correccion"; const destination = ["terreno", "plano", "revisor"].includes(req.body.destination) ? req.body.destination : "terreno"; await db.update(sites).set({ estado: next, revisionResultado: approved ? "aprobado" : "observado", observacion: approved ? null : req.body.comment || "Observación del revisor", responsable: approved ? ACTORES.jefe : (destination === "plano" ? (site.dibujante || ACTORES.dibujante) : destination === "terreno" ? site.equipo : ACTORES.revisor), updatedAt: new Date() }).where(eq(sites.id, site.id)); await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: next, accion: approved ? "aprobar" : "observar", rol: "revisor", actor: ACTORES.revisor, comentario: approved ? "Revisor aprobó internamente" : req.body.comment }); res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+demoRouter.post("/sites/:code/review", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." }); if (req.body.role !== "revisor" || site.estado !== "en_revision") return res.status(409).json({ ok: false, error: "Solo el revisor puede dictaminar un sitio en revisión." }); if (typeof req.body.comment === "string" && req.body.comment.length > 200) return res.status(400).json({ ok: false, error: "El comentario no puede superar los 200 caracteres." }); const files = await requirements(db, site.id); const required = ["fotografias", "croquis", "informe", ...(site.tipo === "TSS Nuevo" || site.tipo === "Survey" ? ["plano"] : [])]; if (!required.every(type => files.some((file: any) => file.tipo === type))) return res.status(409).json({ ok: false, error: "La revisión requiere los entregables del tipo de visita." }); const approved = req.body.resultado === "aprobar"; const next = approved ? "aprobado_interno" : "en_correccion"; const destination = ["terreno", "dibujante", "revisor"].includes(req.body.destination) ? req.body.destination : "terreno"; await db.update(sites).set({ estado: next, revisionResultado: approved ? "aprobado" : "observado", observacion: approved ? null : req.body.comment || "Observación del revisor", responsable: approved ? ACTORES.jefe : (destination === "dibujante" ? (site.dibujante || ACTORES.dibujante) : destination === "terreno" ? site.equipo : ACTORES.revisor), updatedAt: new Date() }).where(eq(sites.id, site.id)); await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: next, accion: approved ? "aprobar" : "observar", rol: "revisor", actor: ACTORES.revisor, comentario: approved ? "Revisor aprobó internamente" : req.body.comment }); res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });

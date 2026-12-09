@@ -5,21 +5,26 @@ import {
   transitionFor,
   type FileType,
   type VisitType,
+  type VisitTypeKey,
   type WorkflowAction,
   type WorkflowRole,
   type WorkflowState,
+  normalizeVisitType,
+  OBSERVATION_DESTINATIONS,
 } from "../shared/workflow";
 
 export type WorkflowContext = {
   state: WorkflowState;
   role: WorkflowRole;
-  visitType: VisitType;
+  visitType: VisitType | VisitTypeKey;
   client?: string;
   files: FileType[];
   amount?: number | null;
   clientApproved?: boolean;
   zone?: string | null;
   failureTariff?: number | null;
+  comment?: string | null;
+  observationDestination?: string | null;
 };
 
 export type TransitionDecision =
@@ -40,7 +45,7 @@ export function normalizeFiles(files: string[]): FileType[] {
   return [...new Set(files.map(file => fileAliases[file]).filter(Boolean))];
 }
 
-export function requiredFilesForAction(action: WorkflowAction, type: VisitType, client?: string): FileType[] {
+export function requiredFilesForAction(action: WorkflowAction, type: VisitType | VisitTypeKey, client?: string): FileType[] {
   const requirements = requirementsForVisit(type, client);
   if (action === "completar_evidencias") return requirements.filter(file => ["fotografias", "croquis", "informe"].includes(file));
   if (action === "enviar_revision" || action === "aprobar_interno") return requirements.filter(file => file !== "fotomontaje");
@@ -49,6 +54,8 @@ export function requiredFilesForAction(action: WorkflowAction, type: VisitType, 
 }
 
 export function evaluateTransition(action: WorkflowAction, context: WorkflowContext): TransitionDecision {
+  const normalizedContext = { ...context, visitType: normalizeVisitType(context.visitType) };
+  context = normalizedContext;
   const transition = transitionFor(action);
   if (!transition) return { ok: false, error: "Acción no reconocida." };
   if (!transition.roles.includes(context.role)) return { ok: false, error: "Tu rol no puede ejecutar esta acción." };
@@ -63,11 +70,18 @@ export function evaluateTransition(action: WorkflowAction, context: WorkflowCont
   const missing = required.filter(file => !context.files.includes(file));
   if (missing.length) return { ok: false, error: `Acción bloqueada: faltan ${missing.join(", ")}.` };
   if (action === "observar" && !context.files.length) return { ok: false, error: "La observación requiere un expediente cargado." };
-  if (action === "facturar" && (!context.clientApproved || !context.amount || context.amount <= 0)) {
-    return { ok: false, error: "No se puede facturar sin aprobación del cliente y monto adjudicado." };
+  if (action === "facturar" && (!context.clientApproved || context.amount == null || context.amount <= 0)) {
+    return { ok: false, error: "No se puede facturar sin aprobación del cliente y monto_facturar positivo." };
   }
   if (action === "facturar_visita_fallida" && (!context.zone || !context.failureTariff || context.failureTariff <= 0)) {
     return { ok: false, error: "La visita fallida requiere zona y tarifa aplicable." };
+  }
+  if (action === "observar") {
+    if (!context.comment?.trim()) return { ok: false, error: "La observación requiere un comentario." };
+    if (context.comment.length > 200) return { ok: false, error: "El comentario no puede superar los 200 caracteres." };
+    if (!context.observationDestination || !OBSERVATION_DESTINATIONS.includes(context.observationDestination as never)) {
+      return { ok: false, error: "La observación requiere un destino válido." };
+    }
   }
   return { ok: true, action, from: context.state, to: transition.to };
 }

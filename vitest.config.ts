@@ -15,5 +15,12 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["server/**/*.test.ts", "server/**/*.spec.ts", "client/**/*.test.js", "client/**/*.spec.js"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "json-summary"],
+      include: ["server/workflow-service.ts", "server/authorization.ts"],
+      exclude: ["**/*.test.*", "**/node_modules/**"],
+      thresholds: { lines: 80, functions: 80, statements: 80, branches: 75 },
+    },
   },
 });

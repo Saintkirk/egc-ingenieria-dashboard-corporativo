@@ -1,4 +1,4 @@
-import { double, int, json, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { double, int, json, mysqlEnum, mysqlTable, text, timestamp, varchar, index, primaryKey, uniqueIndex } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -16,7 +16,8 @@ export const users = mysqlTable("users", {
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  role: mysqlEnum("role", ["user", "admin", "jefe", "revisor", "terreno", "contratista", "dibujante"]).default("user").notNull(),
+  active: int("active").notNull().default(1),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
@@ -189,3 +190,162 @@ export type Review = typeof reviews.$inferSelect;
 export type Delivery = typeof deliveries.$inferSelect;
 export type VisitFailureTariff = typeof visitFailureTariffs.$inferSelect;
 export type Billing = typeof billing.$inferSelect;
+
+/** Modelo normalizado definido en el diccionario de datos TIHV43. */
+export const clientes = mysqlTable("cliente", {
+  id: int("id").autoincrement().primaryKey(),
+  nombre: varchar("nombre", { length: 120 }).notNull().unique(),
+  activo: int("activo").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ activoIdx: index("cliente_activo_idx").on(table.activo) }));
+
+export const usuarios = mysqlTable("usuario", {
+  id: int("id").autoincrement().primaryKey(),
+  openId: varchar("open_id", { length: 128 }).unique(),
+  nombre: varchar("nombre", { length: 160 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull().unique(),
+  rol: mysqlEnum("rol", ["jefe", "revisor", "terreno", "contratista", "dibujante"]).notNull(),
+  activo: int("activo").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+}, table => ({ rolActivoIdx: index("usuario_rol_activo_idx").on(table.rol, table.activo) }));
+
+export const equipos = mysqlTable("equipo", {
+  id: int("id").autoincrement().primaryKey(),
+  nombre: varchar("nombre", { length: 120 }).notNull().unique(),
+  activo: int("activo").notNull().default(1),
+});
+
+export const miembrosEquipo = mysqlTable("miembro_equipo", {
+  equipoId: int("equipo_id").notNull().references(() => equipos.id, { onDelete: "cascade" }),
+  usuarioId: int("usuario_id").notNull().references(() => usuarios.id, { onDelete: "cascade" }),
+  desde: timestamp("desde").defaultNow().notNull(),
+}, table => ({ pk: primaryKey({ columns: [table.equipoId, table.usuarioId] }) }));
+
+export const tarifasVisitaFallida = mysqlTable("tarifa_visita_fallida", {
+  id: int("id").autoincrement().primaryKey(),
+  clienteId: int("cliente_id").notNull().references(() => clientes.id, { onDelete: "restrict" }),
+  zona: varchar("zona", { length: 80 }).notNull(),
+  monto: double("monto").notNull(),
+  vigenteDesde: timestamp("vigente_desde").notNull(),
+  vigenteHasta: timestamp("vigente_hasta"),
+  activo: int("activo").notNull().default(1),
+}, table => ({ zonaIdx: index("tarifa_zona_idx").on(table.zona, table.activo) }));
+
+export const sitios = mysqlTable("sitio", {
+  id: int("id").autoincrement().primaryKey(),
+  clienteId: int("cliente_id").notNull().references(() => clientes.id, { onDelete: "restrict" }),
+  codigoSubtel: varchar("codigo_subtel", { length: 32 }),
+  nemonico: varchar("nemonico", { length: 100 }).notNull(),
+  alternativa: varchar("alternativa", { length: 20 }).notNull(),
+  intento: int("intento").notNull(),
+  nombre: varchar("nombre", { length: 160 }).notNull(),
+  tipoVisita: varchar("tipo_visita", { length: 32 }).notNull(),
+  equipoId: int("equipo_id").notNull().references(() => equipos.id, { onDelete: "restrict" }),
+  estado: varchar("estado", { length: 32 }).notNull().default("recibido"),
+  plazo: timestamp("plazo"),
+  montoFacturar: double("monto_facturar"),
+  zona: varchar("zona", { length: 80 }),
+  latitud: double("latitud"),
+  longitud: double("longitud"),
+  elevacion: int("elevacion"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+}, table => ({
+  identidadUq: uniqueIndex("sitio_identidad_uq").on(table.clienteId, table.nemonico, table.alternativa, table.intento),
+  estadoIdx: index("sitio_estado_idx").on(table.estado),
+  plazoIdx: index("sitio_plazo_idx").on(table.plazo),
+  clienteIdx: index("sitio_cliente_idx").on(table.clienteId),
+}));
+
+export const visitas = mysqlTable("visita", {
+  id: int("id").autoincrement().primaryKey(),
+  sitioId: int("sitio_id").notNull().references(() => sitios.id, { onDelete: "restrict" }),
+  equipoId: int("equipo_id").notNull().references(() => equipos.id, { onDelete: "restrict" }),
+  fechaProgramada: timestamp("fecha_programada").notNull(),
+  semana: varchar("semana", { length: 12 }),
+  fechaRealizada: timestamp("fecha_realizada"),
+  plazoCalculado: timestamp("plazo_calculado"),
+  resultado: varchar("resultado", { length: 24 }).notNull().default("pendiente"),
+  tarifaVisitaFallidaId: int("tarifa_visita_fallida_id").references(() => tarifasVisitaFallida.id, { onDelete: "restrict" }),
+  registradoPor: int("registrado_por").notNull().references(() => usuarios.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ semanaIdx: index("visita_semana_idx").on(table.semana), sitioIdx: index("visita_sitio_idx").on(table.sitioId) }));
+
+export const archivosDrive = mysqlTable("archivo_drive", {
+  id: int("id").autoincrement().primaryKey(),
+  sitioId: int("sitio_id").notNull().references(() => sitios.id, { onDelete: "restrict" }),
+  fileId: varchar("file_id", { length: 180 }).notNull(),
+  url: varchar("url", { length: 700 }).notNull(),
+  nombre: varchar("nombre", { length: 240 }).notNull(),
+  tipo: varchar("tipo", { length: 32 }).notNull(),
+  mimeType: varchar("mime_type", { length: 120 }),
+  metadata: json("metadata"),
+  version: int("version").notNull().default(1),
+  registradoPor: int("registrado_por").notNull().references(() => usuarios.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ sitioFileUq: uniqueIndex("archivo_sitio_file_uq").on(table.sitioId, table.fileId), sitioIdx: index("archivo_sitio_idx").on(table.sitioId) }));
+
+export const requisitosEntregables = mysqlTable("requisito_entregable", {
+  id: int("id").autoincrement().primaryKey(),
+  tipoVisita: varchar("tipo_visita", { length: 32 }).notNull(),
+  clienteId: int("cliente_id").references(() => clientes.id, { onDelete: "restrict" }),
+  entregable: varchar("entregable", { length: 32 }).notNull(),
+  etapa: varchar("etapa", { length: 32 }).notNull(),
+  obligatorio: int("obligatorio").notNull().default(1),
+}, table => ({ tipoIdx: index("requisito_tipo_idx").on(table.tipoVisita, table.clienteId) }));
+
+export const asignacionesDibujo = mysqlTable("asignacion_dibujo", {
+  id: int("id").autoincrement().primaryKey(),
+  sitioId: int("sitio_id").notNull().references(() => sitios.id, { onDelete: "restrict" }),
+  dibujanteId: int("dibujante_id").notNull().references(() => usuarios.id, { onDelete: "restrict" }),
+  asignadoPor: int("asignado_por").notNull().references(() => usuarios.id, { onDelete: "restrict" }),
+  estado: varchar("estado", { length: 24 }).notNull().default("activa"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ sitioIdx: index("asignacion_dibujo_sitio_idx").on(table.sitioId), dibujanteIdx: index("asignacion_dibujo_dibujante_idx").on(table.dibujanteId) }));
+
+export const revisiones = mysqlTable("revision", {
+  id: int("id").autoincrement().primaryKey(),
+  sitioId: int("sitio_id").notNull().references(() => sitios.id, { onDelete: "restrict" }),
+  revisorId: int("revisor_id").notNull().references(() => usuarios.id, { onDelete: "restrict" }),
+  resultado: varchar("resultado", { length: 24 }).notNull(),
+  destinoObservacion: varchar("destino_observacion", { length: 24 }),
+  comentario: varchar("comentario", { length: 200 }),
+  fotomontajeArchivoId: int("fotomontaje_archivo_id").references(() => archivosDrive.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ sitioIdx: index("revision_sitio_idx").on(table.sitioId) }));
+
+export const entregas = mysqlTable("entrega", {
+  id: int("id").autoincrement().primaryKey(),
+  sitioId: int("sitio_id").notNull().references(() => sitios.id, { onDelete: "restrict" }),
+  realizadaPor: int("realizada_por").notNull().references(() => usuarios.id, { onDelete: "restrict" }),
+  numero: int("numero").notNull().default(1),
+  resultadoCliente: varchar("resultado_cliente", { length: 32 }).notNull().default("pendiente"),
+  comentario: varchar("comentario", { length: 200 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ sitioIdx: index("entrega_sitio_idx").on(table.sitioId) }));
+
+export const historialEstados = mysqlTable("historial_estado", {
+  id: int("id").autoincrement().primaryKey(),
+  sitioId: int("sitio_id").notNull().references(() => sitios.id, { onDelete: "restrict" }),
+  estadoAnterior: varchar("estado_anterior", { length: 32 }),
+  estadoNuevo: varchar("estado_nuevo", { length: 32 }).notNull(),
+  accion: varchar("accion", { length: 48 }).notNull(),
+  actorId: int("actor_id").notNull().references(() => usuarios.id, { onDelete: "restrict" }),
+  comentario: varchar("comentario", { length: 200 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ sitioIdx: index("historial_estado_sitio_idx").on(table.sitioId) }));
+
+export const notificaciones = mysqlTable("notificacion", {
+  id: int("id").autoincrement().primaryKey(),
+  usuarioId: int("usuario_id").notNull().references(() => usuarios.id, { onDelete: "restrict" }),
+  sitioId: int("sitio_id").references(() => sitios.id, { onDelete: "restrict" }),
+  tipo: varchar("tipo", { length: 40 }).notNull(),
+  mensaje: varchar("mensaje", { length: 240 }).notNull(),
+  leida: int("leida").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ usuarioIdx: index("notificacion_usuario_idx").on(table.usuarioId, table.leida) }));
+
+export type Cliente = typeof clientes.$inferSelect;
+export type Usuario = typeof usuarios.$inferSelect;
+export type Sitio = typeof sitios.$inferSelect;
