@@ -17,8 +17,7 @@ export const ROLES = {
       links: [
         ['panel.html', 'Panel', 'panel'],
         ['asignacion.html', 'Nueva asignación', 'add'],
-        ['detalle.html', 'Sitios', 'sites'],
-        [null, 'Calendario · V2', 'panel', { deshabilitado: true }]
+        ['detalle.html', 'Sitios', 'sites']
       ]
     }]
   },
