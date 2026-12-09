@@ -282,20 +282,6 @@ tr.clic:hover td {
   box-shadow: 0 0 0 1px var(--rojo);
 }
 
-/* Etiqueta flotante de prototipo */
-.demo {
-  position: fixed;
-  right: 14px;
-  bottom: 14px;
-  z-index: 10;
-  background: #ffffff;
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-sm);
-  padding: 7px 10px;
-  font-size: 11px;
-  color: var(--gris);
-  box-shadow: var(--sombra-float);
-}
 /* Avisos de transición de estado (simulación sin backend) */
 .toast {
   position: fixed;
@@ -367,15 +353,3 @@ tr.is-new td { animation: fila-nueva 2.4s ease-out; }
 
 .acceso-denegado h2 { margin: 10px 0 0; font-size: 20px; letter-spacing: -0.03em; }
 .acceso-denegado { max-width: 640px; }
-
-.demo-reset {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-  font-size: inherit;
-}
-
-.index-heading .demo-reset { margin-left: auto; color: var(--gris); font-size: 12px; }

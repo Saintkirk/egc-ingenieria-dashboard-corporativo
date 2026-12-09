@@ -32,7 +32,7 @@ export function initDesktopNav(currentRoute, rol = null) {
         <div class="nav-label">${rol ? 'Plataforma' : 'Demostración'}</div>${buildNavGroups(rol)}
       </div>
     </nav>
-    <div class="side-bottom"><strong>${rol ? ROLES[rol].etiqueta : 'Vista pública'}</strong>${rol ? 'Sesión de demostración · Google' : 'Prototipo navegable · datos ficticios'}</div>`;
+    <div class="side-bottom"><strong>${rol ? ROLES[rol].etiqueta : 'Vista pública'}</strong></div>`;
 
   // El encabezado muestra al usuario del rol activo (antes quedaba fijo en jefe@empresa.cl)
   const usuario = document.querySelector('.top .u');
