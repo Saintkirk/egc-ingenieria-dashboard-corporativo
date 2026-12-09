@@ -115,12 +115,27 @@ export function initReviewFlow(rol = 'revisor') {
 
   const approveBtn = reviewCard.querySelector('a.btn.ok');
   const observeBtn = reviewCard.querySelector('a.btn.g');
-  const comentario = () => reviewCard.querySelector('.in')?.textContent.replace(/^Comentario:\s*/, '').trim() ?? '';
+  const comentarioInput = reviewCard.querySelector('#comentario-revision');
+  const comentarioContador = reviewCard.querySelector('#comentario-revision-contador');
+  const actualizarContador = () => {
+    if (!comentarioInput || !comentarioContador) return;
+    comentarioContador.textContent = `${comentarioInput.value.length}/200`;
+  };
+  comentarioInput?.addEventListener('input', actualizarContador);
+  actualizarContador();
+  const comentario = () => comentarioInput?.value.trim() ?? '';
   const sitioSeleccionado = () => reviewHeadingSpan.textContent.match(/\d{4}/)?.[0];
 
   const revisar = (resultado, textoExito) => {
     const destino = reviewCard.querySelector('#destino-observacion')?.value || 'terreno';
-    const r = revisarInforme(sitioSeleccionado(), resultado, comentario(), destino);
+    const textoComentario = comentario();
+    if (textoComentario.length > 200) {
+      feedbackEl.textContent = 'El comentario no puede superar los 200 caracteres.';
+      feedbackEl.style.display = 'block';
+      comentarioInput?.focus();
+      return;
+    }
+    const r = revisarInforme(sitioSeleccionado(), resultado, textoComentario, destino);
     feedbackEl.style.display = 'block';
     if (!r.ok) {
       feedbackEl.textContent = `No se pudo registrar ${reviewHeadingSpan.textContent}: ${r.error}`;
