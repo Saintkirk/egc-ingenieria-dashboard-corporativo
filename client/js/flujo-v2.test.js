@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ACCIONES, ESTADOS } from './store.js';
+import { ROLES } from './roles.js';
 
 const tiposValidos = new Set(['TSS Nuevo', 'Survey', 'LVES', 'Drone']);
 
@@ -46,5 +47,11 @@ describe('contrato del flujo v2', () => {
     expect(sitios).toHaveLength(5);
     expect(sitios.every(site => tiposValidos.has(site.tipo))).toBe(true);
     expect(new Set(sitios.map(site => site.tipo))).toEqual(tiposValidos);
+  });
+
+  it('no muestra el calendario V2 obsoleto en el menú del jefe', () => {
+    const links = ROLES.jefe.grupos.flatMap(group => group.links);
+    expect(links.some(([, label]) => label === 'Calendario · V2')).toBe(false);
+    expect(links.map(([href]) => href)).toEqual(['panel.html', 'asignacion.html', 'detalle.html']);
   });
 });

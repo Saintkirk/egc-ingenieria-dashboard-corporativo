@@ -1,10 +1,7 @@
 import { svgIcon, ICONS } from './icons.js';
 import { ROLES, MENU_PUBLICO, urlPara } from './roles.js';
 
-const buildNavLink = (archivo, label, icon, rol, opciones = {}) => {
-  if (opciones.deshabilitado) {
-    return `<a class="nav-link nav-link-disabled" aria-disabled="true" title="Disponible en la V2">${svgIcon(ICONS[icon])}<span>${label}</span></a>`;
-  }
+const buildNavLink = (archivo, label, icon, rol) => {
   const href = rol ? urlPara(archivo, rol) : archivo;
   return `<a class="nav-link" href="${href}" data-route="${archivo}">${svgIcon(ICONS[icon])}<span>${label}</span></a>`;
 };
@@ -14,7 +11,7 @@ const buildNavGroups = rol => (rol ? ROLES[rol].grupos : MENU_PUBLICO).map(g => 
         <section class="nav-group" data-nav-group="${g.id}">
           <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="nav-${g.id}">${svgIcon(ICONS[g.icono])}<span>${g.titulo}</span>${svgIcon(ICONS.chevron, 'nav-chevron')}</button>
           <div class="nav-collapse" id="nav-${g.id}"><div class="nav-clip"><div class="nav-links">
-            ${g.links.map(([archivo, label, icon, opciones]) => buildNavLink(archivo, label, icon, rol, opciones)).join('\n            ')}
+            ${g.links.map(([archivo, label, icon]) => buildNavLink(archivo, label, icon, rol)).join('\n            ')}
           </div></div></div>
         </section>`).join('');
 
