@@ -10,6 +10,14 @@ function leerSitios() {
 }
 
 describe('contrato del flujo v2', () => {
+  it('expone comentario editable del revisor con límite de 200 caracteres', () => {
+    const html = readFileSync(resolve(process.cwd(), 'client/revisor.html'), 'utf8');
+    expect(html).toContain('id="comentario-revision"');
+    expect(html).toContain('maxlength="200"');
+    expect(html).toContain('data-review-result="observar"');
+    expect(html).not.toContain('class="btn g" href="#resultado-revision"');
+  });
+
   it('define exactamente los 15 estados en orden', () => {
     expect(ESTADOS).toHaveLength(15);
     expect(new Set(ESTADOS).size).toBe(15);

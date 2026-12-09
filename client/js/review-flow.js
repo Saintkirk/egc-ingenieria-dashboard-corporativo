@@ -1,6 +1,6 @@
-import { obtenerSitio, revisarInforme, requisitosFaltantes, registrarEvidencia } from './store.js';
+import { obtenerSitio, revisarInforme, persistirRevision, requisitosFaltantes, registrarEvidencia } from './store.js';
 import { ROLES } from './roles.js';
-import { avisoTransicion, avisoRechazo, checklistHtml, esc } from './ui.js';
+import { avisoTransicion, avisoRechazo, mostrarAviso, checklistHtml, esc } from './ui.js';
 
 export function initReviewFlow(rol = 'revisor') {
   const reviewHeadingSpan = document.querySelector('#resultado-revision b + span');
@@ -113,8 +113,8 @@ export function initReviewFlow(rol = 'revisor') {
     selectRowForReview(firstReviewableRow, false);
   }
 
-  const approveBtn = reviewCard.querySelector('a.btn.ok');
-  const observeBtn = reviewCard.querySelector('a.btn.g');
+  const approveBtn = reviewCard.querySelector('[data-review-result="aprobar"]');
+  const observeBtn = reviewCard.querySelector('[data-review-result="observar"]');
   const comentarioInput = reviewCard.querySelector('#comentario-revision');
   const comentarioContador = reviewCard.querySelector('#comentario-revision-contador');
   const actualizarContador = () => {
@@ -126,12 +126,19 @@ export function initReviewFlow(rol = 'revisor') {
   const comentario = () => comentarioInput?.value.trim() ?? '';
   const sitioSeleccionado = () => reviewHeadingSpan.textContent.match(/\d{4}/)?.[0];
 
-  const revisar = (resultado, textoExito) => {
+  const revisar = async (resultado, textoExito) => {
     const destino = reviewCard.querySelector('#destino-observacion')?.value || 'terreno';
     const textoComentario = comentario();
     if (textoComentario.length > 200) {
       feedbackEl.textContent = 'El comentario no puede superar los 200 caracteres.';
       feedbackEl.style.display = 'block';
+      comentarioInput?.focus();
+      return;
+    }
+    if (resultado === 'observar' && !textoComentario) {
+      feedbackEl.textContent = 'Escribe un comentario antes de registrar la observación.';
+      feedbackEl.style.display = 'block';
+      avisoRechazo('La observación requiere un comentario.', ROLES[rol].etiqueta);
       comentarioInput?.focus();
       return;
     }
@@ -142,18 +149,29 @@ export function initReviewFlow(rol = 'revisor') {
       avisoRechazo(r.error, ROLES[rol].etiqueta);
       return;
     }
+    const persistencia = await persistirRevision(sitioSeleccionado(), resultado, textoComentario, destino);
+    if (!persistencia.ok) {
+      feedbackEl.textContent = `El cambio quedó en la demo local, pero no se pudo sincronizar: ${persistencia.error}`;
+      mostrarAviso({
+        titulo: 'Guardado local',
+        texto: esc(persistencia.error),
+        detalle: 'La API demo no confirmó la persistencia.',
+        tipo: 'error',
+      });
+      return;
+    }
     feedbackEl.textContent = `${textoExito} ${reviewHeadingSpan.textContent}`;
     sincronizarFilas();
-    avisoTransicion(r, ROLES[rol].etiqueta);
+    avisoTransicion(r, ROLES[rol].etiqueta, persistencia.remote);
   };
 
   approveBtn?.addEventListener('click', e => {
     e.preventDefault();
-    revisar('aprobar', 'Aprobado internamente: el expediente queda listo para entrega al cliente.');
+    void revisar('aprobar', 'Aprobado internamente: el expediente queda listo para entrega al cliente.');
   });
 
   observeBtn?.addEventListener('click', e => {
     e.preventDefault();
-    revisar('observar', 'Observación registrada: el expediente pasa a «En corrección» y se deriva al responsable.');
+    void revisar('observar', 'Observación registrada: el expediente pasa a «En corrección» y se deriva al responsable.');
   });
 }
