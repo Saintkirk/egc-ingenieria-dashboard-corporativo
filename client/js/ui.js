@@ -41,12 +41,12 @@ export function mostrarAviso({ titulo, texto, detalle = '', tipo = 'ok' }) {
   temporizador = setTimeout(() => { aviso.hidden = true; }, 8000);
 }
 
-export const avisoTransicion = (r, rolEtiqueta) => mostrarAviso({
+export const avisoTransicion = (r, rolEtiqueta, remote = false) => mostrarAviso({
   titulo: `Sitio ${r.sitio.id} · ${r.sitio.nombre}`,
   texto: r.desde === r.hacia
     ? `Informe aprobado · <b>${esc(r.hacia)}</b>`
     : `<b>${esc(r.desde)}</b> <span aria-hidden="true">→</span><span class="sr-only">a</span> <b>${esc(r.hacia)}</b>`,
-  detalle: `Transición validada para el rol ${rolEtiqueta} · simulación sin backend`
+  detalle: `Transición validada para el rol ${rolEtiqueta} · ${remote ? 'sincronizada con la API demo' : 'guardada en la demo local'}`
 });
 
 export const avisoRechazo = (error, rolEtiqueta) => mostrarAviso({
