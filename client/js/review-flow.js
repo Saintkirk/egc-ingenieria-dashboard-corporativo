@@ -65,8 +65,8 @@ export function initReviewFlow(rol = 'revisor') {
   const selectRowForReview = (tr, shouldScroll = false) => {
     const siteText = tr.cells[0]?.textContent.trim() || '';
     const clientText = tr.cells[1]?.textContent.trim() || '';
-    const contentText = tr.cells[2]?.textContent.trim() || '';
-    const completionText = tr.cells[3]?.textContent.trim() || '';
+    const deliverablesText = tr.cells[2]?.textContent.trim() || '';
+    const statusText = tr.cells[3]?.textContent.trim() || '';
 
     rows.forEach(r => r.classList.remove('is-selected-review'));
     tr.classList.add('is-selected-review');
@@ -80,7 +80,8 @@ export function initReviewFlow(rol = 'revisor') {
     const faltantes = sitio ? requisitosFaltantes(sitio, ids) : [];
     summaryEl.innerHTML =
       `<b>Cargado para revisión:</b> sitio ${siteText} (${clientText}). ` +
-      `Documentación disponible: ${formatContentLower(contentText)} (${completionText}). ` +
+      `Entregables disponibles: ${formatContentLower(deliverablesText)}. ` +
+      `Estado actual: ${statusText}. ` +
       (faltantes.length
         ? `<span class="flow-blocked"><b>Dictamen bloqueado:</b> falta${faltantes.length > 1 ? 'n' : ''} ${esc(faltantes.join(', '))}.</span>`
         : 'Revisa los antecedentes y selecciona <b>Aprobar</b> o <b>Registrar observación</b>.') +
