@@ -318,9 +318,6 @@
   .tracking-table.res .advance-count { padding-bottom: 8px; }
   .tracking-table.res .advance-next { padding-top: 8px; }
   .tracking-table.res td[data-label="Plazo"] { grid-column: 1 / -1; border-bottom: 0; }
-  .tracking-table.res tr.clic:hover td { background: transparent; }
-  .tracking-table.res tr.clic:hover { border-color: #b8bfdc; background: #f9faff; }
-  .tracking-table.res tr.clic:focus-visible { outline: 3px solid rgba(12, 28, 140, .25); outline-offset: 2px; }
 }
 
 @media (max-width: 560px) {
@@ -331,4 +328,45 @@
   .tracking-table.res td[data-label="Control de avance"],
   .tracking-table.res td[data-label="Plazo"] { grid-column: 1; }
   .tracking-table.res td[data-label="Plazo"]::before { display: block; min-width: 0; margin: 0 0 4px; }
+}
+
+/* Controles nativos del panel: foco y selección visibles sin estilos inline. */
+.kpis-operativos .kpi {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kpis-operativos .kpi:hover { border-color: #b8bfdc; background: #f9faff; }
+.kpis-operativos .kpi[aria-pressed="true"] {
+  border-color: var(--azul, #0c1c8c);
+  background: #eef0fb;
+  box-shadow: inset 0 0 0 1px var(--azul, #0c1c8c);
+}
+.kpis-operativos .kpi:focus-visible,
+.filtros .warn[data-filter-late]:focus-visible,
+.filtros .warn[data-filter-late][aria-pressed="true"] {
+  outline: 3px solid rgba(12, 28, 140, .3);
+  outline-offset: 2px;
+}
+.filtros .warn[data-filter-late] {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tracking-site-link {
+  color: var(--egc-blue, #0c1c8c);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+  overflow-wrap: anywhere;
+}
+.tracking-site-link:focus-visible {
+  border-radius: 2px;
+  outline: 3px solid rgba(12, 28, 140, .3);
+  outline-offset: 3px;
 }

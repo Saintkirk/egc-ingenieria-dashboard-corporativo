@@ -5,18 +5,114 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0C1C8C">
   <title>Panel de sitios · EGC Ingeniería</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/brand-menu-DrYSq1KY.js"></script>
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-BGcS5GfY.js"></script>
+  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/brand-menu-Bmbkqsg6.css">
 </head>
 <body>
-  <main>
-    <p>Abriendo el panel actualizado de EGC Ingeniería…</p>
-    <p>Si no se abre automáticamente, <a id="panel-link" href="client/panel.html">continúa al Panel de sitios</a>.</p>
-  </main>
-  <script>
-    const destino = new URL('client/panel.html', window.location.href);
-    destino.search = window.location.search;
-    destino.hash = window.location.hash;
-    document.getElementById('panel-link').href = destino.href;
-    window.location.replace(destino.href);
-  </script>
+  <div class="app">
+    <aside class="side"></aside>
+
+    <div class="main">
+      <header class="top">
+        <h1>Panel de sitios</h1>
+        <div class="u">jefe@empresa.cl &nbsp;|&nbsp; <a href="login.html">Salir</a></div>
+      </header>
+
+      <main class="content" aria-busy="true">
+        <p class="sr-only" role="status" aria-live="polite" data-panel-status>Calculando los datos del panel.</p>
+        <section class="kpis kpis-operativos" aria-label="Resumen operativo por fase">
+          <button class="kpi" type="button" data-group="planificacion" aria-pressed="false"><b>—</b><span class="chip s2">Planificación</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="terreno" aria-pressed="false"><b>—</b><span class="chip s3">Terreno</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="produccion" aria-pressed="false"><b>—</b><span class="chip s5">Producción</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="revision" aria-pressed="false"><b>—</b><span class="chip s7">Revisión</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="cierre" aria-pressed="false"><b>—</b><span class="chip s10">Cierre</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="excepciones" aria-pressed="false"><b>—</b><span class="chip s14">Excepciones</span><small>Calculando etapas…</small></button>
+        </section>
+
+        <section class="ops-summary" aria-label="Resumen operativo">
+          <div class="summary-metric"><strong id="metric-sites">—</strong><span>sitios activos</span><small>Total de sitios en seguimiento</small></div>
+          <div class="summary-metric"><strong id="metric-states">—</strong><span>estados</span><small>Etapas y excepciones del flujo operativo</small></div>
+          <div class="summary-metric summary-alert"><strong id="metric-late">—</strong><span>atrasos</span><small>Asignaciones vencidas</small></div>
+        </section>
+
+        <section class="geo-overview" aria-labelledby="geo-title">
+          <div class="geo-head">
+            <div><span class="eyebrow">Control territorial</span><h2 id="geo-title">Mapa de sitios y condiciones de visita</h2><p>Selecciona una antena para revisar ubicación, elevación y los próximos diez días de pronóstico.</p></div>
+            <div class="geo-legend" aria-label="Leyenda de avance"><span><i class="legend-dot status-1"></i>Inicio</span><span><i class="legend-dot status-3"></i>Terreno</span><span><i class="legend-dot status-5"></i>Producción</span><span><i class="legend-dot status-7"></i>Revisión</span><span><i class="legend-dot status-9"></i>Cierre</span></div>
+          </div>
+          <div class="geo-layout"><div><div id="sites-map" role="application" aria-label="Mapa de sitios EGC Ingeniería"></div><div id="geo-site-list" class="geo-site-list" aria-label="Todas las ubicaciones"></div></div><aside id="geo-detail-panel" aria-live="polite"><div class="map-empty">Selecciona un punto para ver su detalle.</div></aside></div>
+          <p class="geo-source">Pronóstico consultado desde Open-Meteo · ventana futura de hasta diez días · mapa base OpenStreetMap. Selecciona un día óptimo antes de reagendar; la aptitud es una recomendación y el jefe debe validar la seguridad.</p>
+        </section>
+
+        <section class="workflow-overview" aria-labelledby="workflow-title">
+          <div class="workflow-head">
+            <h2 id="workflow-title">Flujo de operación</h2>
+            <p><span data-state-count-copy>Calculando estados…</span> · desliza para verlos y selecciona una etapa para filtrar</p>
+          </div>
+          <ol class="workflow-timeline" aria-label="Distribución de sitios por estado del flujo operativo"></ol>
+        </section>
+
+        <div class="card filtros">
+          <div>
+            <label for="filtro-estado">Estado</label>
+            <select id="filtro-estado" class="in"><option value="">Todos</option></select>
+          </div>
+          <div>
+            <label for="filtro-equipo">Equipo</label>
+            <select id="filtro-equipo" class="in">
+              <option>Todos</option>
+              <option>Equipo A</option>
+              <option>Equipo B</option>
+              <option>Contratista 1</option>
+              <option>Dibujante 2</option>
+              <option>Revisor</option>
+            </select>
+          </div>
+          <div>
+            <label for="filtro-cliente">Cliente</label>
+            <select id="filtro-cliente" class="in">
+              <option>Entel y WOM</option>
+              <option>Entel</option>
+              <option>WOM</option>
+            </select>
+          </div>
+          <div>
+            <label for="filtro-plazo">Plazo</label>
+            <select id="filtro-plazo" class="in">
+              <option>Este mes</option>
+              <option>Esta semana</option>
+              <option>Todos</option>
+            </select>
+          </div>
+          <div><button class="warn" type="button" data-filter-late aria-label="Alternar filtro de sitios con atraso" aria-pressed="false">Calculando atrasos…</button></div>
+          <a class="btn" href="asignacion.html">+ Nueva asignación</a>
+        </div>
+
+        <table class="res tracking-table">
+          <caption class="sr-only">Sitios en seguimiento, estado actual, responsable, control de avance y plazo.</caption>
+          <thead>
+            <tr>
+              <th>Sitio</th>
+              <th>Cliente</th>
+              <th>Tipo de visita</th>
+              <th>Estado</th>
+              <th>Responsable</th>
+              <th>Control de avance</th>
+              <th>Plazo proyectado / definitivo</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <footer class="demo-maintenance">
+          <p>Los estados configurables y los datos de esta demo se guardan en este navegador.</p>
+          <button class="btn g" type="button" data-reset-demo>Reiniciar datos de la demo</button>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+
 </body>
 </html>
