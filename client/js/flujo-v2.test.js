@@ -11,15 +11,21 @@ function leerSitios() {
 }
 
 describe('contrato del flujo v2', () => {
-  it('expone comentario editable del revisor con límite de 200 caracteres', () => {
+  it('expone una cola dinámica de revisión y las acciones de ciclo del Revisor', () => {
     const html = readFileSync(resolve(process.cwd(), 'client/revisor.html'), 'utf8');
-    expect(html).toContain('id="comentario-revision"');
-    expect(html).toContain('maxlength="200"');
-    expect(html).toContain('data-review-result="observar"');
+    const flow = readFileSync(resolve(process.cwd(), 'client/js/review-flow.js'), 'utf8');
+    const mobile = readFileSync(resolve(process.cwd(), 'client/js/mobile-flow.js'), 'utf8');
+    expect(html).toContain('data-review-queue');
+    expect(html).toContain('data-review-actions');
+    expect(flow).toContain('data-review-result="observar"');
+    expect(flow).toContain('data-review-workflow="observacion_cliente"');
+    expect(flow).toContain('data-review-workflow="derivar_observacion_cliente"');
+    expect(flow).toContain('data-review-select');
+    expect(flow).not.toContain('value="revisor"');
+    expect(mobile).toContain("s.estado === 7 && s.observacionDestino === 'dibujante'");
     expect(html).toContain('<th>Entregables</th>');
     expect(html).toContain('<th>Estado actual</th>');
-    expect(html).not.toContain('<th>Completitud</th>');
-    expect(html).not.toContain('class="btn g" href="#resultado-revision"');
+    expect(html).not.toContain('<b>0388</b>');
   });
 
   it('define exactamente los 15 estados en orden', () => {
@@ -72,5 +78,16 @@ describe('contrato del flujo v2', () => {
     expect(login).toContain('href="contacto.html">Contacto</a>');
     expect(login).not.toContain('15 estados · Trazabilidad total');
     expect(login).toContain('Ingeniería en terreno,<br><span>conectada de punta<br>a punta</span>');
+  });
+
+  it('mantiene el acceso de inicio cerrado de forma nativa y no lo abre por hash', () => {
+    const login = readFileSync(resolve(process.cwd(), 'client/login.html'), 'utf8');
+    const flow = readFileSync(resolve(process.cwd(), 'client/js/login-flow.js'), 'utf8');
+    const styles = readFileSync(resolve(process.cwd(), 'client/styles/login-hero.css'), 'utf8');
+    expect(login).toContain('<details class="login-access" id="acceso">');
+    expect(login).not.toContain('<details class="login-access" id="acceso" open');
+    expect(flow).not.toContain("window.location.hash === '#acceso'");
+    expect(styles).toContain('.login-access:not([open]) > .login-menu { display: none; }');
+    expect(styles).toContain('.login-brand-menu:not([open]) > .login-brand-links { display: none; }');
   });
 });

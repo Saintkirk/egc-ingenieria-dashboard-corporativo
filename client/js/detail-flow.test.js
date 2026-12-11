@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { pasosHtml } from './detalle-flow.js';
+import { pasosHtml, puedeRegistrarEvidencia } from './detalle-flow.js';
 
 describe('progreso del detalle', () => {
+  it('permite al contratista asignado registrar evidencias de terreno sin exponerlo en el login', () => {
+    const site = { estado: 2, equipo: 'Contratista 1', responsable: 'Contratista 1', tipo: 'LVES' };
+    expect(puedeRegistrarEvidencia('contratista', 'fotografias', site)).toBe(true);
+    expect(puedeRegistrarEvidencia('contratista', 'fotografias', { ...site, equipo: 'Equipo A', responsable: 'Equipo A' })).toBe(false);
+  });
+
   it('numera las quince etapas y marca como actual la posición operativa', () => {
     const html = pasosHtml({ estado: 6, historial: [{ estado: 0 }, { estado: 1 }, { estado: 2 }, { estado: 3 }, { estado: 6 }] });
     expect((html.match(/role="listitem"/g) ?? [])).toHaveLength(15);

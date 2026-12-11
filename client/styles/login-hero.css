@@ -90,6 +90,7 @@
 .login-brand-trigger { cursor: pointer; list-style: none; }
 .login-brand-trigger::-webkit-details-marker { display: none; }
 .login-brand-trigger:focus-visible { outline: 2px solid #9ac8ff; outline-offset: 5px; border-radius: 4px; }
+.login-brand-menu:not([open]) > .login-brand-links { display: none; }
 .login-brand-menu[open] .login-brand-chevron { transform: rotate(180deg); }
 
 .login-brand-chevron {
@@ -166,6 +167,7 @@
   position: relative;
   flex: none;
 }
+.login-access:not([open]) > .login-menu { display: none; }
 
 .login-access-button {
   display: inline-flex;

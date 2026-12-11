@@ -59,6 +59,23 @@ describe('carrusel del login', () => {
     listeners.get('document:visibilitychange')();
     expect(windowMock.setInterval).toHaveBeenCalledTimes(3);
   });
+
+  it('mantiene el acceso cerrado al cargar incluso con el hash #acceso', () => {
+    const acceso = { open: false, contains: () => true, querySelector: () => null };
+    const container = { innerHTML: '', addEventListener: vi.fn() };
+    const form = { hidden: true, querySelector: () => null, addEventListener: vi.fn() };
+    vi.stubGlobal('window', { location: { hash: '#acceso' } });
+    vi.stubGlobal('document', {
+      querySelectorAll: () => [],
+      querySelector: selector => selector === '.login-access' ? acceso : selector === '[data-login-profiles]' ? container : selector === '[data-login-form]' ? form : null,
+      addEventListener: vi.fn(),
+    });
+
+    initLoginFlow();
+
+    expect(acceso.open).toBe(false);
+    expect(container.innerHTML).toContain('data-select-role="jefe"');
+  });
 });
 
 describe('perfiles del inicio de sesión', () => {

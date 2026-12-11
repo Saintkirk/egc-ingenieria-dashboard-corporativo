@@ -17,8 +17,9 @@ function tarjeta(s, rol) {
     ? `<p class="flow-blocked text-sm mt-1"><b>Avance bloqueado:</b> ${esc(bloqueo)}</p>`
     : puede ? '' : `<p class="text-sm text-muted mt-1">${
     s.estado === 5 ? 'Plano enlazado. El jefe de área registra la entrega.' : `Sin acciones pendientes para tu rol en «${ESTADOS[s.estado] ?? 'estado personalizado'}».`}</p>`;
-  const visitaFallida = rol === 'terreno' && s.estado === 1
-    ? '<button class="btn g" type="button" data-accion="visita_fallida">Registrar visita fallida</button>' : '';
+  const visitaFallidaId = s.estado === 1 ? 'visita_fallida' : 'visita_fallida_visitado';
+  const visitaFallida = rol === 'terreno' && [1, 2].includes(s.estado)
+    ? `<button class="btn g" type="button" data-accion="${visitaFallidaId}">Registrar visita fallida</button>` : '';
   const acciones = `<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
   return `
       <article class="card" data-sitio="${esc(s.id)}">
@@ -44,7 +45,7 @@ function iniciar(rol, filtro, vacio) {
     const boton = e.target.closest('[data-accion]');
     if (!boton) return;
     const id = boton.closest('[data-sitio]').dataset.sitio;
-    const datos = boton.dataset.accion === 'visita_fallida' ? { motivo: window.prompt('Indica el motivo de la visita fallida:')?.trim() } : {};
+    const datos = boton.dataset.accion.startsWith('visita_fallida') ? { motivo: window.prompt('Indica el motivo de la visita fallida:')?.trim() } : {};
     const r = aplicarAccion(id, boton.dataset.accion, rol, datos);
     if (!r.ok) { avisoRechazo(r.error, ROLES[rol].etiqueta); return; }
     pintar(id);
@@ -63,6 +64,6 @@ export const initTerrenoFlow = rol => iniciar(
 
 export const initDibujanteFlow = rol => iniciar(
   rol,
-  s => s.dibujante === ACTORES.dibujante && (((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'plano')) || estadoPersonalizadoAsignado(s, rol)),
+  s => s.dibujante === ACTORES.dibujante && (((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'dibujante')) || estadoPersonalizadoAsignado(s, rol)),
   'No tienes planos asignados por ahora.'
 );

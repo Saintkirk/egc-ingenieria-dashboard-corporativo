@@ -42,7 +42,7 @@ export type WorkflowRole = (typeof ROLES)[number];
 export const FILE_TYPES = ["fotografias", "croquis", "informe", "plano_dwg", "plano_pdf", "fotomontaje"] as const;
 export type FileType = (typeof FILE_TYPES)[number];
 
-export const OBSERVATION_DESTINATIONS = ["terreno", "dibujante", "revisor"] as const;
+export const OBSERVATION_DESTINATIONS = ["terreno", "dibujante"] as const;
 export type ObservationDestination = (typeof OBSERVATION_DESTINATIONS)[number];
 
 export type WorkflowAction =
@@ -58,6 +58,7 @@ export type WorkflowAction =
   | "entregar"
   | "observacion_cliente"
   | "aprobar_cliente"
+  | "derivar_observacion_cliente"
   | "facturar"
   | "anular"
   | "visita_fallida"
@@ -84,6 +85,7 @@ export const TRANSITIONS: readonly Transition[] = [
   { action: "entregar", from: ["aprobado_interno"], to: "entregado", roles: ["revisor", "jefe"], label: "Registrar entrega" },
   { action: "observacion_cliente", from: ["entregado"], to: "con_observaciones_cliente", roles: ["revisor"], label: "Registrar observación del cliente" },
   { action: "aprobar_cliente", from: ["entregado"], to: "aprobado_cliente", roles: ["revisor"], label: "Registrar aprobación del cliente" },
+  { action: "derivar_observacion_cliente", from: ["con_observaciones_cliente"], to: "en_correccion", roles: ["revisor"], label: "Derivar corrección del cliente" },
   { action: "facturar", from: ["aprobado_cliente"], to: "facturado", roles: ["jefe"], label: "Facturar" },
   { action: "anular", from: ["recibido", "visita_programada"], to: "anulado", roles: ["jefe"], label: "Anular sitio" },
   { action: "visita_fallida", from: ["visita_programada", "visitado"], to: "visita_fallida", roles: ["terreno", "contratista", "jefe"], label: "Registrar visita fallida" },
@@ -106,7 +108,13 @@ export function transitionFor(action: WorkflowAction): Transition | undefined {
 
 export function stateKey(value: string | number): WorkflowState | undefined {
   if (typeof value === "number") return ESTADO_KEYS[value];
-  return STATE_BY_LABEL.get(value) ?? (ESTADO_KEYS.includes(value as WorkflowState) ? value as WorkflowState : undefined);
+  const legacy: Record<string, WorkflowState> = {
+    informe_cargado: "evidencias_completas",
+    aprobado: "aprobado_interno",
+    con_observaciones_del_cliente: "con_observaciones_cliente",
+    aprobado_por_el_cliente: "aprobado_cliente",
+  };
+  return legacy[value] ?? STATE_BY_LABEL.get(value) ?? (ESTADO_KEYS.includes(value as WorkflowState) ? value as WorkflowState : undefined);
 }
 
 export function allowedTransitions(state: WorkflowState, role: WorkflowRole, visitType?: VisitType | VisitTypeKey): Transition[] {

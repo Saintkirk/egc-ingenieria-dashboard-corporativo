@@ -64,10 +64,12 @@ export const ACCIONES = [
   { id: 'entregar', etiqueta: 'Registrar entrega', desde: 8, hacia: 9, roles: ['revisor', 'jefe'] },
   { id: 'observacion_cliente', etiqueta: 'Registrar observación del cliente', desde: 9, hacia: 10, roles: ['revisor'] },
   { id: 'aprobar_cliente', etiqueta: 'Registrar aprobación del cliente', desde: 9, hacia: 11, roles: ['revisor'] },
+  { id: 'derivar_observacion_cliente', etiqueta: 'Derivar corrección del cliente', desde: 10, hacia: 7, roles: ['revisor'] },
   { id: 'facturar', etiqueta: 'Facturar', desde: 11, hacia: 12, roles: ['jefe'] },
   { id: 'anular', etiqueta: 'Anular sitio', desde: 0, hacia: 13, roles: ['jefe'] },
   { id: 'anular_programado', etiqueta: 'Anular sitio', desde: 1, hacia: 13, roles: ['jefe'] },
   { id: 'visita_fallida', etiqueta: 'Registrar visita fallida', desde: 1, hacia: 14, roles: ['jefe', 'terreno', 'contratista'] },
+  { id: 'visita_fallida_visitado', etiqueta: 'Registrar visita fallida', desde: 2, hacia: 14, roles: ['jefe', 'terreno', 'contratista'] },
   { id: 'facturar_fallida', etiqueta: 'Facturar visita fallida', desde: 14, hacia: 12, roles: ['jefe'] }
 ];
 
@@ -85,6 +87,16 @@ function normalizarDatos(d) {
     FASES_ESTADO.some(fase => fase.id === estado.fase) &&
     Object.hasOwn(ROLES_ESTADO, estado.responsableRol)
   );
+  datos.sitios.forEach(sitio => {
+    if (Number(sitio.estado) === 7) {
+      let destino = sitio.observacionDestino === 'plano' ? 'dibujante' : sitio.observacionDestino;
+      if (!['terreno', 'dibujante'].includes(destino)) destino = sitio.dibujante && sitio.responsable === sitio.dibujante ? 'dibujante' : 'terreno';
+      if (destino === 'dibujante' && !sitio.dibujante) destino = 'terreno';
+      sitio.observacionDestino = destino;
+      sitio.responsable = destino === 'dibujante' ? sitio.dibujante : sitio.equipo;
+    }
+    if (Number(sitio.estado) === 10 && sitio.responsable === 'Cliente') sitio.responsable = 'Revisor';
+  });
   datos.estados = [...ESTADOS_BASE, ...personalizados];
   const ids = datos.estados.map(estado => estado.id);
   const ordenGuardado = Array.isArray(datos.ordenEstados) ? datos.ordenEstados : [];
@@ -157,7 +169,10 @@ export async function hidratarDesdeApi() {
 }
 
 export const reagendarSitioLocal = (id, fecha) => { const d = datos(); const s = d.sitios.find(item => item.id === id); if (!s) return null; s.visitaProgramada = fecha; guardar(d); return s; };
-const persistirAccion = (id, accion, rol) => fetch(`/api/demo/sites/${encodeURIComponent(id)}/actions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: accion, role: rol }) }).then(r => r.json());
+const persistirAccion = (id, accion, rol, detalles = {}) => fetch(`/api/demo/sites/${encodeURIComponent(id)}/actions`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ action: accion, role: rol, comment: detalles.comentario ?? detalles.motivo, destination: detalles.destino, amount: detalles.montoFacturar })
+}).then(r => r.json());
 export const persistirRevision = async (id, resultado, comentario, destino) => {
   if (!apiActiva) return { ok: true, remote: false };
   if (customStates(datos()).length) return { ok: true, remote: false, localOnly: true };
@@ -216,6 +231,17 @@ export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe') => {
   if (!permitidos.includes(tipo)) return { ok: false, error: 'Tipo de evidencia no permitido.' };
   const d = datos(); const s = d.sitios.find(item => item.id === id);
   if (!s) return { ok: false, error: 'Sitio inexistente.' };
+  const estado = Number(s.estado);
+  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (rol === 'terreno' && s.equipo === ACTORES.terreno) || (rol === 'contratista' && (s.equipo === ACTORES.contratista || s.responsable === ACTORES.contratista)) || (rol === 'dibujante' && s.dibujante === ACTORES.dibujante);
+  const enEtapa = tipo === 'plano'
+    ? [4, 7].includes(estado) && (estado !== 7 || s.observacionDestino === 'dibujante')
+    : tipo === 'fotomontaje'
+      ? [6, 8].includes(estado)
+      : [2, 7].includes(estado) && (estado !== 7 || s.observacionDestino === 'terreno');
+  const rolAutorizado = tipo === 'plano' ? ['jefe', 'dibujante'].includes(rol)
+    : tipo === 'fotomontaje' ? ['jefe', 'revisor'].includes(rol)
+      : ['jefe', 'terreno', 'contratista'].includes(rol);
+  if (!rolAutorizado || !asignado || !enEtapa) return { ok: false, error: 'Tu rol no puede registrar esta evidencia en el estado actual o el sitio no está asignado a ti.' };
   s.evidencias = { ...(s.evidencias ?? {}), [tipo]: true };
   s.archivos = [...(s.archivos ?? []).filter(a => a.tipo !== tipo), { tipo, nombre: nombre || `${tipo}-${id}-v1`, url: `demo://egc/${id}/${tipo}/v1`, registradoPor: rol }];
   guardar(d);
@@ -259,6 +285,12 @@ export const accionSiguiente = sitio => {
   return base ? decorarAccion(d, sitio, base) : null;
 };
 
+export const accionesAlternativas = (rol, sitio) => {
+  if (!sitio) return [];
+  return ACCIONES.filter(accion => accion.desde === Number(sitio.estado) && accion.roles.includes(rol) &&
+    ['anular', 'anular_programado', 'visita_fallida', 'visita_fallida_visitado'].includes(accion.id));
+};
+
 export const esPropio = (rol, sitio) => rol === 'terreno' ? sitio.equipo === ACTORES.terreno : rol === 'contratista' ? sitio.responsable === ACTORES.contratista || sitio.equipo === ACTORES.contratista : rol === 'dibujante' ? sitio.dibujante === ACTORES.dibujante : true;
 const requisitosPorAccion = { informe: ['fotografias', 'croquis', 'informe'], dibujante: ['fotografias', 'croquis', 'informe'], plano: ['dibujante'], enviar_revision: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano'], enviar_revision_directa: ['fotografias', 'croquis', 'informe'], entregar: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano', 'revision', 'fotomontaje'], facturar: ['revision'] };
 export const requisitosSitio = sitio => {
@@ -275,14 +307,14 @@ export const motivoBloqueo = (rol, sitio, accion) => {
   if (!accion?.roles?.includes(rol)) return 'Tu rol no puede ejecutar esta acción.';
   if (accion.desde !== sitio.estado) return `La acción requiere el estado «${estadoNombre(accion.desde)}».`;
   if (!esPropio(rol, sitio)) return rol === 'terreno' ? `El sitio pertenece a ${sitio.equipo}, no a tu equipo.` : 'El sitio no está asignado a ti.';
-  if (accion.id === 'facturar' && !(Number(sitio.montoFacturar) > 0)) return 'No se puede facturar sin monto_facturar positivo.';
+  if (['facturar', 'facturar_fallida'].includes(accion.id) && !(Number(sitio.montoFacturar) > 0)) return 'Ingresa un monto positivo antes de facturar.';
   if (accion.personalizada) return null;
   const faltantes = requisitosFaltantes(sitio, requisitosPorAccion[accion.id] ?? []);
   return faltantes.length ? `Acción bloqueada: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` : null;
 };
 const quienEjecuta = (rol, sitio) => ({ jefe: 'Jefe', terreno: sitio.equipo, contratista: ACTORES.contratista, dibujante: ACTORES.dibujante }[rol]);
-const verboHistorial = (accion, rol, sitio) => ({ programar: 'Jefe programó la visita', visita: `${quienEjecuta(rol, sitio)} registró la visita`, informe: `${quienEjecuta(rol, sitio)} completó las evidencias`, dibujante: `Jefe asignó a ${ACTORES.dibujante}`, plano: `${quienEjecuta(rol, sitio)} enlazó PN`, enviar_revision: 'Jefe envió el expediente a revisión', enviar_revision_directa: 'Jefe envió el expediente a revisión', observar: 'Revisor registró correcciones', aprobar: 'Revisor aprobó internamente', entregar: 'Revisor registró la entrega', observacion_cliente: 'Cliente devolvió observaciones', aprobar_cliente: 'Cliente aprobó el expediente', facturar: 'Jefe registró Facturado', anular: 'Jefe anuló el sitio', anular_programado: 'Jefe anuló el sitio', visita_fallida: `${quienEjecuta(rol, sitio)} registró visita fallida`, facturar_fallida: 'Jefe facturó la visita fallida', corregir: 'Se cerró la corrección y volvió a revisión' }[accion.id]);
-const responsableTras = (estado, sitio) => ['Jefe de área', sitio.equipo, sitio.equipo, sitio.tipo === 'LVES' || sitio.tipo === 'Drone' ? 'Revisor' : (sitio.dibujante ?? 'Jefe de área'), sitio.dibujante ?? ACTORES.dibujante, 'Jefe de área', 'Revisor', sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.equipo, 'Jefe de área', 'Revisor', 'Cliente', 'Cliente', 'Jefe de área', 'Jefe de área', sitio.equipo][estado];
+const verboHistorial = (accion, rol, sitio) => ({ programar: 'Jefe programó la visita', visita: `${quienEjecuta(rol, sitio)} registró la visita`, informe: `${quienEjecuta(rol, sitio)} completó las evidencias`, dibujante: `Jefe asignó a ${ACTORES.dibujante}`, plano: `${quienEjecuta(rol, sitio)} enlazó PN`, enviar_revision: 'Jefe envió el expediente a revisión', enviar_revision_directa: 'Jefe envió el expediente a revisión', observar: 'Revisor registró correcciones', aprobar: 'Revisor aprobó internamente', entregar: 'Revisor registró la entrega', observacion_cliente: 'Revisor registró observaciones del cliente', aprobar_cliente: 'Revisor registró la aprobación del cliente', derivar_observacion_cliente: 'Revisor derivó las observaciones del cliente', facturar: 'Jefe registró Facturado', anular: 'Jefe anuló el sitio', anular_programado: 'Jefe anuló el sitio', visita_fallida: `${quienEjecuta(rol, sitio)} registró visita fallida`, visita_fallida_visitado: `${quienEjecuta(rol, sitio)} registró visita fallida`, facturar_fallida: 'Jefe facturó la visita fallida', corregir: 'Se cerró la corrección y volvió a revisión' }[accion.id]);
+const responsableTras = (estado, sitio) => ['Jefe de área', sitio.equipo, sitio.equipo, sitio.tipo === 'LVES' || sitio.tipo === 'Drone' ? 'Revisor' : (sitio.dibujante ?? 'Jefe de área'), sitio.dibujante ?? ACTORES.dibujante, 'Jefe de área', 'Revisor', sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.equipo, 'Jefe de área', 'Revisor', 'Revisor', 'Jefe de área', 'Jefe de área', 'Jefe de área', sitio.equipo][estado];
 const registrarEstadoActual = (sitio, texto) => sitio.historial.push({ fecha: hoy(), texto, estado: sitio.estado });
 const fijarEstadoDestino = (d, sitio, target, remainingPath = []) => {
   const targetIndex = indicePorId(d, target);
@@ -314,7 +346,9 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
     accion = base ? decorarAccion(d, sitio, base) : null;
   }
   if (!accion) return { ok: false, error: 'Sitio o acción inexistente.' };
-  const error = motivoBloqueo(rol, sitio, accion);
+  const requiereMonto = ['facturar', 'facturar_fallida'].includes(accion.id);
+  const sitioValidacion = requiereMonto ? { ...sitio, montoFacturar: detalles.montoFacturar } : sitio;
+  const error = motivoBloqueo(rol, sitioValidacion, accion);
   if (error) return { ok: false, error };
 
   if (esAvancePersonalizado) {
@@ -327,12 +361,26 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
     return { ok: true, sitio, desde: estadoNombre(accion.desde), hacia: estadoNombre(accion.hacia), remote: false };
   }
 
-  if (accion.id === 'visita_fallida' && !detalles.motivo) return { ok: false, error: 'La visita fallida requiere un motivo.' };
+  const motivo = String(detalles.motivo ?? '').trim();
+  const comentario = String(detalles.comentario ?? '').trim();
+  if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id) && !motivo) return { ok: false, error: 'La visita fallida requiere un motivo.' };
+  if (['anular', 'anular_programado'].includes(accion.id) && !motivo) return { ok: false, error: 'La anulación requiere un motivo.' };
+  if (accion.id === 'observacion_cliente' && (!comentario || comentario.length > 200)) return { ok: false, error: 'La observación del cliente requiere un comentario de hasta 200 caracteres.' };
+  if (accion.id === 'derivar_observacion_cliente') {
+    if (!['terreno', 'dibujante'].includes(detalles.destino)) return { ok: false, error: 'Selecciona un responsable para la corrección.' };
+    if (detalles.destino === 'dibujante' && (!['TSS Nuevo', 'Survey'].includes(sitio.tipo) || !sitio.dibujante)) return { ok: false, error: 'Este sitio no tiene un dibujante asignado para recibir la corrección.' };
+  }
+  if (requiereMonto) sitio.montoFacturar = Number(detalles.montoFacturar);
   if (accion.id === 'dibujante') sitio.dibujante = ACTORES.dibujante;
   if (accion.id === 'plano') sitio.evidencias = { ...(sitio.evidencias ?? {}), plano: true };
   if (accion.id === 'observar') sitio.observacionDestino = sitio.observacionDestino || 'terreno';
-  if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; }
-  if (accion.id === 'visita_fallida') sitio.motivoVisitaFallida = detalles.motivo;
+  if (accion.id === 'observacion_cliente') sitio.observacion = comentario;
+  if (accion.id === 'aprobar_cliente') delete sitio.observacion;
+  if (accion.id === 'derivar_observacion_cliente') sitio.observacionDestino = detalles.destino;
+  if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; sitio.revision = null; }
+  if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id)) sitio.motivoVisitaFallida = motivo;
+  if (['anular', 'anular_programado'].includes(accion.id)) sitio.motivoAnulacion = motivo;
+  if (requiereMonto) sitio.facturacion = { monto: sitio.montoFacturar, moneda: 'CLP' };
 
   const destinoBase = Number.isInteger(accion.estadoFinal) ? accion.estadoFinal : accion.hacia;
   const path = accion.workflowPath;
@@ -356,7 +404,7 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
   registrarEstadoActual(sitio, verboHistorial(accion, rol, sitio));
   guardar(d);
   const soloLocal = Boolean(path?.length > 1 || customStates(d).length);
-  if (apiActiva && !soloLocal) void persistirAccion(id, accionId, rol);
+  if (apiActiva && !soloLocal) void persistirAccion(id, accionId, rol, detalles);
   return { ok: true, sitio, desde: estadoNombre(accion.desde), hacia: estadoNombre(sitio.estado), remote: apiActiva && !soloLocal };
 };
 
@@ -382,9 +430,12 @@ const aplicarResultadoRevision = (d, sitio, destino, texto, responsable) => {
 export const revisarInforme = (id, resultado, comentario = '', destino = 'terreno') => {
   const comentarioSeguro = String(comentario).trim();
   if (comentarioSeguro.length > 200) return { ok: false, error: 'El comentario no puede superar los 200 caracteres.' };
+  if (resultado === 'observar' && !comentarioSeguro) return { ok: false, error: 'La observación requiere un comentario.' };
+  if (resultado === 'observar' && !['terreno', 'dibujante'].includes(destino)) return { ok: false, error: 'Selecciona un responsable con bandeja de corrección.' };
   const d = datos(); const sitio = d.sitios.find(s => s.id === id);
   if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
   if (sitio.estado !== 6) return { ok: false, error: `Solo se revisa un plano en «${ESTADOS[6]}»; el sitio está en «${estadoNombre(sitio.estado)}».` };
+  if (resultado === 'observar' && destino === 'dibujante' && (!['TSS Nuevo', 'Survey'].includes(sitio.tipo) || !sitio.dibujante)) return { ok: false, error: 'Este sitio no tiene un dibujante asignado para recibir la corrección.' };
   const ids = ['fotografias', 'croquis', 'informe', ...(sitio.tipo === 'TSS Nuevo' || sitio.tipo === 'Survey' ? ['plano'] : [])];
   const faltantes = requisitosFaltantes(sitio, ids);
   if (faltantes.length) return { ok: false, error: `No se puede revisar: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` };
@@ -396,7 +447,7 @@ export const revisarInforme = (id, resultado, comentario = '', destino = 'terren
   }
   sitio.revision = { resultado: 'observado', fecha: hoy() };
   sitio.observacion = comentarioSeguro;
-  sitio.observacionDestino = ['terreno', 'dibujante', 'revisor'].includes(destino) ? destino : 'terreno';
+  sitio.observacionDestino = destino;
   const responsable = sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.observacionDestino === 'revisor' ? 'Revisor' : sitio.equipo;
   aplicarResultadoRevision(d, sitio, 7, 'Revisor registró correcciones', responsable);
   return { ok: true, sitio, desde: ESTADOS[6], hacia: estadoNombre(sitio.estado) };

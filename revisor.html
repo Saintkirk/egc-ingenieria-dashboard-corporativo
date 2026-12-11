@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0C1C8C">
   <title>Bandeja de revisión · EGC Ingeniería</title>
-  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/modulepreload-polyfill-B5Qt9EMX.js"></script>
-  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-CUQVxdRj.js"></script>
-  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/styles-CVnPNfJ2.css">
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/brand-menu-DxHHDSRi.js"></script>
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-BGLE2ldm.js"></script>
+  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/brand-menu-BMVpmff6.css">
 </head>
 <body>
   <div class="app">
@@ -21,11 +21,11 @@
 
       <main class="content">
         <div class="card filtros">
-          <div><b style="font-size:20px">0</b><br>en revisión</div>
-          <div><b style="font-size:20px">3</b><br>en corrección / pendientes</div>
+          <div><b data-review-count style="font-size:20px">0</b><br>en revisión</div>
+          <div><b data-review-followup-count style="font-size:20px">0</b><br>entregas y respuestas pendientes</div>
           <div style="flex:1"></div>
           <div style="font-size:12px;color:#52606d;max-width:360px">
-            Solo aparecen en «En revisión» cuando los entregables exigidos por el tipo de visita están completos. Las observaciones se derivan a terreno, dibujante o al mismo revisor.
+            La bandeja se actualiza desde los sitios reales. Las correcciones se derivan a Terreno o al Dibujante asignado; no se asignan a la misma bandeja.
           </div>
         </div>
 
@@ -39,49 +39,22 @@
               <th>Acción</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><b>0388</b> · Lomas Norte</td>
-              <td class="hm">WOM</td>
-              <td>PN y FM · evidencias completas</td>
-              <td>En revisión</td>
-              <td><a class="btn" href="#resultado-revision">Verificar requisitos</a></td>
-            </tr>
-            <tr>
-              <td><b>0431</b> · Valle Sur</td>
-              <td class="hm">Entel</td>
-              <td>PN pendiente · evidencias completas</td>
-              <td>En dibujo</td>
-              <td><a class="btn" href="#resultado-revision">Verificar requisitos</a></td>
-            </tr>
-            <tr>
-              <td><b>0377</b> · Pampa Alta</td>
-              <td class="hm">WOM</td>
-              <td>LVES · evidencias pendientes</td>
-              <td>Visitado</td>
-              <td class="waiting">Esperando terreno</td>
-            </tr>
+          <tbody data-review-queue>
+            <tr><td colspan="5" class="waiting">Cargando sitios…</td></tr>
           </tbody>
         </table>
 
-        <div class="card" id="resultado-revision" style="margin-top:12px">
-          <b>Resultado de la revisión</b> <span style="color:#52606d;font-size:12px">(sitio 0388 · Lomas Norte)</span>
-          <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
-            <button class="btn ok" type="button" data-review-result="aprobar">Aprobar</button>
-            <button class="btn g" type="button" data-review-result="observar">Registrar observación</button>
-            <label style="display:flex;align-items:center;gap:6px;font-size:12px">Destino
-              <select class="in" id="destino-observacion"><option value="terreno">Terreno · informe / fotos</option><option value="plano">Dibujante · PN</option><option value="revisor">Mismo revisor · criterio</option></select>
-            </label>
-            <label class="review-comment-field" style="flex:1;min-width:240px">Comentario de la revisión
-              <textarea class="in review-comment" id="comentario-revision" maxlength="200" rows="3" placeholder="Describe la observación técnica…"></textarea>
-              <small class="review-comment-count" id="comentario-revision-contador">0/200</small>
-            </label>
+        <section class="card" id="resultado-revision" aria-labelledby="review-card-title" style="margin-top:12px">
+          <b id="review-card-title">Gestión del expediente</b>
+          <span data-review-site style="color:#52606d;font-size:12px">Selecciona un sitio con una acción disponible.</span>
+          <div class="review-site-summary" data-review-summary style="margin-top:8px;padding:8px 10px;border-radius:6px;background:#f4f6f8;font-size:12px;color:#334e68">
+            Los dictámenes, entregas y respuestas del cliente se registran aquí según el estado del sitio.
           </div>
-        </div>
+          <div data-review-actions class="mt-2"></div>
+          <div class="warn review-feedback" data-review-feedback role="status" aria-live="polite" hidden></div>
+        </section>
       </main>
     </div>
   </div>
-
-
 </body>
 </html>
