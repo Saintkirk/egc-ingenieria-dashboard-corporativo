@@ -1,5 +1,5 @@
 // Vistas móviles de Terreno y Dibujante: tarjetas por sitio propio con la acción que su rol puede ejecutar.
-import { ESTADOS, ACTORES, listarSitios, accionSiguiente, motivoBloqueo, aplicarAccion } from './store.js';
+import { ESTADOS, ACTORES, listarSitios, obtenerEstado, accionSiguiente, motivoBloqueo, aplicarAccion } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo } from './ui.js';
 
@@ -16,7 +16,7 @@ function tarjeta(s, rol) {
   const sinAccion = bloqueo
     ? `<p class="flow-blocked text-sm mt-1"><b>Avance bloqueado:</b> ${esc(bloqueo)}</p>`
     : puede ? '' : `<p class="text-sm text-muted mt-1">${
-    s.estado === 5 ? 'Plano enlazado. El jefe de área registra la entrega.' : 'En revisión: sin acciones pendientes para ti.'}</p>`;
+    s.estado === 5 ? 'Plano enlazado. El jefe de área registra la entrega.' : `Sin acciones pendientes para tu rol en «${ESTADOS[s.estado] ?? 'estado personalizado'}».`}</p>`;
   const visitaFallida = rol === 'terreno' && s.estado === 1
     ? '<button class="btn g" type="button" data-accion="visita_fallida">Registrar visita fallida</button>' : '';
   const acciones = `<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
@@ -53,14 +53,16 @@ function iniciar(rol, filtro, vacio) {
   pintar();
 }
 
+const estadoPersonalizadoAsignado = (sitio, rol) => Boolean(obtenerEstado(Number(sitio.estado))?.personalizado && accionSiguiente(sitio)?.roles.includes(rol));
+
 export const initTerrenoFlow = rol => iniciar(
   rol,
-  s => s.equipo === ACTORES.terreno && ((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno')),
+  s => s.equipo === ACTORES.terreno && (((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno')) || estadoPersonalizadoAsignado(s, rol)),
   'No tienes visitas programadas esta semana.'
 );
 
 export const initDibujanteFlow = rol => iniciar(
   rol,
-  s => s.dibujante === ACTORES.dibujante && ((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'plano')),
+  s => s.dibujante === ACTORES.dibujante && (((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'plano')) || estadoPersonalizadoAsignado(s, rol)),
   'No tienes planos asignados por ahora.'
 );

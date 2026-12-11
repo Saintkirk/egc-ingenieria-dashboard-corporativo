@@ -24,6 +24,51 @@
           <div class="kpi" data-group="planificacion"><b>0</b><span class="chip s2">Planificación</span><small>Recibido · visita programada</small></div><div class="kpi" data-group="terreno"><b>0</b><span class="chip s3">Terreno</span><small>Visitado · evidencias completas</small></div><div class="kpi" data-group="produccion"><b>0</b><span class="chip s5">Producción</span><small>En dibujo · plano listo</small></div><div class="kpi" data-group="revision"><b>0</b><span class="chip s7">Revisión</span><small>En revisión · corrección · aprobado</small></div><div class="kpi" data-group="cierre"><b>0</b><span class="chip s10">Cierre</span><small>Entregado · cliente · facturado</small></div><div class="kpi" data-group="excepciones"><b>0</b><span class="chip s14">Excepciones</span><small>Anulado · visita fallida</small></div>
         </section>
 
+        <section class="state-config card" aria-labelledby="state-config-title">
+          <div class="state-config-heading">
+            <div><span class="eyebrow">Configuración del proceso</span><h2 id="state-config-title">Crear estado operativo</h2></div>
+            <p>Agrega una etapa al flujo local de la demo. El rol indicado será quien pueda avanzar desde ese estado.</p>
+          </div>
+          <form id="form-estado-operativo" class="state-config-form">
+            <div class="state-form-field state-form-name">
+              <label for="estado-nombre">Nombre del estado <span aria-hidden="true">*</span></label>
+              <input class="in" id="estado-nombre" name="nombre" type="text" maxlength="64" required autocomplete="off" placeholder="Ej.: Validación de seguridad">
+            </div>
+            <div class="state-form-field">
+              <label for="estado-fase">Fase de agrupación <span aria-hidden="true">*</span></label>
+              <select class="in" id="estado-fase" name="fase" required>
+                <option value="">Selecciona una fase…</option>
+                <option value="planificacion">Planificación</option><option value="terreno">Terreno</option>
+                <option value="produccion">Producción</option><option value="revision">Revisión</option>
+                <option value="cierre">Cierre</option><option value="excepciones">Excepciones</option>
+              </select>
+            </div>
+            <div class="state-form-field">
+              <label for="estado-despues">Insertar después de <span aria-hidden="true">*</span></label>
+              <select class="in" id="estado-despues" name="despuesDe" required><option value="">Selecciona una etapa…</option></select>
+            </div>
+            <div class="state-form-field">
+              <label for="estado-responsable">Rol responsable de avanzar <span aria-hidden="true">*</span></label>
+              <select class="in" id="estado-responsable" name="responsableRol" required>
+                <option value="">Selecciona un rol…</option>
+                <option value="jefe">Jefe de área</option><option value="revisor">Revisor</option>
+                <option value="terreno">Equipo de terreno</option><option value="contratista">Contratista</option>
+                <option value="dibujante">Dibujante</option>
+              </select>
+            </div>
+            <div class="state-form-field state-form-subtitle">
+              <label for="estado-subtitulo">Descripción corta / subtítulo <span>(opcional)</span></label>
+              <input class="in" id="estado-subtitulo" name="subtitulo" type="text" maxlength="120" autocomplete="off" placeholder="Texto breve que aparecerá bajo la etapa">
+            </div>
+            <div class="state-form-actions"><button class="btn" type="submit">Crear estado</button></div>
+            <p class="state-form-message" data-state-form-message role="status" aria-live="polite"></p>
+          </form>
+          <details class="configured-states-details">
+            <summary>Ver orden actual de etapas</summary>
+            <ol class="configured-state-list" data-workflow-state-list></ol>
+          </details>
+        </section>
+
         <section class="ops-summary" aria-label="Resumen operativo">
           <div class="summary-metric"><strong id="metric-sites">24</strong><span>sitios activos</span><small>Total de sitios en seguimiento</small></div>
           <div class="summary-metric"><strong id="metric-states">15</strong><span>estados</span><small>Etapas y excepciones del flujo operativo</small></div>
@@ -42,24 +87,15 @@
         <section class="workflow-overview" aria-labelledby="workflow-title">
           <div class="workflow-head">
             <h2 id="workflow-title">Flujo de operación</h2>
-            <p>15 estados · desliza para verlos y selecciona una etapa para filtrar</p>
+            <p><span data-state-count-copy>15 estados</span> · desliza para verlos y selecciona una etapa para filtrar</p>
           </div>
-          <ol class="workflow-timeline" aria-label="Distribución de sitios en los quince estados del flujo operativo"></ol>
+          <ol class="workflow-timeline" aria-label="Distribución de sitios por estado del flujo operativo"></ol>
         </section>
 
         <div class="card filtros">
           <div>
             <label for="filtro-estado">Estado</label>
-            <select id="filtro-estado" class="in">
-              <option>Todos</option>
-              <option>Recibido</option>
-              <option>Visita programada</option>
-              <option>Visitado</option>
-              <option>Evidencias completas</option>
-              <option>En dibujo</option>
-              <option>Plano listo</option>
-              <option>En revisión</option><option>En corrección</option><option>Aprobado interno</option><option>Entregado</option><option>Con observaciones del cliente</option><option>Aprobado por el cliente</option><option>Facturado</option><option>Anulado</option><option>Visita fallida</option>
-            </select>
+            <select id="filtro-estado" class="in"><option value="">Todos</option></select>
           </div>
           <div>
             <label for="filtro-equipo">Equipo</label>
@@ -106,6 +142,10 @@
           </thead>
           <tbody></tbody>
         </table>
+        <footer class="demo-maintenance">
+          <p>Los estados configurables y los datos de esta demo se guardan en este navegador.</p>
+          <button class="btn g" type="button" data-reset-demo>Reiniciar datos de la demo</button>
+        </footer>
       </main>
     </div>
   </div>

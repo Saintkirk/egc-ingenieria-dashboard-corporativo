@@ -1,14 +1,48 @@
-// Estado espejo de la demo. La fuente principal es la API persistente cuando está disponible;
+// Estado espejo de la demo. La API persistente es la fuente principal cuando existe;
 // localStorage permite abrir las páginas estáticas de GitHub Pages sin servidor.
-// v3 invalida la colección antigua que sembraba sitios fuera del dataset geolocalizado.
-// Desde esta versión, la persistencia comienza con los cinco sitios reales de la demo.
+// Los índices de ESTADOS son identificadores operativos estables: el orden de pantalla
+// vive en ordenEstados para que insertar una etapa no cambie el significado de los datos.
 const CLAVE = 'egc-demo-v3';
 
-export const ESTADOS = [
-  'Recibido', 'Visita programada', 'Visitado', 'Evidencias completas', 'En dibujo',
-  'Plano listo', 'En revisión', 'En corrección', 'Aprobado interno', 'Entregado',
-  'Con observaciones del cliente', 'Aprobado por el cliente', 'Facturado', 'Anulado', 'Visita fallida'
+export const FASES_ESTADO = [
+  { id: 'planificacion', etiqueta: 'Planificación' },
+  { id: 'terreno', etiqueta: 'Terreno' },
+  { id: 'produccion', etiqueta: 'Producción' },
+  { id: 'revision', etiqueta: 'Revisión' },
+  { id: 'cierre', etiqueta: 'Cierre' },
+  { id: 'excepciones', etiqueta: 'Excepciones' },
 ];
+
+export const ROLES_ESTADO = {
+  jefe: 'Jefe de área',
+  revisor: 'Revisor',
+  terreno: 'Equipo de terreno',
+  contratista: 'Contratista',
+  dibujante: 'Dibujante',
+};
+
+export const ESTADOS_BASE = [
+  { id: 'base-0', nombre: 'Recibido', fase: 'planificacion' },
+  { id: 'base-1', nombre: 'Visita programada', fase: 'planificacion' },
+  { id: 'base-2', nombre: 'Visitado', fase: 'terreno' },
+  { id: 'base-3', nombre: 'Evidencias completas', fase: 'terreno' },
+  { id: 'base-4', nombre: 'En dibujo', fase: 'produccion' },
+  { id: 'base-5', nombre: 'Plano listo', fase: 'produccion' },
+  { id: 'base-6', nombre: 'En revisión', fase: 'revision' },
+  { id: 'base-7', nombre: 'En corrección', fase: 'revision' },
+  { id: 'base-8', nombre: 'Aprobado interno', fase: 'revision' },
+  { id: 'base-9', nombre: 'Entregado', fase: 'cierre' },
+  { id: 'base-10', nombre: 'Con observaciones del cliente', fase: 'cierre' },
+  { id: 'base-11', nombre: 'Aprobado por el cliente', fase: 'cierre' },
+  { id: 'base-12', nombre: 'Facturado', fase: 'cierre' },
+  { id: 'base-13', nombre: 'Anulado', fase: 'excepciones' },
+  { id: 'base-14', nombre: 'Visita fallida', fase: 'excepciones' },
+];
+
+// ESTADOS conserva posiciones históricas para las acciones y los registros existentes.
+export const ESTADOS = ESTADOS_BASE.map(estado => estado.nombre);
+const catalogoPorIndice = [...ESTADOS_BASE];
+
 export const ACTORES = { terreno: 'Equipo A', contratista: 'Contratista 1', dibujante: 'Dibujante 2' };
 export const REQUISITOS = [
   { id: 'fotografias', etiqueta: 'Fotografías de terreno' }, { id: 'croquis', etiqueta: 'Croquis de terreno' },
@@ -36,20 +70,37 @@ export const ACCIONES = [
   { id: 'visita_fallida', etiqueta: 'Registrar visita fallida', desde: 1, hacia: 14, roles: ['jefe', 'terreno', 'contratista'] },
   { id: 'facturar_fallida', etiqueta: 'Facturar visita fallida', desde: 14, hacia: 12, roles: ['jefe'] }
 ];
-const KPI_BASE = [3, 2, 1, 2, 4, 1, 2, 1, 2, 5, 1, 2, 6, 0, 0];
+
 const SITIOS_FUERA_DE_VISTA = { '0399': { nombre: 'Los Pinos', estado: 5 }, '0365': { nombre: 'El Mirador', estado: 6 } };
 const FECHAS_SEMILLA = ['10-11', '12-11', '19-11', '20-11', '22-11', '23-11', '24-11', '24-11'];
 const textoHistorial = (estado, s) => ['Jefe registró la asignación', 'Jefe programó la visita', `${s.equipo} registró la visita`, `${s.equipo} completó las evidencias`, `Jefe asignó a ${s.dibujante ?? ACTORES.dibujante}`, `${s.dibujante ?? ACTORES.dibujante} enlazó PN`, 'Jefe envió el expediente a revisión', 'Revisor registró correcciones', 'Revisor aprobó internamente', 'Revisor registró la entrega', 'Cliente devolvió observaciones', 'Cliente aprobó el expediente', 'Jefe registró la facturación', 'Jefe anuló el sitio', `${s.equipo} registró visita fallida`][estado];
-export const requisitosSitio = sitio => {
-  const e = sitio.evidencias ?? {};
-  const requierePlano = ['TSS Nuevo', 'Survey'].includes(sitio.tipo);
-  const requiereFM = sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo';
-  return { fotografias: e.fotografias ?? sitio.estado >= 3, croquis: e.croquis ?? sitio.estado >= 3, informe: e.informe ?? sitio.estado >= 3,
-    dibujante: requierePlano ? Boolean(sitio.dibujante) : true, plano: requierePlano ? (e.plano ?? sitio.estado >= 5) : true,
-    fotomontaje: requiereFM ? Boolean(e.fotomontaje) : true, revision: sitio.revision?.resultado === 'aprobado' };
-};
-export const requisitosFaltantes = (sitio, ids = Object.keys(requisitosSitio(sitio))) => { const c = requisitosSitio(sitio); return REQUISITOS.filter(r => ids.includes(r.id) && !c[r.id]).map(r => r.etiqueta); };
-const requisitosPorAccion = { informe: ['fotografias', 'croquis', 'informe'], dibujante: ['fotografias', 'croquis', 'informe'], plano: ['dibujante'], enviar_revision: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano'], enviar_revision_directa: ['fotografias', 'croquis', 'informe'], entregar: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano', 'revision', 'fotomontaje'], facturar: ['revision'] };
+const indicePorId = (d, id) => catalogoPorIndice.findIndex(estado => estado.id === id);
+const esPersonalizado = estado => Boolean(estado?.personalizado || String(estado?.id).startsWith('custom-'));
+const customStates = d => (Array.isArray(d?.estados) ? d.estados : []).filter(esPersonalizado);
+
+function normalizarDatos(d) {
+  const datos = d && Array.isArray(d.sitios) ? d : { sitios: [] };
+  const personalizados = customStates(datos).filter(estado =>
+    typeof estado.nombre === 'string' && estado.nombre.trim() &&
+    FASES_ESTADO.some(fase => fase.id === estado.fase) &&
+    Object.hasOwn(ROLES_ESTADO, estado.responsableRol)
+  );
+  datos.estados = [...ESTADOS_BASE, ...personalizados];
+  const ids = datos.estados.map(estado => estado.id);
+  const ordenGuardado = Array.isArray(datos.ordenEstados) ? datos.ordenEstados : [];
+  const orden = ordenGuardado.filter((id, index) => ids.includes(id) && ordenGuardado.indexOf(id) === index);
+  datos.ordenEstados = [...orden, ...ids.filter(id => !orden.includes(id))];
+  return datos;
+}
+
+function sincronizarCatalogo(d) {
+  const datos = normalizarDatos(d);
+  const estados = datos.estados;
+  catalogoPorIndice.splice(0, catalogoPorIndice.length, ...estados);
+  ESTADOS.splice(0, ESTADOS.length, ...estados.map(estado => estado.nombre));
+}
+
+const KPI_BASE = [3, 2, 1, 2, 4, 1, 2, 1, 2, 5, 1, 2, 6, 0, 0];
 const conHistorial = s => { s.historial = Array.from({ length: s.estado + 1 }, (_, i) => ({ fecha: FECHAS_SEMILLA[i], texto: textoHistorial(i, s), estado: i })); return s; };
 const crearSemilla = () => {
   const sitios = [
@@ -62,69 +113,326 @@ const crearSemilla = () => {
   const valle = sitios.find(s => s.id === '0431'); valle.historial.splice(4, 0, { fecha: '21-11', texto: 'Revisor aprobó el informe', estado: null });
   const geodata = { '0412': [-33.0458, -71.6197, 118, '2026-11-28'], '0388': [-33.3662, -70.7351, 612, '2026-11-27'], '0431': [-33.5104, -70.7528, 486, '2026-11-30'], '0377': [-22.4544, -68.9294, 2260, '2026-11-26'], '0420': [-33.5319, -70.6287, 570, '2026-12-02'] };
   sitios.forEach(s => { const [latitud, longitud, elevacion, visitaProgramada] = geodata[s.id] ?? []; Object.assign(s, { latitud, longitud, elevacion, visitaProgramada }); });
-  return { sitios };
+  return normalizarDatos({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) });
 };
-let memoria = null; let apiActiva = false;
+
+let memoria = null;
+let apiActiva = false;
 const cargarGeodataEstatico = async () => { const base = import.meta.env.BASE_URL || '/'; const r = await fetch(`${base}data/sites.json`, { cache: 'no-store' }); if (!r.ok) throw new Error('No se pudo cargar el dataset estático.'); const s = await r.json(); if (!Array.isArray(s) || !s.length) throw new Error('El dataset estático está vacío.'); return s; };
-const combinarGeodata = (sitios, geodata) => { const m = new Map(geodata.map(s => [s.id, s])); return sitios.map(s => m.has(s.id) ? { ...s, ...m.get(s.id) } : s); };
+const combinarGeodata = (sitios, geodata) => { const m = new Map(geodata.map(s => [s.id, s])); return sitios.map(s => m.has(s.id) ? { ...m.get(s.id), ...s } : s); };
 const leer = () => { try { const bruto = localStorage.getItem(CLAVE); return bruto ? JSON.parse(bruto) : null; } catch { return null; } };
-const datos = () => leer() ?? memoria ?? (memoria = crearSemilla());
-const guardar = d => { memoria = d; try { localStorage.setItem(CLAVE, JSON.stringify(d)); } catch { /* respaldo en memoria */ } };
+const datos = () => {
+  const actual = normalizarDatos(leer() ?? memoria ?? crearSemilla());
+  memoria = actual;
+  sincronizarCatalogo(actual);
+  return actual;
+};
+const guardar = d => {
+  const actual = normalizarDatos(d);
+  sincronizarCatalogo(actual);
+  memoria = actual;
+  try { localStorage.setItem(CLAVE, JSON.stringify(actual)); } catch { /* respaldo en memoria */ }
+};
+
 export async function hidratarDesdeApi() {
-  try { const r = await fetch('/api/demo/snapshot', { headers: { Accept: 'application/json' } }); const remoto = await r.json(); if (r.ok && remoto.ok && Array.isArray(remoto.sitios) && remoto.sitios.length) { guardar({ sitios: remoto.sitios }); apiActiva = true; return true; } } catch { /* GitHub Pages no tiene backend */ }
+  const local = leer();
+  const configuracionLocal = normalizarDatos(local ?? crearSemilla());
   try {
-    const local = leer();
-    if (local?.sitios?.length) { const geodata = await cargarGeodataEstatico(); guardar({ ...local, sitios: combinarGeodata(local.sitios, geodata) }); }
-    else { const geodata = await cargarGeodataEstatico(); guardar({ sitios: combinarGeodata(crearSemilla().sitios, geodata) }); }
+    const r = await fetch('/api/demo/snapshot', { headers: { Accept: 'application/json' } });
+    const remoto = await r.json();
+    if (r.ok && remoto.ok && Array.isArray(remoto.sitios) && remoto.sitios.length) {
+      // Con etapas personalizadas, los avances son locales en esta demo; no los reemplaza el snapshot de API.
+      const sitios = customStates(configuracionLocal).length && local?.sitios?.length ? local.sitios : remoto.sitios;
+      guardar({ ...remoto, sitios, estados: configuracionLocal.estados, ordenEstados: configuracionLocal.ordenEstados });
+      apiActiva = true;
+      return true;
+    }
+  } catch { /* GitHub Pages no tiene backend */ }
+  try {
+    if (local?.sitios?.length) guardar({ ...configuracionLocal, sitios: combinarGeodata(local.sitios, await cargarGeodataEstatico()) });
+    else guardar({ ...crearSemilla(), sitios: combinarGeodata(crearSemilla().sitios, await cargarGeodataEstatico()) });
   } catch { if (!leer()?.sitios?.length) guardar(crearSemilla()); }
-  apiActiva = false; return false;
+  apiActiva = false;
+  return false;
 }
+
 export const reagendarSitioLocal = (id, fecha) => { const d = datos(); const s = d.sitios.find(item => item.id === id); if (!s) return null; s.visitaProgramada = fecha; guardar(d); return s; };
 const persistirAccion = (id, accion, rol) => fetch(`/api/demo/sites/${encodeURIComponent(id)}/actions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: accion, role: rol }) }).then(r => r.json());
 export const persistirRevision = async (id, resultado, comentario, destino) => {
   if (!apiActiva) return { ok: true, remote: false };
+  if (customStates(datos()).length) return { ok: true, remote: false, localOnly: true };
   try {
     const response = await fetch(`/api/demo/sites/${encodeURIComponent(id)}/review`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: 'revisor', resultado, comment: comentario, destination: destino }),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.ok === false) return { ok: false, error: payload.error || `La API respondió ${response.status}.` };
     return { ok: true, remote: true };
-  } catch (error) {
-    return { ok: false, error: 'No fue posible conectar con la API demo.' };
-  }
+  } catch { return { ok: false, error: 'No fue posible conectar con la API demo.' }; }
 };
-export const reiniciarDemo = () => { memoria = null; try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ } };
+
+export const reiniciarDemo = () => {
+  memoria = null;
+  apiActiva = false;
+  try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+  sincronizarCatalogo(crearSemilla());
+};
+
+export const listarEstados = () => {
+  const d = datos();
+  const indices = new Map(d.ordenEstados.map((id, i) => [id, i]));
+  return catalogoPorIndice.map((estado, index) => ({ ...estado, index, posicion: (indices.get(estado.id) ?? index) + 1, personalizado: esPersonalizado(estado) }))
+    .sort((a, b) => a.posicion - b.posicion);
+};
+export const obtenerEstado = estado => Number.isInteger(Number(estado)) ? (catalogoPorIndice[Number(estado)] ?? null) : null;
+export const obtenerEstadoOperativo = sitio => {
+  if (Number.isInteger(sitio?.estadoBase)) return sitio.estadoBase;
+  return Number(sitio?.estado) < ESTADOS_BASE.length ? Number(sitio.estado) : null;
+};
+export const indicesPorFase = fase => listarEstados().filter(estado => estado.fase === fase).map(estado => estado.index);
+export const estadoPorNombre = nombre => listarEstados().find(estado => estado.nombre === nombre) ?? null;
+
 const hoy = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-export const listarSitios = () => datos().sitios; export const obtenerSitio = id => listarSitios().find(s => s.id === id) ?? null;
+export const listarSitios = () => datos().sitios;
+export const obtenerSitio = id => listarSitios().find(s => s.id === id) ?? null;
 export const buscarExistente = identidad => {
   const key = typeof identidad === 'string' ? { id: identidad } : identidad;
   const s = listarSitios().find(item => key.id ? item.id === key.id : item.cliente === key.cliente && item.nemonico === key.nemonico && item.alternativa === key.alternativa && Number(item.intento) === Number(key.intento));
   if (s) return { nombre: s.nombre, estado: ESTADOS[s.estado], id: s.id };
-  const fuera = typeof identidad === 'string' ? SITIOS_FUERA_DE_VISTA[identidad] : null; return fuera ? { nombre: fuera.nombre, estado: ESTADOS[fuera.estado] } : null;
+  const fuera = typeof identidad === 'string' ? SITIOS_FUERA_DE_VISTA[identidad] : null;
+  return fuera ? { nombre: fuera.nombre, estado: ESTADOS[fuera.estado] } : null;
 };
 const plazoLegible = fecha => { const [yyyy, mm, dd] = String(fecha || '').split('-'); return yyyy && mm && dd ? `${dd}-${mm}-${yyyy}` : '05-12-2026'; };
 export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo }) => {
-  const d = datos(); const fechaObjetivo = plazo || '2026-12-05'; const sitio = { id, nombre, cliente, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
+  const d = datos(); const fechaObjetivo = plazo || '2026-12-05';
+  const sitio = { id, nombre, cliente, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
   d.sitios.push(sitio); guardar(d);
   if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo: fechaObjetivo }) });
   return sitio;
 };
 export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe') => {
-  const permitidos = ['fotografias', 'croquis', 'informe', 'plano', 'fotomontaje']; if (!permitidos.includes(tipo)) return { ok: false, error: 'Tipo de evidencia no permitido.' };
-  const d = datos(); const s = d.sitios.find(item => item.id === id); if (!s) return { ok: false, error: 'Sitio inexistente.' };
-  s.evidencias = { ...(s.evidencias ?? {}), [tipo]: true }; s.archivos = [...(s.archivos ?? []).filter(a => a.tipo !== tipo), { tipo, nombre: nombre || `${tipo}-${id}-v1`, url: `demo://egc/${id}/${tipo}/v1`, registradoPor: rol }]; guardar(d);
-  if (apiActiva) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombre || `${tipo}-${id}-v1`, role: rol }) });
+  const permitidos = ['fotografias', 'croquis', 'informe', 'plano', 'fotomontaje'];
+  if (!permitidos.includes(tipo)) return { ok: false, error: 'Tipo de evidencia no permitido.' };
+  const d = datos(); const s = d.sitios.find(item => item.id === id);
+  if (!s) return { ok: false, error: 'Sitio inexistente.' };
+  s.evidencias = { ...(s.evidencias ?? {}), [tipo]: true };
+  s.archivos = [...(s.archivos ?? []).filter(a => a.tipo !== tipo), { tipo, nombre: nombre || `${tipo}-${id}-v1`, url: `demo://egc/${id}/${tipo}/v1`, registradoPor: rol }];
+  guardar(d);
+  if (apiActiva && !customStates(d).length) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombre || `${tipo}-${id}-v1`, role: rol }) });
   return { ok: true, sitio: s };
 };
-export const accionSiguiente = sitio => { if (sitio.estado === 3 && !['TSS Nuevo', 'Survey'].includes(sitio.tipo)) return { id: 'enviar_revision_directa', etiqueta: 'Enviar a revisión', desde: 3, hacia: 6, roles: ['jefe'] }; if (sitio.estado === 7) return { id: 'corregir', etiqueta: 'Cerrar corrección', desde: 7, hacia: 6, roles: ['jefe', 'terreno', 'contratista', 'dibujante'] }; return ACCIONES.find(a => a.desde === sitio.estado) ?? null; };
+
+const estadoNombre = index => ESTADOS[index] ?? 'Estado desconocido';
+const pathIntermedio = (d, desde, hacia) => {
+  const metaDesde = catalogoPorIndice[desde]; const metaHacia = catalogoPorIndice[hacia];
+  if (!metaDesde || !metaHacia) return [];
+  const orden = d.ordenEstados;
+  const posDesde = orden.indexOf(metaDesde.id); const posHacia = orden.indexOf(metaHacia.id);
+  if (posDesde < 0 || posHacia <= posDesde) return [];
+  const intermedios = orden.slice(posDesde + 1, posHacia).filter(id => id.startsWith('custom-'));
+  return [...intermedios, metaHacia.id];
+};
+const decorarAccion = (d, sitio, accion) => {
+  const path = pathIntermedio(d, accion.desde, accion.hacia);
+  if (path.length <= 1) return accion;
+  const primerIndice = indicePorId(d, path[0]);
+  return { ...accion, desde: sitio.estado, hacia: primerIndice, estadoFinal: accion.hacia, workflowPath: path };
+};
+const accionBaseSiguiente = sitio => {
+  if (sitio.estado === 3 && !['TSS Nuevo', 'Survey'].includes(sitio.tipo)) return { id: 'enviar_revision_directa', etiqueta: 'Enviar a revisión', desde: 3, hacia: 6, roles: ['jefe'] };
+  if (sitio.estado === 7) return { id: 'corregir', etiqueta: 'Cerrar corrección', desde: 7, hacia: 6, roles: ['jefe', 'terreno', 'contratista', 'dibujante'] };
+  return ACCIONES.find(accion => accion.desde === sitio.estado) ?? null;
+};
+export const accionSiguiente = sitio => {
+  const d = datos();
+  const actual = catalogoPorIndice[Number(sitio?.estado)];
+  if (!actual) return null;
+  if (esPersonalizado(actual)) {
+    const path = Array.isArray(sitio.pendingStatePath) ? sitio.pendingStatePath : [];
+    if (!path.length) return null;
+    const siguienteId = path[0]; const siguienteIndex = indicePorId(d, siguienteId);
+    if (siguienteIndex < 0) return null;
+    return { id: `avanzar-${actual.id}`, etiqueta: `Avanzar a ${estadoNombre(siguienteIndex)}`, desde: Number(sitio.estado), hacia: siguienteIndex, roles: [actual.responsableRol], personalizada: true, workflowPath: path };
+  }
+  const base = accionBaseSiguiente(sitio);
+  return base ? decorarAccion(d, sitio, base) : null;
+};
+
 export const esPropio = (rol, sitio) => rol === 'terreno' ? sitio.equipo === ACTORES.terreno : rol === 'contratista' ? sitio.responsable === ACTORES.contratista || sitio.equipo === ACTORES.contratista : rol === 'dibujante' ? sitio.dibujante === ACTORES.dibujante : true;
-export const motivoBloqueo = (rol, sitio, accion) => { if (!accion.roles.includes(rol)) return 'Tu rol no puede ejecutar esta acción.'; if (accion.desde !== sitio.estado) return `La acción requiere el estado «${ESTADOS[accion.desde]}».`; if (!esPropio(rol, sitio)) return rol === 'terreno' ? `El sitio pertenece a ${sitio.equipo}, no a tu equipo.` : 'El sitio no está asignado a ti.'; if (accion.id === 'facturar' && !(Number(sitio.montoFacturar) > 0)) return 'No se puede facturar sin monto_facturar positivo.'; const faltantes = requisitosFaltantes(sitio, requisitosPorAccion[accion.id] ?? []); return faltantes.length ? `Acción bloqueada: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` : null; };
+const requisitosPorAccion = { informe: ['fotografias', 'croquis', 'informe'], dibujante: ['fotografias', 'croquis', 'informe'], plano: ['dibujante'], enviar_revision: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano'], enviar_revision_directa: ['fotografias', 'croquis', 'informe'], entregar: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano', 'revision', 'fotomontaje'], facturar: ['revision'] };
+export const requisitosSitio = sitio => {
+  const e = sitio.evidencias ?? {};
+  const estado = obtenerEstadoOperativo(sitio) ?? -1;
+  const requierePlano = ['TSS Nuevo', 'Survey'].includes(sitio.tipo);
+  const requiereFM = sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo';
+  return { fotografias: e.fotografias ?? estado >= 3, croquis: e.croquis ?? estado >= 3, informe: e.informe ?? estado >= 3,
+    dibujante: requierePlano ? Boolean(sitio.dibujante) : true, plano: requierePlano ? (e.plano ?? estado >= 5) : true,
+    fotomontaje: requiereFM ? Boolean(e.fotomontaje) : true, revision: sitio.revision?.resultado === 'aprobado' };
+};
+export const requisitosFaltantes = (sitio, ids = Object.keys(requisitosSitio(sitio))) => { const c = requisitosSitio(sitio); return REQUISITOS.filter(r => ids.includes(r.id) && !c[r.id]).map(r => r.etiqueta); };
+export const motivoBloqueo = (rol, sitio, accion) => {
+  if (!accion?.roles?.includes(rol)) return 'Tu rol no puede ejecutar esta acción.';
+  if (accion.desde !== sitio.estado) return `La acción requiere el estado «${estadoNombre(accion.desde)}».`;
+  if (!esPropio(rol, sitio)) return rol === 'terreno' ? `El sitio pertenece a ${sitio.equipo}, no a tu equipo.` : 'El sitio no está asignado a ti.';
+  if (accion.id === 'facturar' && !(Number(sitio.montoFacturar) > 0)) return 'No se puede facturar sin monto_facturar positivo.';
+  if (accion.personalizada) return null;
+  const faltantes = requisitosFaltantes(sitio, requisitosPorAccion[accion.id] ?? []);
+  return faltantes.length ? `Acción bloqueada: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` : null;
+};
 const quienEjecuta = (rol, sitio) => ({ jefe: 'Jefe', terreno: sitio.equipo, contratista: ACTORES.contratista, dibujante: ACTORES.dibujante }[rol]);
 const verboHistorial = (accion, rol, sitio) => ({ programar: 'Jefe programó la visita', visita: `${quienEjecuta(rol, sitio)} registró la visita`, informe: `${quienEjecuta(rol, sitio)} completó las evidencias`, dibujante: `Jefe asignó a ${ACTORES.dibujante}`, plano: `${quienEjecuta(rol, sitio)} enlazó PN`, enviar_revision: 'Jefe envió el expediente a revisión', enviar_revision_directa: 'Jefe envió el expediente a revisión', observar: 'Revisor registró correcciones', aprobar: 'Revisor aprobó internamente', entregar: 'Revisor registró la entrega', observacion_cliente: 'Cliente devolvió observaciones', aprobar_cliente: 'Cliente aprobó el expediente', facturar: 'Jefe registró Facturado', anular: 'Jefe anuló el sitio', anular_programado: 'Jefe anuló el sitio', visita_fallida: `${quienEjecuta(rol, sitio)} registró visita fallida`, facturar_fallida: 'Jefe facturó la visita fallida', corregir: 'Se cerró la corrección y volvió a revisión' }[accion.id]);
 const responsableTras = (estado, sitio) => ['Jefe de área', sitio.equipo, sitio.equipo, sitio.tipo === 'LVES' || sitio.tipo === 'Drone' ? 'Revisor' : (sitio.dibujante ?? 'Jefe de área'), sitio.dibujante ?? ACTORES.dibujante, 'Jefe de área', 'Revisor', sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.equipo, 'Jefe de área', 'Revisor', 'Cliente', 'Cliente', 'Jefe de área', 'Jefe de área', sitio.equipo][estado];
-export const aplicarAccion = (id, accionId, rol, detalles = {}) => { const d = datos(); const sitio = d.sitios.find(s => s.id === id); const accion = ACCIONES.find(a => a.id === accionId); if (!sitio || !accion) return { ok: false, error: 'Sitio o acción inexistente.' }; const error = motivoBloqueo(rol, sitio, accion); if (error) return { ok: false, error }; if (accion.id === 'visita_fallida' && !detalles.motivo) return { ok: false, error: 'La visita fallida requiere un motivo.' }; if (accion.id === 'dibujante') sitio.dibujante = ACTORES.dibujante; if (accion.id === 'plano') sitio.evidencias = { ...(sitio.evidencias ?? {}), plano: true }; if (accion.id === 'observar') sitio.observacionDestino = sitio.observacionDestino || 'terreno'; if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; } if (accion.id === 'visita_fallida') sitio.motivoVisitaFallida = detalles.motivo; sitio.estado = accion.hacia; sitio.responsable = responsableTras(accion.hacia, sitio); if (accion.hacia >= 6) sitio.atraso = false; if (accion.id === 'informe') { delete sitio.observacion; sitio.revision = null; } sitio.historial.push({ fecha: hoy(), texto: verboHistorial(accion, rol, sitio), estado: accion.hacia }); guardar(d); if (apiActiva) void persistirAccion(id, accionId, rol); return { ok: true, sitio, desde: ESTADOS[accion.desde], hacia: ESTADOS[accion.hacia] }; };
-export const revisarInforme = (id, resultado, comentario = '', destino = 'terreno') => { const comentarioSeguro = String(comentario).trim(); if (comentarioSeguro.length > 200) return { ok: false, error: 'El comentario no puede superar los 200 caracteres.' }; const d = datos(); const sitio = d.sitios.find(s => s.id === id); if (!sitio) return { ok: false, error: 'Sitio inexistente.' }; if (sitio.estado !== 6) return { ok: false, error: `Solo se revisa un plano en «${ESTADOS[6]}»; el sitio está en «${ESTADOS[sitio.estado]}».` }; const ids = ['fotografias', 'croquis', 'informe', ...(sitio.tipo === 'TSS Nuevo' || sitio.tipo === 'Survey' ? ['plano'] : [])]; const faltantes = requisitosFaltantes(sitio, ids); if (faltantes.length) return { ok: false, error: `No se puede revisar: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` }; if (sitio.revision?.resultado === 'aprobado') return { ok: false, error: `El informe ya fue aprobado el ${sitio.revision.fecha}.` }; if (resultado === 'aprobar') { sitio.revision = { resultado: 'aprobado', fecha: hoy() }; sitio.estado = 8; sitio.responsable = 'Jefe de área'; sitio.historial.push({ fecha: hoy(), texto: 'Revisor aprobó internamente', estado: 8 }); guardar(d); return { ok: true, sitio, desde: ESTADOS[6], hacia: ESTADOS[8] }; } sitio.revision = { resultado: 'observado', fecha: hoy() }; sitio.observacion = comentarioSeguro; sitio.observacionDestino = ['terreno', 'dibujante', 'revisor'].includes(destino) ? destino : 'terreno'; sitio.estado = 7; sitio.responsable = sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.observacionDestino === 'revisor' ? 'Revisor' : sitio.equipo; sitio.historial.push({ fecha: hoy(), texto: 'Revisor registró correcciones', estado: 7 }); guardar(d); return { ok: true, sitio, desde: ESTADOS[6], hacia: ESTADOS[7] }; };
-export const contarPorEstado = () => { const conteo = Array(ESTADOS.length).fill(0); listarSitios().forEach(sitio => { if (Number.isInteger(Number(sitio.estado)) && Number(sitio.estado) >= 0 && Number(sitio.estado) < ESTADOS.length) conteo[Number(sitio.estado)]++; }); return conteo; };
+const registrarEstadoActual = (sitio, texto) => sitio.historial.push({ fecha: hoy(), texto, estado: sitio.estado });
+const fijarEstadoDestino = (d, sitio, target, remainingPath = []) => {
+  const targetIndex = indicePorId(d, target);
+  if (targetIndex < 0) return false;
+  sitio.estado = targetIndex;
+  const meta = catalogoPorIndice[targetIndex];
+  if (esPersonalizado(meta)) {
+    sitio.pendingStatePath = remainingPath;
+    sitio.estadoBase = Number.isInteger(sitio.estadoBase) ? sitio.estadoBase : Number(sitio.pendingStateBase);
+    sitio.responsable = ROLES_ESTADO[meta.responsableRol];
+  } else {
+    delete sitio.pendingStatePath;
+    delete sitio.pendingStateBase;
+    delete sitio.estadoBase;
+    sitio.responsable = responsableTras(targetIndex, sitio);
+  }
+  return true;
+};
+
+export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
+  const d = datos(); const sitio = d.sitios.find(s => s.id === id);
+  if (!sitio) return { ok: false, error: 'Sitio o acción inexistente.' };
+  const actual = catalogoPorIndice[Number(sitio.estado)];
+  const esAvancePersonalizado = esPersonalizado(actual) && accionId === `avanzar-${actual.id}`;
+  let accion;
+  if (esAvancePersonalizado) accion = accionSiguiente(sitio);
+  else {
+    const base = ACCIONES.find(item => item.id === accionId);
+    accion = base ? decorarAccion(d, sitio, base) : null;
+  }
+  if (!accion) return { ok: false, error: 'Sitio o acción inexistente.' };
+  const error = motivoBloqueo(rol, sitio, accion);
+  if (error) return { ok: false, error };
+
+  if (esAvancePersonalizado) {
+    const path = [...(sitio.pendingStatePath ?? [])];
+    const destino = path.shift();
+    if (!destino || !fijarEstadoDestino(d, sitio, destino, path)) return { ok: false, error: 'No se pudo resolver la siguiente etapa del flujo.' };
+    if (sitio.estadoBase === undefined && path.length) sitio.pendingStateBase = sitio.estadoBase;
+    registrarEstadoActual(sitio, `${ROLES_ESTADO[rol]} avanzó el estado personalizado`);
+    guardar(d);
+    return { ok: true, sitio, desde: estadoNombre(accion.desde), hacia: estadoNombre(accion.hacia), remote: false };
+  }
+
+  if (accion.id === 'visita_fallida' && !detalles.motivo) return { ok: false, error: 'La visita fallida requiere un motivo.' };
+  if (accion.id === 'dibujante') sitio.dibujante = ACTORES.dibujante;
+  if (accion.id === 'plano') sitio.evidencias = { ...(sitio.evidencias ?? {}), plano: true };
+  if (accion.id === 'observar') sitio.observacionDestino = sitio.observacionDestino || 'terreno';
+  if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; }
+  if (accion.id === 'visita_fallida') sitio.motivoVisitaFallida = detalles.motivo;
+
+  const destinoBase = Number.isInteger(accion.estadoFinal) ? accion.estadoFinal : accion.hacia;
+  const path = accion.workflowPath;
+  if (path?.length > 1) {
+    const first = path[0]; const rest = path.slice(1);
+    sitio.pendingStatePath = rest;
+    sitio.pendingStateBase = destinoBase;
+    sitio.estadoBase = destinoBase;
+    sitio.estado = indicePorId(d, first);
+    const meta = catalogoPorIndice[sitio.estado];
+    sitio.responsable = ROLES_ESTADO[meta.responsableRol];
+  } else {
+    sitio.estado = accion.hacia;
+    delete sitio.pendingStatePath;
+    delete sitio.pendingStateBase;
+    delete sitio.estadoBase;
+    sitio.responsable = responsableTras(sitio.estado, sitio);
+  }
+  if (destinoBase >= 6) sitio.atraso = false;
+  if (accion.id === 'informe') { delete sitio.observacion; sitio.revision = null; }
+  registrarEstadoActual(sitio, verboHistorial(accion, rol, sitio));
+  guardar(d);
+  const soloLocal = Boolean(path?.length > 1 || customStates(d).length);
+  if (apiActiva && !soloLocal) void persistirAccion(id, accionId, rol);
+  return { ok: true, sitio, desde: estadoNombre(accion.desde), hacia: estadoNombre(sitio.estado), remote: apiActiva && !soloLocal };
+};
+
+const aplicarResultadoRevision = (d, sitio, destino, texto, responsable) => {
+  const path = pathIntermedio(d, sitio.estado, destino);
+  if (path.length > 1) {
+    const first = path[0]; const firstIndex = indicePorId(d, first);
+    sitio.estadoBase = destino;
+    sitio.pendingStateBase = destino;
+    sitio.pendingStatePath = path.slice(1);
+    sitio.estado = firstIndex;
+    sitio.responsable = ROLES_ESTADO[catalogoPorIndice[firstIndex].responsableRol];
+  } else {
+    sitio.estado = destino;
+    delete sitio.estadoBase;
+    delete sitio.pendingStateBase;
+    delete sitio.pendingStatePath;
+    sitio.responsable = responsable;
+  }
+  sitio.historial.push({ fecha: hoy(), texto, estado: sitio.estado });
+  guardar(d);
+};
+export const revisarInforme = (id, resultado, comentario = '', destino = 'terreno') => {
+  const comentarioSeguro = String(comentario).trim();
+  if (comentarioSeguro.length > 200) return { ok: false, error: 'El comentario no puede superar los 200 caracteres.' };
+  const d = datos(); const sitio = d.sitios.find(s => s.id === id);
+  if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
+  if (sitio.estado !== 6) return { ok: false, error: `Solo se revisa un plano en «${ESTADOS[6]}»; el sitio está en «${estadoNombre(sitio.estado)}».` };
+  const ids = ['fotografias', 'croquis', 'informe', ...(sitio.tipo === 'TSS Nuevo' || sitio.tipo === 'Survey' ? ['plano'] : [])];
+  const faltantes = requisitosFaltantes(sitio, ids);
+  if (faltantes.length) return { ok: false, error: `No se puede revisar: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` };
+  if (sitio.revision?.resultado === 'aprobado') return { ok: false, error: `El informe ya fue aprobado el ${sitio.revision.fecha}.` };
+  if (resultado === 'aprobar') {
+    sitio.revision = { resultado: 'aprobado', fecha: hoy() };
+    aplicarResultadoRevision(d, sitio, 8, 'Revisor aprobó internamente', 'Jefe de área');
+    return { ok: true, sitio, desde: ESTADOS[6], hacia: estadoNombre(sitio.estado) };
+  }
+  sitio.revision = { resultado: 'observado', fecha: hoy() };
+  sitio.observacion = comentarioSeguro;
+  sitio.observacionDestino = ['terreno', 'dibujante', 'revisor'].includes(destino) ? destino : 'terreno';
+  const responsable = sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.observacionDestino === 'revisor' ? 'Revisor' : sitio.equipo;
+  aplicarResultadoRevision(d, sitio, 7, 'Revisor registró correcciones', responsable);
+  return { ok: true, sitio, desde: ESTADOS[6], hacia: estadoNombre(sitio.estado) };
+};
+
+export const crearEstadoPersonalizado = (entrada, rol = 'jefe') => {
+  if (rol !== 'jefe') return { ok: false, error: 'Solo el Jefe de área puede crear estados.' };
+  const d = datos();
+  const nombre = String(entrada?.nombre ?? '').trim();
+  const fase = String(entrada?.fase ?? '');
+  const despuesDeEntrada = String(entrada?.despuesDe ?? '').trim();
+  const despuesDe = Number(despuesDeEntrada);
+  const responsableRol = String(entrada?.responsableRol ?? '');
+  const subtitulo = String(entrada?.subtitulo ?? '').trim();
+  if (!nombre) return { ok: false, error: 'Escribe el nombre del estado.' };
+  if (nombre.length > 64) return { ok: false, error: 'El nombre no puede superar los 64 caracteres.' };
+  if (listarEstados().some(estado => estado.nombre.trim().toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'))) return { ok: false, error: 'Ya existe un estado con ese nombre.' };
+  if (!FASES_ESTADO.some(item => item.id === fase)) return { ok: false, error: 'Selecciona una fase válida.' };
+  if (!despuesDeEntrada || !Number.isInteger(despuesDe) || !catalogoPorIndice[despuesDe]) return { ok: false, error: 'Selecciona un estado válido para definir la posición.' };
+  if (catalogoPorIndice[despuesDe].id === 'base-14') return { ok: false, error: 'Visita fallida es una etapa terminal; no se puede insertar una etapa después.' };
+  if (!Object.hasOwn(ROLES_ESTADO, responsableRol)) return { ok: false, error: 'Selecciona un rol responsable válido.' };
+  if (subtitulo.length > 120) return { ok: false, error: 'La descripción no puede superar los 120 caracteres.' };
+  const id = `custom-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`}`;
+  const nuevo = { id, nombre, fase, subtitulo, responsableRol, personalizado: true };
+  const order = [...d.ordenEstados];
+  const afterId = catalogoPorIndice[despuesDe].id;
+  order.splice(order.indexOf(afterId) + 1, 0, id);
+  d.estados = [...ESTADOS_BASE, ...customStates(d), nuevo];
+  d.ordenEstados = order;
+  guardar(d);
+  const estado = listarEstados().find(item => item.id === id);
+  return { ok: true, estado };
+};
+
+export const contarPorEstado = () => {
+  const conteo = Array(ESTADOS.length).fill(0);
+  listarSitios().forEach(sitio => { const estado = Number(sitio.estado); if (Number.isInteger(estado) && estado >= 0 && estado < conteo.length) conteo[estado]++; });
+  return conteo;
+};

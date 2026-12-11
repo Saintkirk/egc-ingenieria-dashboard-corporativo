@@ -1,28 +1,98 @@
-import { ESTADOS, ACTORES, listarSitios, obtenerSitio, accionSiguiente, motivoBloqueo, esPropio, aplicarAccion, registrarEvidencia, requisitosSitio } from './store.js';
+import {
+  ESTADOS, ACTORES, listarEstados, listarSitios, obtenerSitio, obtenerEstadoOperativo,
+  accionSiguiente, motivoBloqueo, esPropio, aplicarAccion, registrarEvidencia, requisitosSitio,
+} from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso, mostrarAccesoDenegado } from './ui.js';
+
 const sitioPorDefecto = rol => (rol === 'terreno' || rol === 'dibujante') ? listarSitios().find(s => esPropio(rol, s))?.id : '0431';
+
 export const pasosHtml = sitio => {
+  const estados = listarEstados();
+  const estadoActual = estados.find(estado => estado.index === Number(sitio.estado));
+  const posicionActual = estadoActual?.posicion ?? 1;
   const recorridos = new Set((sitio.historial ?? []).map(item => item.estado).filter(estado => estado !== null && estado !== undefined).map(Number).filter(estado => Number.isInteger(estado) && estado >= 0 && estado < ESTADOS.length));
-  return ESTADOS.map((nombre, i) => {
-    const posicion = String(i + 1).padStart(2, '0');
-    const hecho = recorridos.has(i) && i !== sitio.estado && (i < sitio.estado || (sitio.estado === 6 && i === 7));
-    const activo = i === sitio.estado;
-    const marca = hecho ? `<i class="h" aria-hidden="true">${posicion}</i>${esc(nombre)}` : activo ? `<i class="a" aria-hidden="true">${posicion}</i><b>${esc(nombre)}</b>` : `<i aria-hidden="true">${posicion}</i>${esc(nombre)}`;
+  return estados.map(estado => {
+    const posicion = String(estado.posicion).padStart(2, '0');
+    const hecho = recorridos.has(estado.index) && estado.index !== sitio.estado && (estado.posicion < posicionActual || (sitio.estado === 6 && estado.index === 7));
+    const activo = estado.index === sitio.estado;
+    const subtitulo = estado.subtitulo ? `<small class="step-subtitle">${esc(estado.subtitulo)}</small>` : '';
+    const marca = hecho ? `<i class="h" aria-hidden="true">${posicion}</i><span>${esc(estado.nombre)}</span>${subtitulo}` : activo ? `<i class="a" aria-hidden="true">${posicion}</i><b>${esc(estado.nombre)}</b>${subtitulo}` : `<i aria-hidden="true">${posicion}</i><span>${esc(estado.nombre)}</span>${subtitulo}`;
     const clase = hecho ? 'class="done" ' : activo ? 'class="is-current" ' : '';
-    const atributos = `${clase}role="listitem" data-step="${i + 1}" aria-label="Etapa ${posicion} de ${ESTADOS.length}: ${esc(nombre)}"${activo ? ' aria-current="step"' : ''}`;
+    const atributos = `${clase}role="listitem" data-step="${estado.posicion}" aria-label="Etapa ${posicion} de ${estados.length}: ${esc(estado.nombre)}"${activo ? ' aria-current="step"' : ''} data-estado="${estado.index}"`;
     return `<div ${atributos}>${marca}</div>`;
   }).join('');
 };
+
 const EVIDENCIAS = [['fotografias', 'Fotografías'], ['croquis', 'Croquis'], ['informe', 'Informe de visita'], ['plano', 'Plano PN'], ['fotomontaje', 'Fotomontaje FM']];
-const puedeRegistrar = (rol, tipo, sitio) => { if (tipo === 'fotomontaje') return rol === 'revisor' || rol === 'jefe'; if (tipo === 'plano') return rol === 'dibujante' || rol === 'jefe'; return rol === 'terreno' || rol === 'jefe'; };
-const evidenciasHtml = (rol, sitio) => { const req = requisitosSitio(sitio); return `<div class="evidence-list">${EVIDENCIAS.map(([tipo, label]) => { const registrado = Boolean(sitio.evidencias?.[tipo]); const obligatorio = tipo === 'fotomontaje' ? sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo' : ['fotografias', 'croquis', 'informe'].includes(tipo); if (!obligatorio && !registrado) return ''; return `<div class="evidence-row"><span><b>${esc(label)}</b><small>${registrado ? esc(sitio.archivos?.find(a => a.tipo === tipo)?.nombre || 'Registro persistido') : 'Pendiente'}</small></span>${registrado ? '<span class="status-ok">Registrado</span>' : puedeRegistrar(rol, tipo, sitio) ? `<button class="btn g" type="button" data-evidencia="${tipo}">Registrar</button>` : '<span class="text-sm text-muted">Pendiente de otro rol</span>'}</div>`; }).join('')}</div>`; };
-const datosHtml = (rol, sitio) => { const revision = sitio.revision ? `${sitio.revision.resultado === 'aprobado' ? 'Aprobado' : 'Observado'} ${sitio.revision.fecha}` : sitio.estado >= 3 ? 'Pendiente de revisión' : 'Aún sin informe'; return `<b>Datos del sitio</b><p class="mt-2"><b>Identidad:</b> ${esc(sitio.cliente)} · ${esc(sitio.nemonico || sitio.id)} · alt. ${esc(sitio.alternativa || 'A')} · intento ${esc(sitio.intento || 1)}</p><p class="mt-1"><b>Tipo de visita:</b> ${esc(sitio.tipo)}</p><p class="mt-1"><b>Comuna / región:</b> ${esc(sitio.comuna)}</p><p class="mt-1"><b>Plazo:</b> ${esc(sitio.plazo)}</p><p class="mt-1"><b>Equipo de terreno:</b> ${esc(sitio.equipo)}</p><p class="mt-1"><b>Revisión:</b> ${esc(revision)}</p><p class="mt-1"><b>Dibujante:</b> ${esc(sitio.dibujante ?? 'Sin asignar')}</p>${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio)}<b class="mt-3" style="display:block">Evidencias y archivos</b>${evidenciasHtml(rol, sitio)}`; };
-const historialHtml = sitio => [...(sitio.historial ?? [])].reverse().map((h, i) => `<p class="${i ? 'mt-1' : 'mt-2'}">${esc(h.fecha)} · ${esc(h.texto)}${h.estado === null ? '' : ` → <b>${ESTADOS[h.estado]}</b>`}</p>`).join('');
-const accionesHtml = (rol, sitio) => { const { etiqueta, inicio } = ROLES[rol]; const siguiente = accionSiguiente(sitio); let principal; if (rol === 'revisor') principal = `<p class="text-sm text-muted mt-2">El fotomontaje se registra aquí o desde el detalle antes de entregar. El dictamen se ejecuta desde la bandeja.</p><div class="flex gap-2 mt-2 flex-wrap"><a class="btn" href="${urlPara('revisor.html', rol)}">Ir a Revisión</a></div>`; else if (siguiente?.roles.includes(rol)) { const bloqueo = motivoBloqueo(rol, sitio, siguiente); principal = bloqueo ? `<div class="flex gap-2 mt-2 flex-wrap"><button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button></div><p class="text-sm text-muted mt-1">No disponible: ${esc(bloqueo)}</p>` : `<div class="flex gap-2 mt-2 flex-wrap"><button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button></div><p class="text-sm text-muted mt-1">${ESTADOS[siguiente.desde]} → ${ESTADOS[siguiente.hacia]}</p>`; } else principal = `<p class="text-sm text-muted mt-2">Sin acciones para tu rol en «${ESTADOS[sitio.estado]}».</p>`; return `<b class="mt-3" style="display:block">Acciones disponibles para tu rol (${esc(etiqueta)})</b>${principal}<div class="flex gap-2 mt-2 flex-wrap"><button class="btn g" type="button" data-drive>Ver archivos registrados</button><a class="btn g" href="${urlPara(inicio, rol)}">${rol === 'jefe' ? 'Volver al panel' : 'Volver a mi inicio'}</a></div>`; };
-export function initDetalleFlow(rol) { const params = new URLSearchParams(location.search); const id = params.get('sitio') ?? sitioPorDefecto(rol); const sitio = id ? obtenerSitio(id) : null; const { etiqueta, inicio } = ROLES[rol]; if (!sitio) { mostrarAccesoDenegado(etiqueta, 'No hay un sitio disponible para mostrar con tu rol.', urlPara(inicio, rol), 'Ir a mi inicio'); return; } if (!esPropio(rol, sitio)) { mostrarAccesoDenegado(etiqueta, `El sitio ${sitio.id} no es de tu alcance.`, urlPara(inicio, rol), 'Volver a mi inicio'); return; }
-  const pintar = () => { document.title = `Detalle del sitio ${sitio.id} · EGC Ingeniería`; document.querySelector('.top h1').textContent = `Sitio ${sitio.id} · ${sitio.nombre}`; document.getElementById('detalle-estado').innerHTML = chip(sitio.estado, { atraso: sitio.atraso }); const progreso = document.getElementById('detalle-pasos'); progreso.setAttribute('aria-label', `Progreso del sitio: etapa ${String(sitio.estado + 1).padStart(2, '0')} de ${ESTADOS.length}, ${ESTADOS[sitio.estado]}.`); progreso.innerHTML = pasosHtml(sitio); const pasoActual = progreso.querySelector('[aria-current="step"]'); if (pasoActual) requestAnimationFrame(() => { const left = progreso.scrollLeft + pasoActual.getBoundingClientRect().left - progreso.getBoundingClientRect().left; progreso.scrollLeft = Math.max(0, Math.min(left - (progreso.clientWidth - pasoActual.clientWidth) / 2, progreso.scrollWidth - progreso.clientWidth)); }); document.getElementById('detalle-datos').innerHTML = datosHtml(rol, sitio); document.getElementById('detalle-historial').innerHTML = `<b>Historial</b>${historialHtml(sitio)}${accionesHtml(rol, sitio)}`;
-    document.querySelectorAll('[data-evidencia]').forEach(button => button.addEventListener('click', () => { const tipo = button.dataset.evidencia; const r = registrarEvidencia(sitio.id, tipo, `${tipo}-${sitio.id}-v1`, rol); if (!r.ok) return avisoRechazo(r.error, etiqueta); Object.assign(sitio, r.sitio); pintar(); mostrarAviso({ titulo: 'Evidencia registrada', texto: `${tipo} quedó persistido para este sitio.`, detalle: 'El avance de estado se habilita cuando se cumplen los requisitos.' }); }));
-    document.querySelector('[data-accion]')?.addEventListener('click', e => { const r = aplicarAccion(sitio.id, e.currentTarget.dataset.accion, rol); if (!r.ok) return avisoRechazo(r.error, etiqueta); Object.assign(sitio, r.sitio); pintar(); avisoTransicion(r, etiqueta); });
+const puedeRegistrar = (rol, tipo) => { if (tipo === 'fotomontaje') return rol === 'revisor' || rol === 'jefe'; if (tipo === 'plano') return rol === 'dibujante' || rol === 'jefe'; return rol === 'terreno' || rol === 'jefe'; };
+const evidenciasHtml = (rol, sitio) => {
+  const req = requisitosSitio(sitio);
+  return `<div class="evidence-list">${EVIDENCIAS.map(([tipo, label]) => {
+    const registrado = Boolean(sitio.evidencias?.[tipo]);
+    const obligatorio = tipo === 'fotomontaje' ? sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo' : ['fotografias', 'croquis', 'informe'].includes(tipo);
+    if (!obligatorio && !registrado) return '';
+    return `<div class="evidence-row"><span><b>${esc(label)}</b><small>${registrado ? esc(sitio.archivos?.find(a => a.tipo === tipo)?.nombre || 'Registro persistido') : 'Pendiente'}</small></span>${registrado ? '<span class="status-ok">Registrado</span>' : puedeRegistrar(rol, tipo, sitio) ? `<button class="btn g" type="button" data-evidencia="${tipo}">Registrar</button>` : '<span class="text-sm text-muted">Pendiente de otro rol</span>'}</div>`;
+  }).join('')}</div>`;
+};
+
+const datosHtml = (rol, sitio) => {
+  const revision = sitio.revision ? `${sitio.revision.resultado === 'aprobado' ? 'Aprobado' : 'Observado'} ${sitio.revision.fecha}` : (obtenerEstadoOperativo(sitio) ?? -1) >= 3 ? 'Pendiente de revisión' : 'Aún sin informe';
+  return `<b>Datos del sitio</b><p class="mt-2"><b>Identidad:</b> ${esc(sitio.cliente)} · ${esc(sitio.nemonico || sitio.id)} · alt. ${esc(sitio.alternativa || 'A')} · intento ${esc(sitio.intento || 1)}</p><p class="mt-1"><b>Tipo de visita:</b> ${esc(sitio.tipo)}</p><p class="mt-1"><b>Comuna / región:</b> ${esc(sitio.comuna)}</p><p class="mt-1"><b>Plazo:</b> ${esc(sitio.plazo)}</p><p class="mt-1"><b>Equipo de terreno:</b> ${esc(sitio.equipo)}</p><p class="mt-1"><b>Revisión:</b> ${esc(revision)}</p><p class="mt-1"><b>Dibujante:</b> ${esc(sitio.dibujante ?? 'Sin asignar')}</p>${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio)}<b class="mt-3" style="display:block">Evidencias y archivos</b>${evidenciasHtml(rol, sitio)}`;
+};
+
+const historialHtml = sitio => [...(sitio.historial ?? [])].reverse().map((item, i) => `<p class="${i ? 'mt-1' : 'mt-2'}">${esc(item.fecha)} · ${esc(item.texto)}${item.estado === null ? '' : ` → <b>${esc(ESTADOS[item.estado] ?? 'Estado')}</b>`}</p>`).join('');
+const accionesHtml = (rol, sitio) => {
+  const { etiqueta, inicio } = ROLES[rol];
+  const siguiente = accionSiguiente(sitio);
+  let principal;
+  if (rol === 'revisor' && !siguiente?.personalizada) {
+    principal = `<p class="text-sm text-muted mt-2">El fotomontaje se registra aquí o desde el detalle antes de entregar. El dictamen se ejecuta desde la bandeja.</p><div class="flex gap-2 mt-2 flex-wrap"><a class="btn" href="${urlPara('revisor.html', rol)}">Ir a Revisión</a></div>`;
+  } else if (siguiente?.roles.includes(rol)) {
+    const bloqueo = motivoBloqueo(rol, sitio, siguiente);
+    principal = bloqueo
+      ? `<div class="flex gap-2 mt-2 flex-wrap"><button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button></div><p class="text-sm text-muted mt-1">No disponible: ${esc(bloqueo)}</p>`
+      : `<div class="flex gap-2 mt-2 flex-wrap"><button class="btn" type="button" data-accion="${esc(siguiente.id)}">${esc(siguiente.etiqueta)}</button></div><p class="text-sm text-muted mt-1">${esc(ESTADOS[siguiente.desde] ?? 'Etapa personalizada')} → ${esc(ESTADOS[siguiente.hacia] ?? 'Siguiente etapa')}</p>`;
+  } else {
+    principal = `<p class="text-sm text-muted mt-2">Sin acciones para tu rol en «${esc(ESTADOS[sitio.estado] ?? 'Estado personalizado')}».</p>`;
+  }
+  return `<b class="mt-3" style="display:block">Acciones disponibles para tu rol (${esc(etiqueta)})</b>${principal}<div class="flex gap-2 mt-2 flex-wrap"><button class="btn g" type="button" data-drive>Ver archivos registrados</button><a class="btn g" href="${urlPara(inicio, rol)}">${rol === 'jefe' ? 'Volver al panel' : 'Volver a mi inicio'}</a></div>`;
+};
+
+export function initDetalleFlow(rol) {
+  const params = new URLSearchParams(location.search);
+  const id = params.get('sitio') ?? sitioPorDefecto(rol);
+  const sitio = id ? obtenerSitio(id) : null;
+  const { etiqueta, inicio } = ROLES[rol];
+  if (!sitio) { mostrarAccesoDenegado(etiqueta, 'No hay un sitio disponible para mostrar con tu rol.', urlPara(inicio, rol), 'Ir a mi inicio'); return; }
+  if (!esPropio(rol, sitio)) { mostrarAccesoDenegado(etiqueta, `El sitio ${sitio.id} no es de tu alcance.`, urlPara(inicio, rol), 'Volver a mi inicio'); return; }
+
+  const pintar = () => {
+    const estadoActual = listarEstados().find(estado => estado.index === Number(sitio.estado));
+    document.title = `Detalle del sitio ${sitio.id} · EGC Ingeniería`;
+    document.querySelector('.top h1').textContent = `Sitio ${sitio.id} · ${sitio.nombre}`;
+    document.getElementById('detalle-estado').innerHTML = chip(sitio.estado, { atraso: sitio.atraso });
+    const progreso = document.getElementById('detalle-pasos');
+    progreso.setAttribute('aria-label', `Progreso del sitio: etapa ${String(estadoActual?.posicion ?? 1).padStart(2, '0')} de ${listarEstados().length}, ${estadoActual?.nombre ?? 'Estado desconocido'}.`);
+    progreso.innerHTML = pasosHtml(sitio);
+    const pasoActual = progreso.querySelector('[aria-current="step"]');
+    if (pasoActual) requestAnimationFrame(() => { const left = progreso.scrollLeft + pasoActual.getBoundingClientRect().left - progreso.getBoundingClientRect().left; progreso.scrollLeft = Math.max(0, Math.min(left - (progreso.clientWidth - pasoActual.clientWidth) / 2, progreso.scrollWidth - progreso.clientWidth)); });
+    document.getElementById('detalle-datos').innerHTML = datosHtml(rol, sitio);
+    document.getElementById('detalle-historial').innerHTML = `<b>Historial</b>${historialHtml(sitio)}${accionesHtml(rol, sitio)}`;
+
+    document.querySelectorAll('[data-evidencia]').forEach(button => button.addEventListener('click', () => {
+      const tipo = button.dataset.evidencia;
+      const result = registrarEvidencia(sitio.id, tipo, `${tipo}-${sitio.id}-v1`, rol);
+      if (!result.ok) return avisoRechazo(result.error, etiqueta);
+      Object.assign(sitio, result.sitio); pintar();
+      mostrarAviso({ titulo: 'Evidencia registrada', texto: `${tipo} quedó persistido para este sitio.`, detalle: 'El avance de estado se habilita cuando se cumplen los requisitos.' });
+    }));
+    document.querySelector('[data-accion]')?.addEventListener('click', event => {
+      const result = aplicarAccion(sitio.id, event.currentTarget.dataset.accion, rol);
+      if (!result.ok) return avisoRechazo(result.error, etiqueta);
+      Object.assign(sitio, result.sitio); pintar(); avisoTransicion(result, etiqueta, result.remote);
+    });
     document.querySelector('[data-drive]')?.addEventListener('click', () => mostrarAviso({ titulo: 'Archivos del sitio', texto: `${(sitio.archivos ?? []).length} registro(s) persistido(s) en el expediente.`, detalle: 'No se requiere Google Drive.' }));
-  }; pintar(); }
+  };
+  pintar();
+}
