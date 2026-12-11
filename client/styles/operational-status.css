@@ -220,3 +220,115 @@
   .mov [data-sitio] { padding: 18px; }
   .mov [data-sitio] .card-actions .btn { min-height: 46px; }
 }
+
+
+/* Seguimiento de sitios: evitar que las siete columnas compriman las etapas en tablet y móvil. */
+@media (max-width: 1440px) {
+  .tracking-table.res {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .tracking-table.res thead { display: none; }
+  .tracking-table.res tbody { display: grid; width: 100%; gap: 12px; }
+  .tracking-table.res tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 14px;
+    width: 100%;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--egc-line, #dfe3ee);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: var(--sombra-card, 0 2px 8px rgba(22, 37, 70, .05));
+  }
+
+  .tracking-table.res td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 9px 6px;
+    border: 0;
+    border-bottom: 1px solid #eef0f6;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+
+  .tracking-table.res td::before {
+    content: attr(data-label);
+    display: inline-block;
+    min-width: 88px;
+    max-width: 100%;
+    margin: 0 8px 0 0;
+    vertical-align: top;
+    color: var(--egc-blue, #0c1c8c);
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+
+  .tracking-table.res td[data-label="Estado"] {
+    grid-column: 1 / -1;
+    padding: 10px 12px;
+    border: 1px solid #e4e8f4;
+    border-radius: 10px;
+    background: #f7f8fc;
+  }
+
+  .tracking-table.res td[data-label="Estado"]::before { min-width: 70px; margin-right: 8px; vertical-align: middle; }
+
+  .tracking-table.res td[data-label="Estado"] .status-chip {
+    width: fit-content;
+    max-width: 100%;
+    min-height: 38px;
+    padding: 6px 10px 6px 7px;
+    gap: 7px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .tracking-table.res td[data-label="Estado"] .status-chip__step {
+    min-height: 22px;
+    padding: 4px 7px;
+    white-space: nowrap;
+  }
+
+  .tracking-table.res td[data-label="Estado"] .status-chip__name { overflow-wrap: anywhere; }
+
+  .tracking-table.res td[data-label="Control de avance"] {
+    grid-column: 1 / -1;
+    padding: 10px 12px;
+    border-bottom: 0;
+    border-radius: 8px;
+    background: #fafbfe;
+  }
+
+  .tracking-table.res td[data-label="Control de avance"]::before { display: block; min-width: 0; margin: 0 0 6px; }
+  .tracking-table.res .advance-cell { min-width: 0; padding: 4px; }
+  .tracking-table.res .advance-count { padding-bottom: 8px; }
+  .tracking-table.res .advance-next { padding-top: 8px; }
+  .tracking-table.res td[data-label="Plazo"] { grid-column: 1 / -1; border-bottom: 0; }
+  .tracking-table.res tr.clic:hover td { background: transparent; }
+  .tracking-table.res tr.clic:hover { border-color: #b8bfdc; background: #f9faff; }
+  .tracking-table.res tr.clic:focus-visible { outline: 3px solid rgba(12, 28, 140, .25); outline-offset: 2px; }
+}
+
+@media (max-width: 560px) {
+  .tracking-table.res tbody { gap: 9px; }
+  .tracking-table.res tr { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 10px; }
+  .tracking-table.res td { padding: 9px 4px; }
+  .tracking-table.res td[data-label="Estado"],
+  .tracking-table.res td[data-label="Control de avance"],
+  .tracking-table.res td[data-label="Plazo"] { grid-column: 1; }
+  .tracking-table.res td[data-label="Plazo"]::before { display: block; min-width: 0; margin: 0 0 4px; }
+}
