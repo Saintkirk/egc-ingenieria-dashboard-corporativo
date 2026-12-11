@@ -1,0 +1,222 @@
+/* Gramática visual de estados EGC: el texto y el número siempre acompañan al color. */
+.status-chip {
+  --status-accent: #0c1c8c;
+  --status-surface: #eef0fb;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid var(--borde, #d7dee3);
+  border-left: 3px solid var(--status-accent);
+  border-radius: 999px;
+  background: var(--status-surface);
+  color: var(--texto, #17212d);
+  font: 700 11px/1.3 "Montserrat", Arial, sans-serif;
+  white-space: normal;
+}
+.status-chip__step {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 2px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--status-accent);
+  color: #fff;
+  font: 700 10px/1.25 "Montserrat", Arial, sans-serif;
+}
+.status-chip__step span { font-size: 9px; opacity: .9; }
+.status-chip__name { min-width: 0; overflow-wrap: anywhere; }
+.status-chip__late {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: #9f1520;
+  font-size: 10px;
+  font-weight: 800;
+}
+.status-chip.s1,
+.status-chip.s2,
+.status-chip.s5,
+.status-chip.s6,
+.status-chip.s7,
+.status-chip.s10 { --status-accent: #0c1c8c; --status-surface: #eef0fb; color: #081466; }
+.status-chip.s3 { --status-accent: #081466; --status-surface: #eef0fb; color: #081466; }
+.status-chip.s4 { --status-accent: #4c5968; --status-surface: #f1f3f5; color: #17212d; }
+.status-chip.s8,
+.status-chip.s11,
+.status-chip.s15 { --status-accent: #ee0000; --status-surface: #fff1f0; color: #9f1520; }
+.status-chip.s9,
+.status-chip.s12,
+.status-chip.s13 { --status-accent: #146748; --status-surface: #e9f4ee; color: #0c5339; }
+.status-chip.s14 { --status-accent: #4c5968; --status-surface: #f1f3f5; color: #4c5968; }
+.status-chip--late { border-color: #9f1520; }
+.status-chip--invalid { color: #9f1520; background: #fff1f0; }
+
+/* Estado actual en la ficha del sitio. */
+.flow-current-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+.flow-current-status > span {
+  color: var(--gris, #4c5968);
+  font: 700 11px/1.3 "Montserrat", Arial, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.flow-current-status > div { min-width: 0; }
+
+/* La línea representa distribución real, no un avance ficticio común a todos los sitios. */
+.workflow-head h2 {
+  color: var(--azul, #0c1c8c);
+  font: 700 21px/1.25 "Montserrat", Arial, sans-serif;
+  letter-spacing: -.02em;
+  text-transform: none;
+}
+.workflow-head p { color: var(--gris, #4c5968); font-size: 12px; }
+.workflow-timeline {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 2px 12px;
+  margin: 0;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.workflow-stage {
+  position: relative;
+  flex: 0 0 154px;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.workflow-stage:not(:last-child)::after {
+  position: absolute;
+  z-index: 0;
+  top: 23px;
+  right: -1px;
+  left: 34px;
+  height: 1px;
+  background: #d7dee3;
+  content: "";
+}
+.workflow-stage-button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  min-height: 94px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 10px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #17212d;
+  cursor: pointer;
+  text-align: left;
+}
+.workflow-stage-button:hover { border-color: #d7dee3; background: #f6f7fb; }
+.workflow-stage-button:focus-visible { outline: 3px solid rgba(12, 28, 140, .28); outline-offset: 2px; }
+.workflow-stage-button[aria-pressed="true"],
+.workflow-stage.is-filtered .workflow-stage-button { border-color: #0c1c8c; background: #eef0fb; box-shadow: inset 0 -2px #0c1c8c; }
+.workflow-stage .workflow-dot {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  margin: 0 0 2px;
+  border: 1px solid #d7dee3;
+  border-radius: 50%;
+  background: #fff;
+  color: #4c5968;
+  font: 700 11px/1 "Montserrat", Arial, sans-serif;
+}
+.workflow-stage.has-sites .workflow-dot { border-color: #0c1c8c; background: #0c1c8c; color: #fff; }
+.workflow-stage[data-estado="8"] .workflow-dot,
+.workflow-stage[data-estado="11"] .workflow-dot,
+.workflow-stage[data-estado="12"] .workflow-dot { border-color: #146748; background: #146748; color: #fff; }
+.workflow-stage[data-estado="7"] .workflow-dot,
+.workflow-stage[data-estado="10"] .workflow-dot,
+.workflow-stage[data-estado="14"] .workflow-dot { border-color: #ee0000; color: #9f1520; }
+.workflow-stage.is-exception .workflow-dot { border-style: dashed; }
+.workflow-stage-button strong {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5em;
+  color: #17212d;
+  font: 700 14px/1.25 "Montserrat", Arial, sans-serif;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.workflow-stage-button small { display: block; color: #4c5968; font-size: 12px; line-height: 1.35; white-space: normal; overflow: visible; text-overflow: clip; }
+.workflow-stage.is-exception .workflow-stage-button small { color: #9f1520; }
+
+/* El detalle muestra hitos realmente recorridos; las etapas saltadas o excepciones no se marcan como completadas. */
+.steps {
+  display: flex;
+  min-width: 0;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 4px 12px;
+  scroll-snap-type: x proximity;
+}
+.steps > div {
+  position: relative;
+  flex: 0 0 142px;
+  min-width: 142px;
+  padding-right: 16px;
+  color: #4c5968;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  scroll-snap-align: start;
+}
+.steps > div:not(:last-child)::after { right: 0; width: 16px; background: #d7dee3; }
+.steps > div.done:not(:last-child)::after { background: #146748; }
+.steps i {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  margin-bottom: 6px;
+  border: 1px solid #d7dee3;
+  border-radius: 50%;
+  font: 700 10px/1 "Montserrat", Arial, sans-serif;
+  font-style: normal;
+}
+.steps i.h { border-color: #146748; background: #146748; color: #fff; box-shadow: none; }
+.steps i.a { border-color: #0c1c8c; background: #0c1c8c; color: #fff; box-shadow: 0 0 0 3px rgba(12, 28, 140, .12); }
+.steps [aria-current="step"] { color: #17212d; font-weight: 700; }
+.steps [aria-current="step"] b { font-weight: 800; }
+.steps:focus-visible { outline: 3px solid rgba(12, 28, 140, .28); outline-offset: 3px; }
+.steps-hint { margin: 0; color: #4c5968; font-size: 12px; line-height: 1.4; }
+
+/* Controles táctiles y espacio lateral alineados con la guía en pantallas pequeñas. */
+@media (max-width: 639px) {
+  .workflow-overview { padding: 16px 18px 12px; }
+  .workflow-head { display: block; align-items: initial; }
+  .workflow-head p { margin-top: 6px; }
+  .workflow-stage { flex-basis: 148px; }
+  .workflow-stage-button { min-height: 96px; }
+  .workflow-head h2 { font-size: 21px; }
+  .mov .cuerpo { padding-right: 18px; padding-left: 18px; }
+  .mov [data-sitio] { padding: 18px; }
+  .mov [data-sitio] .card-actions .btn { min-height: 46px; }
+}
