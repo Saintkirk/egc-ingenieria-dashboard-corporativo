@@ -2,14 +2,12 @@ import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
 
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const INTERVALO_FONDO = 6000;
+const INTERVALO_FONDO = 3000;
 
-// Alterna las fotos de fondo del hero con un fundido; respeta el movimiento reducido.
+// Alterna las fotos del hero; en movimiento reducido cambia sin fundido, pero no se congela.
 function iniciarFondos() {
   const fotos = [...document.querySelectorAll('.login-page-photo')];
   if (fotos.length < 2) return;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-
   let actual = Math.max(0, fotos.findIndex(foto => foto.classList.contains('is-active')));
   let temporizador = null;
 
