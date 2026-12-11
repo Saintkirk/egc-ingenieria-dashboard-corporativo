@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0C1C8C">
+  <title>Crear estado operativo · EGC Ingeniería</title>
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/brand-menu-DxHHDSRi.js"></script>
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-BGLE2ldm.js"></script>
+  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/brand-menu-BMVpmff6.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="side"></aside>
+    <div class="main">
+      <header class="top">
+        <h1>Crear estado operativo</h1>
+        <div class="u">jefe@empresa.cl &nbsp;|&nbsp; <a href="login.html">Salir</a></div>
+      </header>
+      <main class="content">
+        <section class="state-config card" aria-labelledby="state-config-title">
+          <div class="state-config-heading">
+            <div><span class="eyebrow">Configuración del proceso</span><h2 id="state-config-title">Nueva etapa del flujo</h2></div>
+            <p>Agrega una etapa al flujo local de la demo. El rol indicado será quien pueda avanzar desde ese estado.</p>
+          </div>
+          <form id="form-estado-operativo" class="state-config-form">
+            <div class="state-form-field state-form-name">
+              <label for="estado-nombre">Nombre del estado <span aria-hidden="true">*</span></label>
+              <input class="in" id="estado-nombre" name="nombre" type="text" maxlength="64" required autocomplete="off" placeholder="Ej.: Validación de seguridad">
+            </div>
+            <div class="state-form-field">
+              <label for="estado-fase">Fase de agrupación <span aria-hidden="true">*</span></label>
+              <select class="in" id="estado-fase" name="fase" required>
+                <option value="">Selecciona una fase…</option>
+                <option value="planificacion">Planificación</option><option value="terreno">Terreno</option>
+                <option value="produccion">Producción</option><option value="revision">Revisión</option>
+                <option value="cierre">Cierre</option><option value="excepciones">Excepciones</option>
+              </select>
+            </div>
+            <div class="state-form-field">
+              <label for="estado-despues">Insertar después de <span aria-hidden="true">*</span></label>
+              <select class="in" id="estado-despues" name="despuesDe" required><option value="">Selecciona una etapa…</option></select>
+            </div>
+            <div class="state-form-field">
+              <label for="estado-responsable">Rol responsable de avanzar <span aria-hidden="true">*</span></label>
+              <select class="in" id="estado-responsable" name="responsableRol" required>
+                <option value="">Selecciona un rol…</option>
+                <option value="jefe">Jefe de área</option><option value="revisor">Revisor</option>
+                <option value="terreno">Equipo de terreno</option><option value="contratista">Contratista</option>
+                <option value="dibujante">Dibujante</option>
+              </select>
+            </div>
+            <div class="state-form-field state-form-subtitle">
+              <label for="estado-subtitulo">Descripción corta / subtítulo <span>(opcional)</span></label>
+              <input class="in" id="estado-subtitulo" name="subtitulo" type="text" maxlength="120" autocomplete="off" placeholder="Texto breve que aparecerá bajo la etapa">
+            </div>
+            <div class="state-form-actions"><button class="btn" type="submit">Crear estado</button></div>
+            <p class="state-form-message" data-state-form-message role="status" aria-live="polite"></p>
+          </form>
+          <details class="configured-states-details" open>
+            <summary>Orden actual de etapas</summary>
+            <ol class="configured-state-list" data-workflow-state-list></ol>
+          </details>
+          <p class="state-creation-return"><a class="btn g" href="panel.html">Volver al panel</a></p>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

@@ -125,8 +125,8 @@ export function initLoginFlow() {
   });
 
   if (acceso) {
-    // El enlace directo #acceso abre el menú, y el panel se cierra al hacer clic fuera o con Escape.
-    if (window.location.hash === '#acceso') acceso.open = true;
+    // El desplegable solo se abre mediante la interacción nativa con <summary>.
+    // El panel se cierra al hacer clic fuera o con Escape.
     document.addEventListener('click', event => {
       if (acceso.open && !acceso.contains(event.target)) acceso.open = false;
     });

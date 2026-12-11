@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ACCIONES, ESTADOS, ESTADOS_BASE, listarEstados, listarSitios, contarPorEstado,
-  crearEstadoPersonalizado, accionSiguiente, motivoBloqueo, aplicarAccion, reiniciarDemo, hidratarDesdeApi,
+  crearEstadoPersonalizado, accionSiguiente, accionesAlternativas, motivoBloqueo, aplicarAccion,
+  registrarEvidencia, revisarInforme, reiniciarDemo, hidratarDesdeApi,
 } from './store.js';
 
 const storage = new Map();
@@ -125,6 +126,58 @@ describe('estados operativos configurables', () => {
     await hidratarDesdeApi();
 
     expect(listarSitios().find(item => item.id === site.id)).toMatchObject({ estado: created.estado.index, pendingStatePath: ['base-1'], latitud: -33.5319 });
+  });
+
+  it('cierra el ciclo normal desde el dictamen hasta Facturado con monto explícito', () => {
+    const internal = revisarInforme('0388', 'aprobar');
+    expect(internal).toMatchObject({ ok: true, sitio: { estado: 8 } });
+    expect(aplicarAccion('0388', 'entregar', 'revisor')).toMatchObject({ ok: true, sitio: { estado: 9 } });
+    expect(aplicarAccion('0388', 'aprobar_cliente', 'revisor')).toMatchObject({ ok: true, sitio: { estado: 11, responsable: 'Jefe de área' } });
+    expect(aplicarAccion('0388', 'facturar', 'jefe', { montoFacturar: 150000 })).toMatchObject({ ok: true, sitio: { estado: 12, facturacion: { monto: 150000, moneda: 'CLP' } } });
+    expect(accionSiguiente(listarSitios().find(sitio => sitio.id === '0388'))).toBeNull();
+  });
+
+  it('permite devolver una observación del cliente a corrección y reiniciar el dictamen', () => {
+    revisarInforme('0388', 'aprobar');
+    aplicarAccion('0388', 'entregar', 'revisor');
+    expect(aplicarAccion('0388', 'observacion_cliente', 'revisor', { comentario: 'Actualizar la orientación del plano.' })).toMatchObject({ ok: true, sitio: { estado: 10, responsable: 'Revisor' } });
+    expect(aplicarAccion('0388', 'derivar_observacion_cliente', 'revisor', { destino: 'dibujante' })).toMatchObject({ ok: true, sitio: { estado: 7, responsable: 'Dibujante 2', observacionDestino: 'dibujante' } });
+    expect(aplicarAccion('0388', 'corregir', 'dibujante')).toMatchObject({ ok: true, sitio: { estado: 6, revision: null } });
+    expect(revisarInforme('0388', 'aprobar')).toMatchObject({ ok: true, sitio: { estado: 8 } });
+    aplicarAccion('0388', 'entregar', 'revisor');
+    aplicarAccion('0388', 'aprobar_cliente', 'revisor');
+    expect(aplicarAccion('0388', 'facturar', 'jefe', { montoFacturar: 150000 })).toMatchObject({ ok: true, sitio: { estado: 12 } });
+  });
+
+  it('permite cerrar visita fallida y anulación sin dejar acciones posteriores', () => {
+    const terreno = listarSitios().find(sitio => sitio.id === '0412');
+    aplicarAccion(terreno.id, 'visita', 'terreno');
+    expect(aplicarAccion(terreno.id, 'visita_fallida_visitado', 'terreno', { motivo: 'Acceso al sitio cerrado.' })).toMatchObject({ ok: true, sitio: { estado: 14 } });
+    expect(aplicarAccion(terreno.id, 'facturar_fallida', 'jefe', { montoFacturar: 25000 })).toMatchObject({ ok: true, sitio: { estado: 12 } });
+
+    const jefe = listarSitios().find(sitio => sitio.id === '0420');
+    expect(accionesAlternativas('jefe', jefe).map(accion => accion.id)).toContain('anular');
+    expect(aplicarAccion(jefe.id, 'anular', 'jefe', { motivo: 'Asignación duplicada.' })).toMatchObject({ ok: true, sitio: { estado: 13, motivoAnulacion: 'Asignación duplicada.' } });
+  });
+
+  it('rechaza evidencias fuera de etapa o por perfiles no asignados', () => {
+    expect(registrarEvidencia('0388', 'plano', 'plano.pdf', 'terreno')).toMatchObject({ ok: false });
+    expect(registrarEvidencia('0412', 'fotografias', 'fotos.zip', 'terreno')).toMatchObject({ ok: false });
+    expect(registrarEvidencia('0388', 'fotomontaje', 'fm.pdf', 'revisor')).toMatchObject({ ok: true });
+  });
+
+  it('migra los destinos antiguos plano y revisor a una bandeja capaz de cerrar la corrección', () => {
+    const sitios = listarSitios().map(sitio => ({ ...sitio }));
+    sitios.find(sitio => sitio.id === '0388').estado = 7;
+    sitios.find(sitio => sitio.id === '0388').observacionDestino = 'plano';
+    sitios.find(sitio => sitio.id === '0388').responsable = 'Revisor';
+    sitios.find(sitio => sitio.id === '0431').estado = 7;
+    sitios.find(sitio => sitio.id === '0431').observacionDestino = 'revisor';
+    sitios.find(sitio => sitio.id === '0431').responsable = 'Revisor';
+    local.setItem('egc-demo-v3', JSON.stringify({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) }));
+
+    expect(listarSitios().find(sitio => sitio.id === '0388')).toMatchObject({ observacionDestino: 'dibujante', responsable: 'Dibujante 2' });
+    expect(listarSitios().find(sitio => sitio.id === '0431')).toMatchObject({ observacionDestino: 'terreno', responsable: 'Equipo B' });
   });
 
   it('mantiene las acciones canónicas limitadas a los 15 índices estables', () => {

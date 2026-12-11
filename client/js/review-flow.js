@@ -1,191 +1,233 @@
-import { obtenerSitio, obtenerEstado, accionSiguiente, revisarInforme, persistirRevision, requisitosFaltantes, registrarEvidencia } from './store.js';
-import { ROLES, urlPara } from './roles.js';
-import { avisoTransicion, avisoRechazo, mostrarAviso, checklistHtml, esc } from './ui.js';
+import {
+  ESTADOS, listarSitios, obtenerSitio, obtenerEstado, accionSiguiente, motivoBloqueo,
+  revisarInforme, persistirRevision, aplicarAccion, registrarEvidencia, requisitosFaltantes,
+} from './store.js';
+import { ROLES } from './roles.js';
+import { avisoTransicion, avisoRechazo, checklistHtml, esc } from './ui.js';
+
+const ESTADOS_EN_COLA = new Set([6, 7, 8, 9, 10]);
+const requiereDibujante = sitio => ['TSS Nuevo', 'Survey'].includes(sitio.tipo);
+const requisitosRevision = sitio => ['fotografias', 'croquis', 'informe', ...(requiereDibujante(sitio) ? ['plano'] : [])];
+const sitioIdDe = element => element?.closest('[data-sitio]')?.dataset.sitio;
+
+const resumenEntregables = sitio => {
+  const items = ['fotografias', 'croquis', 'informe', ...(requiereDibujante(sitio) ? ['plano'] : []), ...(sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo' ? ['fotomontaje'] : [])];
+  const hechos = items.filter(tipo => sitio.evidencias?.[tipo]).length;
+  return `${hechos}/${items.length} entregables · ${sitio.tipo}`;
+};
+
+function accionFila(sitio) {
+  const estado = Number(sitio.estado);
+  if (estado === 6) {
+    const faltantes = requisitosFaltantes(sitio, requisitosRevision(sitio));
+    return faltantes.length
+      ? `<span class="waiting">Esperando: ${esc(faltantes.join(', '))}</span>`
+      : `<button class="btn" type="button" data-review-select="${esc(sitio.id)}">Revisar</button>`;
+  }
+  if (estado === 7) {
+    const destino = sitio.observacionDestino === 'dibujante' ? 'Dibujante' : 'Terreno';
+    return `<span class="waiting">En corrección · ${destino}</span>`;
+  }
+  if (estado === 8) {
+    const siguiente = accionSiguiente(sitio);
+    const bloqueo = motivoBloqueo('revisor', sitio, siguiente);
+    return bloqueo
+      ? `<button class="btn" type="button" data-review-select="${esc(sitio.id)}">Preparar entrega</button>`
+      : `<button class="btn" type="button" data-review-row-action="entregar" data-sitio="${esc(sitio.id)}">Registrar entrega</button>`;
+  }
+  if (estado === 9) return `<button class="btn" type="button" data-review-select="${esc(sitio.id)}">Registrar respuesta del cliente</button>`;
+  if (estado === 10) return `<button class="btn" type="button" data-review-select="${esc(sitio.id)}">Derivar corrección</button>`;
+  const siguiente = accionSiguiente(sitio);
+  return siguiente?.roles.includes('revisor')
+    ? `<button class="btn" type="button" data-review-row-action="${esc(siguiente.id)}" data-sitio="${esc(sitio.id)}">Avanzar estado</button>`
+    : '<span class="waiting">Etapa a cargo de otro rol</span>';
+}
+
+function filasHtml(sitios) {
+  return sitios.map(sitio => {
+    const estado = Number(sitio.estado);
+    const meta = obtenerEstado(estado);
+    return `<tr data-sitio="${esc(sitio.id)}">
+      <td><b>${esc(sitio.id)}</b> · ${esc(sitio.nombre)}</td>
+      <td class="hm">${esc(sitio.cliente)}</td>
+      <td>${esc(resumenEntregables(sitio))}</td>
+      <td>${esc(meta?.nombre ?? ESTADOS[estado] ?? 'Estado desconocido')}</td>
+      <td>${accionFila(sitio)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function controlesHtml(sitio) {
+  const estado = Number(sitio.estado);
+  const opcionesDestino = [
+    '<option value="terreno">Terreno · informe / fotos</option>',
+    ...(requiereDibujante(sitio) && sitio.dibujante ? ['<option value="dibujante">Dibujante · PN</option>'] : []),
+  ].join('');
+  const fmPendiente = sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo' && !sitio.evidencias?.fotomontaje;
+  const fmHtml = fmPendiente && [6, 8].includes(estado)
+    ? '<p class="text-sm text-muted mt-2">El expediente necesita un fotomontaje antes de la entrega.<br><button class="btn g mt-1" type="button" data-review-register-fm>Registrar fotomontaje FM</button></p>' : '';
+  if (estado === 6) {
+    return `<p>Revisa los entregables y emite el dictamen interno. Una observación debe indicar el responsable que recibirá la corrección.</p>
+      <label class="text-sm mt-2" style="display:block">Destino de la corrección
+        <select class="in" data-review-destination>${opcionesDestino}</select>
+      </label>
+      <label class="review-comment-field mt-2" style="display:block">Comentario de revisión
+        <textarea class="in review-comment" data-review-comment maxlength="200" rows="3" placeholder="Describe la observación técnica…"></textarea>
+      </label>
+      <div class="flex gap-2 mt-2 flex-wrap"><button class="btn ok" type="button" data-review-result="aprobar">Aprobar internamente</button><button class="btn g" type="button" data-review-result="observar">Registrar observación</button></div>${fmHtml}`;
+  }
+  if (estado === 7) {
+    const destino = sitio.observacionDestino === 'dibujante' ? 'Dibujante' : 'Terreno';
+    return `<p>La corrección está asignada a ${destino}. El responsable la cerrará y el expediente volverá a esta bandeja.</p>`;
+  }
+  if (estado === 8) {
+    const siguiente = accionSiguiente(sitio);
+    const bloqueo = motivoBloqueo('revisor', sitio, siguiente);
+    return `<p>La aprobación interna está registrada. Al confirmar la entrega, la respuesta del cliente quedará pendiente aquí.</p>${bloqueo ? `<p class="flow-blocked">No disponible: ${esc(bloqueo)}</p>` : ''}<button class="btn" type="button" data-review-workflow="entregar" ${bloqueo ? 'disabled' : ''}>Registrar entrega</button>${fmHtml}`;
+  }
+  if (estado === 9) {
+    return `<p>Registra la respuesta recibida del cliente. Si observa el expediente, incluye su comentario para poder derivarlo a corrección.</p>
+      <label class="review-comment-field mt-2" style="display:block">Comentario del cliente
+        <textarea class="in review-comment" data-client-comment maxlength="200" rows="3" placeholder="Respuesta u observaciones del cliente…"></textarea>
+      </label>
+      <div class="flex gap-2 mt-2 flex-wrap"><button class="btn ok" type="button" data-review-workflow="aprobar_cliente">Cliente aprobó</button><button class="btn g" type="button" data-review-workflow="observacion_cliente">Cliente observó</button></div>`;
+  }
+  if (estado === 10) {
+    return `<p>Observación del cliente: <b>${esc(sitio.observacion || 'Sin comentario registrado')}</b></p>
+      <label class="text-sm mt-2" style="display:block">Derivar corrección a
+        <select class="in" data-review-destination>${opcionesDestino}</select>
+      </label>
+      <button class="btn g mt-2" type="button" data-review-workflow="derivar_observacion_cliente">Derivar a corrección</button>`;
+  }
+  const siguiente = accionSiguiente(sitio);
+  return siguiente?.roles.includes('revisor')
+    ? `<p>Este estado personalizado está a cargo del Revisor.</p><button class="btn" type="button" data-review-workflow="${esc(siguiente.id)}">${esc(siguiente.etiqueta)}</button>`
+    : '<p>La etapa está a cargo de otro perfil.</p>';
+}
 
 export function initReviewFlow(rol = 'revisor') {
-  const reviewHeadingSpan = document.querySelector('#resultado-revision b + span');
+  const queue = document.querySelector('[data-review-queue]');
   const reviewCard = document.getElementById('resultado-revision');
-  if (!reviewCard || !reviewHeadingSpan) return;
+  const heading = document.querySelector('[data-review-site]');
+  const summary = document.querySelector('[data-review-summary]');
+  const controls = document.querySelector('[data-review-actions]');
+  const feedback = document.querySelector('[data-review-feedback]');
+  if (!queue || !reviewCard || !heading || !summary || !controls || !feedback) return;
 
-  const rows = [...document.querySelectorAll('table.res tbody tr')];
-  const idDeFila = tr => tr.cells[0]?.textContent.match(/\d{4}/)?.[0];
-  const contador = document.querySelector('.filtros > div b');
+  let selectedId = null;
+  const setFeedback = message => {
+    feedback.textContent = message;
+    feedback.hidden = !message;
+  };
+  const candidates = () => listarSitios().filter(sitio => {
+    const meta = obtenerEstado(Number(sitio.estado));
+    return ESTADOS_EN_COLA.has(Number(sitio.estado)) || (meta?.personalizado && meta.responsableRol === rol);
+  });
+  const renderQueue = () => {
+    const sitios = candidates();
+    queue.innerHTML = sitios.length ? filasHtml(sitios) : '<tr><td colspan="5" class="waiting">No hay expedientes pendientes para el Revisor.</td></tr>';
+    const reviewCount = document.querySelector('[data-review-count]');
+    const followupCount = document.querySelector('[data-review-followup-count]');
+    if (reviewCount) reviewCount.textContent = String(sitios.filter(sitio => Number(sitio.estado) === 6).length);
+    if (followupCount) followupCount.textContent = String(sitios.filter(sitio => [8, 9, 10].includes(Number(sitio.estado))).length);
+  };
+  const renderPanel = () => {
+    const sitio = selectedId ? obtenerSitio(selectedId) : null;
+    if (!sitio) {
+      heading.textContent = 'Selecciona un sitio con una acción disponible.';
+      summary.textContent = 'Los dictámenes, entregas y respuestas del cliente se registran aquí según el estado del sitio.';
+      controls.innerHTML = '';
+      return;
+    }
+    selectedId = sitio.id;
+    heading.textContent = `Sitio ${sitio.id} · ${sitio.nombre}`;
+    const meta = obtenerEstado(Number(sitio.estado));
+    summary.innerHTML = `<b>Estado:</b> ${esc(meta?.nombre ?? 'Personalizado')} · ${esc(sitio.cliente)} · ${esc(resumenEntregables(sitio))}${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio, 'Requisitos del expediente')}`;
+    controls.innerHTML = controlesHtml(sitio);
+  };
+  const refresh = () => { renderQueue(); renderPanel(); };
+  const selectSite = id => {
+    if (!obtenerSitio(id)) return;
+    selectedId = id;
+    setFeedback('');
+    renderPanel();
+    reviewCard.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  };
+  const runAction = (siteId, action, details = {}) => {
+    const result = aplicarAccion(siteId, action, rol, details);
+    if (!result.ok) {
+      setFeedback(result.error);
+      avisoRechazo(result.error, ROLES[rol].etiqueta);
+      return;
+    }
+    setFeedback('');
+    selectedId = result.sitio.id;
+    refresh();
+    avisoTransicion(result, ROLES[rol].etiqueta, result.remote);
+  };
 
-  // Las filas reflejan el estado real: lo ya aprobado o devuelto a terreno deja de estar «listo para revisar»
-  const sincronizarFilas = () => {
-    rows.forEach(tr => {
-      const sitio = obtenerSitio(idDeFila(tr));
-      const celda = tr.cells[tr.cells.length - 1];
-      if (!sitio) return;
-      const meta = obtenerEstado(Number(sitio.estado));
-      if (meta?.personalizado) {
-        const siguiente = accionSiguiente(sitio);
-        if (tr.cells[3]) tr.cells[3].textContent = meta.nombre;
-        if (siguiente?.roles.includes('revisor')) {
-          celda.innerHTML = `<a class="btn" href="${urlPara('detalle.html', rol, { sitio: sitio.id })}">Avanzar estado</a>`;
-        } else {
-          const responsables = { jefe: 'Jefe de área', terreno: 'Equipo de terreno', contratista: 'Contratista', dibujante: 'Dibujante', revisor: 'Revisor' };
-          celda.innerHTML = `<span class="waiting">Etapa a cargo de ${esc(responsables[meta.responsableRol] ?? 'otro rol')}</span>`;
-        }
+  queue.addEventListener('click', event => {
+    const selectButton = event.target.closest('[data-review-select]');
+    if (selectButton) return selectSite(selectButton.dataset.reviewSelect);
+    const actionButton = event.target.closest('[data-review-row-action]');
+    if (actionButton) runAction(sitioIdDe(actionButton), actionButton.dataset.reviewRowAction);
+  });
+
+  reviewCard.addEventListener('click', async event => {
+    const fmButton = event.target.closest('[data-review-register-fm]');
+    if (fmButton && selectedId) {
+      const result = registrarEvidencia(selectedId, 'fotomontaje', `fotomontaje-${selectedId}-v1`, rol);
+      if (!result.ok) {
+        setFeedback(result.error);
+        avisoRechazo(result.error, ROLES[rol].etiqueta);
         return;
       }
-      if (!tr.querySelector('a.btn[href="#resultado-revision"]')) return;
-      if (sitio.estado < 6) {
-        celda.innerHTML = '<span class="waiting">Esperando producción</span>';
-      } else if (sitio.estado === 7) {
-        celda.innerHTML = `<span class="waiting">En corrección · ${esc(sitio.observacionDestino === 'plano' ? 'dibujante' : 'terreno')}</span>`;
-      } else if (requisitosFaltantes(sitio, ['fotografias', 'croquis', 'informe', ...(sitio.tipo === 'TSS Nuevo' || sitio.tipo === 'Survey' ? ['plano'] : [])]).length) {
-        celda.innerHTML = '<span class="waiting">Esperando requisitos</span>';
-      } else if (sitio.revision?.resultado === 'aprobado' || sitio.estado >= 8) {
-        celda.innerHTML = `<span class="ok-texto">Aprobado ${esc(sitio.revision.fecha)}</span>`;
+      setFeedback('Fotomontaje FM registrado en el expediente.');
+      renderQueue();
+      renderPanel();
+      return;
+    }
+
+    const resultButton = event.target.closest('[data-review-result]');
+    if (resultButton && selectedId) {
+      const resultado = resultButton.dataset.reviewResult;
+      const comentario = controls.querySelector('[data-review-comment]')?.value.trim() ?? '';
+      const destino = controls.querySelector('[data-review-destination]')?.value ?? 'terreno';
+      const result = revisarInforme(selectedId, resultado, comentario, destino);
+      if (!result.ok) {
+        setFeedback(result.error);
+        avisoRechazo(result.error, ROLES[rol].etiqueta);
+        return;
       }
-    });
-    if (contador) contador.textContent = rows.filter(tr => tr.querySelector('a.btn[href="#resultado-revision"]')).length;
-  };
-  sincronizarFilas();
-
-  // Resumen contextual al cargar un sitio para revisión
-  let summaryEl = reviewCard.querySelector('.review-site-summary');
-  if (!summaryEl) {
-    summaryEl = document.createElement('div');
-    summaryEl.className = 'review-site-summary';
-    summaryEl.style.marginTop = '8px';
-    summaryEl.style.padding = '8px 10px';
-    summaryEl.style.borderRadius = '6px';
-    summaryEl.style.background = '#f4f6f8';
-    summaryEl.style.fontSize = '12px';
-    summaryEl.style.color = '#334e68';
-    summaryEl.textContent = 'Selecciona «Revisar» en un sitio completo para cargar su documentación y emitir tu dictamen.';
-    const actionsRow = reviewCard.querySelector('div[style*="display:flex"]');
-    reviewCard.insertBefore(summaryEl, actionsRow || null);
-  }
-
-  // Mensaje de resultado al Aprobar o Registrar observación
-  let feedbackEl = reviewCard.querySelector('.review-feedback');
-  if (!feedbackEl) {
-    feedbackEl = document.createElement('div');
-    feedbackEl.className = 'warn review-feedback';
-    feedbackEl.style.marginTop = '10px';
-    feedbackEl.style.display = 'none';
-    reviewCard.appendChild(feedbackEl);
-  }
-
-  const formatContentLower = contentText => {
-    if (!contentText) return 'documentación cargada';
-    return contentText.charAt(0).toLowerCase() + contentText.slice(1);
-  };
-
-  const selectRowForReview = (tr, shouldScroll = false) => {
-    const siteText = tr.cells[0]?.textContent.trim() || '';
-    const clientText = tr.cells[1]?.textContent.trim() || '';
-    const deliverablesText = tr.cells[2]?.textContent.trim() || '';
-    const statusText = tr.cells[3]?.textContent.trim() || '';
-
-    rows.forEach(r => r.classList.remove('is-selected-review'));
-    tr.classList.add('is-selected-review');
-
-    reviewHeadingSpan.textContent = `(sitio ${siteText})`;
-    const sitio = obtenerSitio(siteText.match(/\d{4}/)?.[0]);
-    const ids = sitio?.tipo === 'TSS Nuevo' || sitio?.tipo === 'Survey'
-      ? ['fotografias', 'croquis', 'informe', 'plano']
-      : ['fotografias', 'croquis', 'informe'];
-    const fmPendiente = sitio?.tipo === 'TSS Nuevo' && sitio?.cliente === 'WOM' && !sitio.evidencias?.fotomontaje;
-    const faltantes = sitio ? requisitosFaltantes(sitio, ids) : [];
-    summaryEl.innerHTML =
-      `<b>Cargado para revisión:</b> sitio ${siteText} (${clientText}). ` +
-      `Entregables disponibles: ${formatContentLower(deliverablesText)}. ` +
-      `Estado actual: ${statusText}. ` +
-      (faltantes.length
-        ? `<span class="flow-blocked"><b>Dictamen bloqueado:</b> falta${faltantes.length > 1 ? 'n' : ''} ${esc(faltantes.join(', '))}.</span>`
-        : 'Revisa los antecedentes y selecciona <b>Aprobar</b> o <b>Registrar observación</b>.') +
-      (fmPendiente ? `<div class="mt-2"><button class="btn g" type="button" data-review-fm>Registrar fotomontaje FM</button> <small>El FM lo adjunta el revisor antes de entregar.</small></div>` : '') +
-      (sitio ? checklistHtml(sitio, 'Requisitos antes del dictamen') : '');
-
-    feedbackEl.style.display = 'none';
-    feedbackEl.textContent = '';
-    summaryEl.querySelector('[data-review-fm]')?.addEventListener('click', () => { const r = registrarEvidencia(sitio.id, 'fotomontaje', `fotomontaje-${sitio.id}-v1`, rol); if (r.ok) { Object.assign(sitio, r.sitio); selectRowForReview(tr, false); feedbackEl.textContent = 'Fotomontaje FM registrado en el expediente.'; feedbackEl.style.display = 'block'; } });
-
-    if (shouldScroll) {
-      reviewCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const persistence = await persistirRevision(selectedId, resultado, comentario, destino);
+      if (!persistence.ok) {
+        setFeedback(`El cambio quedó en la demo local, pero no se sincronizó: ${persistence.error}`);
+        avisoRechazo(persistence.error, ROLES[rol].etiqueta);
+      } else {
+        setFeedback(resultado === 'aprobar' ? 'Aprobación interna registrada; el expediente queda listo para entrega.' : 'Observación registrada y derivada al responsable seleccionado.');
+        avisoTransicion(result, ROLES[rol].etiqueta, persistence.remote);
+      }
+      selectedId = result.sitio.id;
+      refresh();
+      return;
     }
-  };
 
-  const filasRevisables = () => rows.filter(tr => tr.querySelector('a.btn[href="#resultado-revision"]'));
-
-  rows.forEach(tr => {
-    const reviewBtn = tr.querySelector('a.btn[href="#resultado-revision"]');
-    if (!reviewBtn) return;
-
-    reviewBtn.addEventListener('click', e => {
-      e.preventDefault();
-      selectRowForReview(tr, true);
-    });
+    const workflowButton = event.target.closest('[data-review-workflow]');
+    if (workflowButton && selectedId) {
+      const action = workflowButton.dataset.reviewWorkflow;
+      const destination = controls.querySelector('[data-review-destination]')?.value;
+      const comment = controls.querySelector('[data-client-comment]')?.value.trim() ?? '';
+      if (action === 'observacion_cliente' && !comment) {
+        const message = 'La observación del cliente requiere un comentario.';
+        setFeedback(message);
+        avisoRechazo(message, ROLES[rol].etiqueta);
+        return;
+      }
+      runAction(selectedId, action, { destino: destination, comentario: comment });
+    }
   });
 
-  const firstReviewableRow = filasRevisables()[0];
-  if (firstReviewableRow) {
-    selectRowForReview(firstReviewableRow, false);
-  }
-
-  const approveBtn = reviewCard.querySelector('[data-review-result="aprobar"]');
-  const observeBtn = reviewCard.querySelector('[data-review-result="observar"]');
-  const comentarioInput = reviewCard.querySelector('#comentario-revision');
-  const comentarioContador = reviewCard.querySelector('#comentario-revision-contador');
-  const actualizarContador = () => {
-    if (!comentarioInput || !comentarioContador) return;
-    comentarioContador.textContent = `${comentarioInput.value.length}/200`;
-  };
-  comentarioInput?.addEventListener('input', actualizarContador);
-  actualizarContador();
-  const comentario = () => comentarioInput?.value.trim() ?? '';
-  const sitioSeleccionado = () => reviewHeadingSpan.textContent.match(/\d{4}/)?.[0];
-
-  const revisar = async (resultado, textoExito) => {
-    const destino = reviewCard.querySelector('#destino-observacion')?.value || 'terreno';
-    const textoComentario = comentario();
-    if (textoComentario.length > 200) {
-      feedbackEl.textContent = 'El comentario no puede superar los 200 caracteres.';
-      feedbackEl.style.display = 'block';
-      comentarioInput?.focus();
-      return;
-    }
-    if (resultado === 'observar' && !textoComentario) {
-      feedbackEl.textContent = 'Escribe un comentario antes de registrar la observación.';
-      feedbackEl.style.display = 'block';
-      avisoRechazo('La observación requiere un comentario.', ROLES[rol].etiqueta);
-      comentarioInput?.focus();
-      return;
-    }
-    const r = revisarInforme(sitioSeleccionado(), resultado, textoComentario, destino);
-    feedbackEl.style.display = 'block';
-    if (!r.ok) {
-      feedbackEl.textContent = `No se pudo registrar ${reviewHeadingSpan.textContent}: ${r.error}`;
-      avisoRechazo(r.error, ROLES[rol].etiqueta);
-      return;
-    }
-    const persistencia = await persistirRevision(sitioSeleccionado(), resultado, textoComentario, destino);
-    if (!persistencia.ok) {
-      feedbackEl.textContent = `El cambio quedó en la demo local, pero no se pudo sincronizar: ${persistencia.error}`;
-      mostrarAviso({
-        titulo: 'Guardado local',
-        texto: esc(persistencia.error),
-        detalle: 'La API demo no confirmó la persistencia.',
-        tipo: 'error',
-      });
-      return;
-    }
-    feedbackEl.textContent = `${textoExito} ${reviewHeadingSpan.textContent}`;
-    sincronizarFilas();
-    avisoTransicion(r, ROLES[rol].etiqueta, persistencia.remote);
-  };
-
-  approveBtn?.addEventListener('click', e => {
-    e.preventDefault();
-    void revisar('aprobar', 'Aprobado internamente: el expediente queda listo para entrega al cliente.');
-  });
-
-  observeBtn?.addEventListener('click', e => {
-    e.preventDefault();
-    void revisar('observar', 'Observación registrada: el expediente pasa a «En corrección» y se deriva al responsable.');
-  });
+  renderQueue();
+  const primera = candidates().find(sitio => [6, 8, 9, 10].includes(Number(sitio.estado)) || obtenerEstado(Number(sitio.estado))?.personalizado);
+  if (primera) selectSite(primera.id);
 }
