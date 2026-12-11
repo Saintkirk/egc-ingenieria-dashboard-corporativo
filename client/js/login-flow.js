@@ -48,7 +48,6 @@ const perfilFila = (rol, perfil) => `
 export function initLoginFlow() {
   iniciarFondos();
   const acceso = document.querySelector('.login-access');
-  const menuMarca = document.querySelector('.login-brand-menu');
   const container = document.querySelector('[data-login-profiles]');
   const form = document.querySelector('[data-login-form]');
   if (!container || !form) return;
@@ -124,14 +123,4 @@ export function initLoginFlow() {
     });
   }
 
-  if (menuMarca) {
-    document.addEventListener('click', event => {
-      if (menuMarca.open && !menuMarca.contains(event.target)) menuMarca.open = false;
-    });
-    document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !menuMarca.open) return;
-      menuMarca.open = false;
-      menuMarca.querySelector('summary')?.focus();
-    });
-  }
 }
