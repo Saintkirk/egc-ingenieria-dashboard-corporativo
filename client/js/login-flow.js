@@ -2,6 +2,33 @@ import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
 
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const INTERVALO_FONDO = 9000;
+
+// Alterna las fotos de fondo del hero con un fundido; respeta el movimiento reducido.
+function iniciarFondos() {
+  const fotos = [...document.querySelectorAll('.login-page-photo')];
+  if (fotos.length < 2) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+  let actual = Math.max(0, fotos.findIndex(foto => foto.classList.contains('is-active')));
+  let temporizador = null;
+
+  const avanzar = () => {
+    fotos[actual].classList.remove('is-active');
+    actual = (actual + 1) % fotos.length;
+    fotos[actual].classList.add('is-active');
+  };
+  const iniciar = () => { temporizador ??= window.setInterval(avanzar, INTERVALO_FONDO); };
+  const detener = () => { window.clearInterval(temporizador); temporizador = null; };
+
+  document.addEventListener('visibilitychange', () => (document.hidden ? detener() : iniciar()));
+  fotos.forEach(foto => {
+    const url = getComputedStyle(foto).backgroundImage.match(/url\("?([^")]+)"?\)/)?.[1];
+    if (url) new Image().src = url;
+  });
+  iniciar();
+}
+
 const iconoSvg = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
 // Íconos del menú de acceso, alineados con el lenguaje visual de la cabecera.
@@ -21,6 +48,7 @@ const perfilFila = (rol, perfil) => `
   </button>`;
 
 export function initLoginFlow() {
+  iniciarFondos();
   const acceso = document.querySelector('.login-access');
   const container = document.querySelector('[data-login-profiles]');
   const form = document.querySelector('[data-login-form]');
