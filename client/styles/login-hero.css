@@ -1,8 +1,10 @@
 /* Login de referencia EGC · una sola composición visual con acceso funcional */
 .login-reference {
   position: relative;
+  width: 100vw;
   min-height: 100vh;
   overflow: hidden;
+  border: 0;
   background: #0b1427 url("../brand/login-reference.jpeg") center / cover no-repeat;
   isolation: isolate;
 }
@@ -23,17 +25,17 @@
   right: 9.4%;
   width: 18.2%;
   height: 43%;
-  border: 1px solid rgba(184, 215, 239, .22);
+  border: 0;
   border-radius: 13px;
   background: rgba(27, 48, 73, .94);
-  box-shadow: 0 18px 34px rgba(0, 0, 0, .18), inset 0 1px rgba(255,255,255,.08);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .24);
   backdrop-filter: blur(7px);
 }
 
 .login-hero-dropdown {
   position: absolute;
   z-index: 3;
-  top: 13.1%;
+  top: 10.2%;
   right: 9.4%;
   width: 18.2%;
   color: #fff;
@@ -41,32 +43,29 @@
 
 .login-hero-dropdown summary {
   display: block;
-  padding: 11px 14px;
-  border: 1px solid #4e9af2;
-  border-radius: 8px;
-  background: linear-gradient(180deg, #3f8fee, #1e65ca);
-  color: #fff;
-  font-size: clamp(10px, .95vw, 14px);
-  font-weight: 800;
+  height: clamp(28px, 3.5vw, 48px);
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: transparent;
   cursor: pointer;
   list-style: none;
-  box-shadow: 0 6px 18px rgba(28,111,218,.32);
 }
 
 .login-hero-dropdown summary::-webkit-details-marker { display: none; }
-.login-hero-dropdown summary span { float: right; color: #d9ecff; }
-.login-hero-dropdown[open] summary { border-color: #91caff; background: #2d7bd9; }
+.login-hero-dropdown summary:focus-visible { outline: 2px solid #72b9f4; outline-offset: 2px; }
+.login-hero-dropdown[open] summary { background: transparent; }
 
 .login-hero-access {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 6px);
   right: 0;
   width: 100%;
   padding: 15px 13px 11px;
-  border: 1px solid rgba(185, 213, 236, .24);
+  border: 1px solid rgba(78, 154, 242, .55);
   border-radius: 12px;
-  background: rgba(27, 48, 73, .97);
-  box-shadow: 0 20px 42px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.1);
+  background: rgba(17, 35, 58, .98);
+  box-shadow: 0 20px 42px rgba(0,0,0,.34);
   backdrop-filter: blur(14px);
 }
 
@@ -104,12 +103,11 @@
 
 @media (max-width: 850px) {
   .login-reference-mask { top: 20%; right: 6%; width: 33%; height: 42%; }
-  .login-hero-dropdown { top: 14%; right: 6%; width: 33%; }
+  .login-hero-dropdown { top: 11%; right: 6%; width: 33%; }
 }
 @media (max-width: 560px) {
   .login-reference { background-position: 59% center; }
   .login-reference-mask { top: 17%; right: 5%; width: 48%; height: 44%; }
-  .login-hero-dropdown { top: 12%; right: 5%; width: 48%; }
-  .login-hero-dropdown summary { padding: 9px 10px; font-size: 10px; }
+  .login-hero-dropdown { top: 9%; right: 5%; width: 48%; }
   .login-hero-access { padding: 12px 10px 9px; }
 }
