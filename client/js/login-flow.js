@@ -18,13 +18,22 @@ function iniciarFondos() {
   };
   const iniciar = () => { temporizador ??= window.setInterval(avanzar, INTERVALO_FONDO); };
   const detener = () => { window.clearInterval(temporizador); temporizador = null; };
+  const sincronizarCicloPagina = () => {
+    const activa = fotos.findIndex(foto => foto.classList.contains('is-active'));
+    if (activa >= 0) actual = activa;
+    if (document.hidden) detener();
+    else iniciar();
+  };
 
-  document.addEventListener('visibilitychange', () => (document.hidden ? detener() : iniciar()));
+  if (!fotos.some(foto => foto.classList.contains('is-active'))) fotos[actual].classList.add('is-active');
+  document.addEventListener('visibilitychange', sincronizarCicloPagina);
+  window.addEventListener('pageshow', sincronizarCicloPagina);
+  window.addEventListener('pagehide', detener);
   fotos.forEach(foto => {
     const url = getComputedStyle(foto).backgroundImage.match(/url\("?([^")]+)"?\)/)?.[1];
     if (url) new Image().src = url;
   });
-  iniciar();
+  sincronizarCicloPagina();
 }
 
 const iconoSvg = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
