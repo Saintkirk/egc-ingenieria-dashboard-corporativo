@@ -48,6 +48,7 @@ const perfilFila = (rol, perfil) => `
 export function initLoginFlow() {
   iniciarFondos();
   const acceso = document.querySelector('.login-access');
+  const menuMarca = document.querySelector('.login-brand-menu');
   const container = document.querySelector('[data-login-profiles]');
   const form = document.querySelector('[data-login-form]');
   if (!container || !form) return;
@@ -114,12 +115,23 @@ export function initLoginFlow() {
     // El enlace directo #acceso abre el menú, y el panel se cierra al hacer clic fuera o con Escape.
     if (window.location.hash === '#acceso') acceso.open = true;
     document.addEventListener('click', event => {
-      if (acceso.open && !acceso.contains(event.target)) acceso.close();
+      if (acceso.open && !acceso.contains(event.target)) acceso.open = false;
     });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !acceso.open) return;
       acceso.open = false;
       acceso.querySelector('summary')?.focus();
+    });
+  }
+
+  if (menuMarca) {
+    document.addEventListener('click', event => {
+      if (menuMarca.open && !menuMarca.contains(event.target)) menuMarca.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !menuMarca.open) return;
+      menuMarca.open = false;
+      menuMarca.querySelector('summary')?.focus();
     });
   }
 }
