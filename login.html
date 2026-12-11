@@ -3,66 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0C1C8C">
-  <title>Iniciar sesión · EGC Ingeniería</title>
-  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-fvvbdju7.js"></script>
-  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/app-DDrLOCL_.css">
+  <meta name="theme-color" content="#0b1427">
+  <title>Inicio de sesión · EGC Ingeniería</title>
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-DUeS0j1T.js"></script>
+  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/app-Dbe1nFZw.css">
 </head>
 <body>
-  <div class="login">
-    <section class="login-story" aria-label="Información de EGC Ingeniería">
-      <div class="login-brand">
-        <img class="login-logo" src="brand/logo-egc-azul.png" alt="EGC Ingeniería">
-        <span class="login-brand-label">Plataforma <em>operacional</em></span>
-      </div>
+  <div class="login login-hero">
+    <header class="login-hero-nav">
+      <a class="login-hero-brand" href="login.html" aria-label="EGC Ingeniería, inicio">
+        <img src="brand/logo-egc-azul.png" alt="EGC Ingeniería">
+        <span><b>Plataforma</b><small>Operacional</small></span>
+      </a>
+      <nav aria-label="Navegación principal">
+        <a href="#panel">Panel</a>
+        <a href="#documentacion">Documentación</a>
+        <a href="#contacto">Contacto</a>
+      </nav>
+      <a class="login-hero-session" href="#acceso">Inicio de sesión <span aria-hidden="true">⌄</span></a>
+    </header>
 
-      <div class="login-story-copy">
-        <h1>Control de sitios y planos en un solo flujo.</h1>
-        <p>Seguimiento de asignaciones, visitas en terreno, revisión técnica y entrega de planos para equipos internos y contratistas.</p>
-      </div>
+    <main class="login-hero-main">
+      <section class="login-hero-copy" aria-label="Presentación de EGC Ingeniería">
+        <div class="login-hero-badge"><span aria-hidden="true">●</span> 15 estados · Trazabilidad total</div>
+        <h1>Ingeniería en terreno,<br><strong>conectada de punta<br>a punta</strong></h1>
+        <p>Accede a la plataforma de operaciones, gestión de proyectos y documentación en tiempo real.</p>
+      </section>
 
-      <div class="login-story-meta">Prototipo de operación · Etapa II</div>
-    </section>
-
-    <main class="login-panel">
-      <div class="login-box">
-        <div class="login-heading">
-          <div class="login-status"><span class="status-dot" aria-hidden="true"></span> Entorno corporativo · acceso seguro</div>
-          <span class="login-kicker">Identificación de usuario</span>
-          <h2>Accede a tu espacio de trabajo</h2>
-          <p>Selecciona un perfil para cargar sus permisos, responsables y vista operativa.</p>
+      <section class="login-hero-access" id="acceso" aria-label="Acceso por perfil">
+        <div class="login-hero-access-heading">
+          <span class="login-kicker">Acceso por perfil</span>
+          <h2>Selecciona tu espacio</h2>
+          <p>Elige el perfil que corresponde a tus responsabilidades.</p>
         </div>
 
         <div class="login-step" data-login-step="profiles">
-          <div class="step-heading"><span>01</span><div><b>Selecciona tu perfil</b><small>La vista se adapta a tus responsabilidades.</small></div></div>
           <div class="profile-grid" data-login-profiles aria-label="Perfiles disponibles">
             <noscript>Activa JavaScript para ver los perfiles disponibles.</noscript>
           </div>
         </div>
 
         <form class="login-form" data-login-form hidden novalidate>
-          <div class="step-heading"><span>02</span><div><b>Confirma tu identidad</b><small data-login-selected>Perfil seleccionado</small></div><button class="login-change" type="button" data-login-change>Cambiar perfil</button></div>
+          <div class="login-form-heading"><span class="login-kicker">Perfil seleccionado</span><button class="login-change" type="button" data-login-change>Cambiar perfil</button></div>
           <div class="selected-profile" data-login-selected-card></div>
           <label class="field-label" for="login-email">Correo corporativo</label>
           <input class="in" id="login-email" name="email" type="email" autocomplete="username" required>
           <label class="field-label" for="login-password">Clave de demostración</label>
           <div class="password-field"><input class="in" id="login-password" name="password" type="password" value="demo2026" autocomplete="current-password" minlength="6" required><button type="button" class="password-toggle" data-password-toggle>Mostrar</button></div>
-          <p class="field-hint">Demo funcional: utiliza la clave <b>demo2026</b>. En producción se reemplaza por SSO o identidad corporativa.</p>
+          <p class="field-hint">Demo funcional: utiliza la clave <b>demo2026</b>.</p>
           <p class="login-error" data-login-error role="alert" hidden></p>
-          <button class="btn login-submit" type="submit">Ingresar al espacio de trabajo <span aria-hidden="true">→</span></button>
+          <button class="login-hero-submit" type="submit">Continuar con el acceso <span aria-hidden="true">→</span></button>
         </form>
 
-        <div class="login-assurance"><span aria-hidden="true">✓</span><div><b>Permisos por perfil</b><small>El sistema solo muestra acciones autorizadas para cada rol.</small></div></div>
-
-        <div class="login-fallback" data-login-fallback hidden>
-          <noscript>Activa JavaScript para ver los perfiles disponibles.</noscript>
-        </div>
-
-        <p class="login-note"><b>Modo demostración:</b> no se solicitan credenciales reales. Cada perfil abre solo las pantallas y acciones que le corresponden.</p>
-      </div>
+        <div class="login-hero-google" aria-label="Modo de acceso demostrativo"><span class="google-mark" aria-hidden="true">G</span> Acceso corporativo de demostración</div>
+      </section>
     </main>
-  </div>
 
-  <div class="demo">Prototipo navegable · datos ficticios · <a href="login.html"><u>Inicio de sesión</u></a></div>
+    <footer class="login-hero-footer" id="contacto">EGC INGENIERÍA © 2026 · Plataforma operacional · Gestión segura por perfiles</footer>
+  </div>
 </body>
 </html>
