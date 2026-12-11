@@ -1,9 +1,20 @@
 import { buscarExistente, registrarSitio } from './store.js';
 import { urlPara } from './roles.js';
 const normalizar = valor => String(valor || '').trim().replace(/\s+/g, ' ').toUpperCase();
+export const fechaLocalISO = (fecha = new Date()) => [
+  String(fecha.getFullYear()).padStart(4, '0'),
+  String(fecha.getMonth() + 1).padStart(2, '0'),
+  String(fecha.getDate()).padStart(2, '0'),
+].join('-');
+
+export const inicializarFechaCalendario = (input, fecha = new Date()) => {
+  if (input && !input.value) input.value = fechaLocalISO(fecha);
+};
+
 export function initAsignacionFlow(rol = 'jefe') {
   const form = document.getElementById('form-asignacion'); const cliente = document.getElementById('cliente'); const nemonico = document.getElementById('nemonico'); const alternativa = document.getElementById('alternativa'); const intento = document.getElementById('intento'); const codigo = document.getElementById('codigo'); const nombre = document.getElementById('nombre'); const tipo = document.getElementById('tipo'); const comuna = document.getElementById('comuna'); const equipo = document.getElementById('equipo'); const plazo = document.getElementById('plazo'); const aviso = document.getElementById('aviso-duplicado'); const guardar = document.getElementById('guardar');
   if (!form || !aviso) return;
+  inicializarFechaCalendario(plazo);
   const identidad = () => ({ cliente: normalizar(cliente?.value), nemonico: normalizar(nemonico?.value), alternativa: normalizar(alternativa?.value), intento: Number(intento?.value) });
   const mostrar = (mensaje, tipoAviso = 'aviso') => { aviso.className = 'warn'; aviso.style.borderColor = tipoAviso === 'error' ? 'var(--alerta)' : ''; aviso.textContent = mensaje; aviso.hidden = false; };
   const ocultar = () => { aviso.hidden = true; aviso.textContent = ''; };
