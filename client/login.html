@@ -20,7 +20,34 @@
         <a href="#documentacion">Documentación</a>
         <a href="#contacto">Contacto</a>
       </nav>
-      <a class="login-hero-session" href="#acceso">Inicio de sesión <span aria-hidden="true">⌄</span></a>
+      <details class="login-hero-dropdown" id="acceso">
+        <summary>Inicio de sesión <span aria-hidden="true">⌄</span></summary>
+        <section class="login-hero-access" aria-label="Acceso por perfil">
+          <div class="login-hero-access-heading">
+            <span class="login-kicker">Acceso por perfil</span>
+            <h2>Selecciona tu espacio</h2>
+            <p>Elige el perfil que corresponde a tus responsabilidades.</p>
+          </div>
+
+          <div class="login-step" data-login-step="profiles">
+            <div class="profile-grid" data-login-profiles aria-label="Perfiles disponibles">
+              <noscript>Activa JavaScript para ver los perfiles disponibles.</noscript>
+            </div>
+          </div>
+
+          <form class="login-form" data-login-form hidden novalidate>
+            <div class="login-form-heading"><span class="login-kicker">Perfil seleccionado</span><button class="login-change" type="button" data-login-change>Cambiar perfil</button></div>
+            <div class="selected-profile" data-login-selected-card></div>
+            <label class="field-label" for="login-email">Correo corporativo</label>
+            <input class="in" id="login-email" name="email" type="email" autocomplete="username" required>
+            <label class="field-label" for="login-password">Clave de demostración</label>
+            <div class="password-field"><input class="in" id="login-password" name="password" type="password" value="demo2026" autocomplete="current-password" minlength="6" required><button type="button" class="password-toggle" data-password-toggle>Mostrar</button></div>
+            <p class="field-hint">Demo funcional: utiliza la clave <b>demo2026</b>.</p>
+            <p class="login-error" data-login-error role="alert" hidden></p>
+            <button class="login-hero-submit" type="submit">Continuar con el acceso <span aria-hidden="true">→</span></button>
+          </form>
+        </section>
+      </details>
     </header>
 
     <main class="login-hero-main">
@@ -28,34 +55,6 @@
         <div class="login-hero-badge"><span aria-hidden="true">●</span> 15 estados · Trazabilidad total</div>
         <h1>Ingeniería en terreno,<br><strong>conectada de punta<br>a punta</strong></h1>
         <p>Accede a la plataforma de operaciones, gestión de proyectos y documentación en tiempo real.</p>
-      </section>
-
-      <section class="login-hero-access" id="acceso" aria-label="Acceso por perfil">
-        <div class="login-hero-access-heading">
-          <span class="login-kicker">Acceso por perfil</span>
-          <h2>Selecciona tu espacio</h2>
-          <p>Elige el perfil que corresponde a tus responsabilidades.</p>
-        </div>
-
-        <div class="login-step" data-login-step="profiles">
-          <div class="profile-grid" data-login-profiles aria-label="Perfiles disponibles">
-            <noscript>Activa JavaScript para ver los perfiles disponibles.</noscript>
-          </div>
-        </div>
-
-        <form class="login-form" data-login-form hidden novalidate>
-          <div class="login-form-heading"><span class="login-kicker">Perfil seleccionado</span><button class="login-change" type="button" data-login-change>Cambiar perfil</button></div>
-          <div class="selected-profile" data-login-selected-card></div>
-          <label class="field-label" for="login-email">Correo corporativo</label>
-          <input class="in" id="login-email" name="email" type="email" autocomplete="username" required>
-          <label class="field-label" for="login-password">Clave de demostración</label>
-          <div class="password-field"><input class="in" id="login-password" name="password" type="password" value="demo2026" autocomplete="current-password" minlength="6" required><button type="button" class="password-toggle" data-password-toggle>Mostrar</button></div>
-          <p class="field-hint">Demo funcional: utiliza la clave <b>demo2026</b>.</p>
-          <p class="login-error" data-login-error role="alert" hidden></p>
-          <button class="login-hero-submit" type="submit">Continuar con el acceso <span aria-hidden="true">→</span></button>
-        </form>
-
-        <div class="login-hero-google" aria-label="Modo de acceso demostrativo"><span class="google-mark" aria-hidden="true">G</span> Acceso corporativo de demostración</div>
       </section>
     </main>
 

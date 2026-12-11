@@ -107,3 +107,26 @@
   .login-hero-copy p { font-size: 14px; }
   .login-hero-access { justify-self: stretch; width: auto; }
 }
+
+/* Ajuste de interacción: el acceso vive en el botón superior y no queda abierto por defecto. */
+.login-hero { background: #091426; }
+.login-hero::before { background: linear-gradient(90deg, rgba(5,14,30,.96) 0%, rgba(5,14,30,.82) 38%, rgba(5,14,30,.26) 75%), linear-gradient(180deg, rgba(4,12,26,.58), rgba(4,12,26,.3) 48%, rgba(4,12,26,.82)); }
+.login-hero::after { position: absolute; z-index: -2; inset: 0 0 0 34%; background: url("../brand/login-hero-telecom.jpeg") 72% center / cover no-repeat; content: ""; }
+.login-hero-nav { position: relative; z-index: 5; }
+.login-hero-dropdown { position: relative; justify-self: end; }
+.login-hero-dropdown summary { display: block; padding: 11px 17px; border: 1px solid #4e9af2; border-radius: 8px; background: linear-gradient(180deg, #3f8fee, #1e65ca); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; list-style: none; box-shadow: 0 6px 18px rgba(28,111,218,.3); }
+.login-hero-dropdown summary::-webkit-details-marker { display: none; }
+.login-hero-dropdown summary span { margin-left: 6px; color: #d9ecff; }
+.login-hero-dropdown[open] summary { border-color: #8bc5ff; background: #1c5eaf; }
+.login-hero-dropdown .login-hero-access { position: absolute; top: calc(100% + 10px); right: 0; z-index: 10; width: 330px; }
+.login-hero-main { grid-template-columns: 1fr; }
+.login-hero .profile-grid { grid-template-columns: 1fr; }
+.login-hero .profile-initial::after { right: -248px; }
+
+@media (max-width: 850px) {
+  .login-hero-dropdown .login-hero-access { right: -8px; }
+}
+@media (max-width: 520px) {
+  .login-hero-dropdown .login-hero-access { position: fixed; top: 82px; right: 18px; left: 18px; width: auto; }
+  .login-hero-dropdown summary { padding: 9px 10px; font-size: 11px; }
+}
