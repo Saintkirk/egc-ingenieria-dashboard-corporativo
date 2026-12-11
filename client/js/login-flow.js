@@ -2,7 +2,7 @@ import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
 
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const INTERVALO_FONDO = 9000;
+const INTERVALO_FONDO = 6000;
 
 // Alterna las fotos de fondo del hero con un fundido; respeta el movimiento reducido.
 function iniciarFondos() {
