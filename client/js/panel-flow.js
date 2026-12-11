@@ -8,6 +8,14 @@ import { chip, esc, mostrarAviso } from './ui.js';
 
 const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etiqueta ?? 'Sin fase';
 const contarIndices = (conteo, indices) => indices.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
+const mismoGrupo = (a, b) => Boolean(a) && a.length === b.length && b.every(index => a.includes(index));
+
+export const siteDetailLinkHtml = (site, rol) => {
+  const id = esc(site.id);
+  const nombre = esc(site.nombre);
+  const href = esc(urlPara('detalle.html', rol, { sitio: site.id }));
+  return `<a class="tracking-site-link" href="${href}" aria-label="Abrir detalle del sitio ${id}: ${nombre}"><b>${id}</b> · ${nombre}</a>`;
+};
 
 export const workflowStagesHtml = conteo => {
   const estados = listarEstados();
@@ -50,8 +58,8 @@ function renderizarPanel(rol) {
       ? `<div class="advance-next"><span class="advance-label">Próxima acción</span><strong>${esc(siguiente.etiqueta)}</strong><small class="table-gate ${bloqueo ? 'is-blocked' : 'is-ready'}">${bloqueo ? esc(bloqueo) : 'Listo para avanzar'}</small></div>`
       : '<div class="advance-next"><span class="advance-label">Estado</span><strong>Ciclo completo</strong></div>';
     return `
-      <tr class="clic" data-sitio="${esc(s.id)}" data-estado="${s.estado}" tabindex="0">
-        <td data-label="Sitio"><b>${esc(s.id)}</b> · ${esc(s.nombre)}</td>
+      <tr class="tracking-row" data-sitio="${esc(s.id)}" data-estado="${s.estado}">
+        <td data-label="Sitio">${siteDetailLinkHtml(s, rol)}</td>
         <td data-label="Cliente">${esc(s.cliente)}</td>
         <td data-label="Tipo de visita">${esc(s.tipo)}</td>
         <td data-label="Estado">${chip(s.estado, { atraso: s.atraso })}</td>
@@ -60,12 +68,6 @@ function renderizarPanel(rol) {
         <td data-label="Plazo">${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
       </tr>`;
   }).join('');
-  tbody.querySelectorAll('tr.clic').forEach(tr => {
-    const ir = () => { location.href = urlPara('detalle.html', rol, { sitio: tr.dataset.sitio }); };
-    tr.addEventListener('click', ir);
-    tr.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); ir(); } });
-  });
-
   const conteo = contarPorEstado();
   const estados = listarEstados();
   const cronologia = document.querySelector('.workflow-timeline');
@@ -89,7 +91,7 @@ function renderizarPanel(rol) {
   const metricLate = document.getElementById('metric-late');
   if (metricSites) metricSites.textContent = String(sitios.length);
   if (metricLate) metricLate.textContent = String(atrasados);
-  const aviso = [...document.querySelectorAll('.filtros .warn')].find(el => el.textContent.toLowerCase().includes('atraso'));
+  const aviso = document.querySelector('[data-filter-late]');
   if (aviso) aviso.textContent = `${atrasados} ${atrasados === 1 ? 'sitio con atraso' : 'sitios con atraso'}`;
 
   const nuevoId = new URLSearchParams(location.search).get('nuevo');
@@ -99,6 +101,9 @@ function renderizarPanel(rol) {
     mostrarAviso({ titulo: `Sitio ${nuevo.id} · ${nuevo.nombre}`, texto: 'Asignación registrada en <b>Recibido</b>', detalle: 'Ya figura en la tabla y en el contador de estados · simulación sin backend' });
     history.replaceState(null, '', urlPara('panel.html', rol));
   }
+  const status = document.querySelector('[data-panel-status]');
+  if (status) status.textContent = `Panel actualizado: ${sitios.length} sitios, ${estados.length} estados y ${atrasados} atrasos.`;
+  document.querySelector('main.content')?.setAttribute('aria-busy', 'false');
 }
 
 export function initPanelFlow(rol = 'jefe') {
@@ -106,6 +111,7 @@ export function initPanelFlow(rol = 'jefe') {
   const kpis = [...document.querySelectorAll('.kpis-operativos .kpi')];
   const selects = [...document.querySelectorAll('.filtros .in')];
   const timeline = document.querySelector('.workflow-timeline');
+  const lateFilterButton = document.querySelector('[data-filter-late]');
   let activeGroupStates = null;
   let onlyLate = false;
 
@@ -123,6 +129,11 @@ export function initPanelFlow(rol = 'jefe') {
       const matchCliente = !clienteVal || clienteVal.includes('todos') || clienteVal.includes('entel y wom') || text.includes(clienteVal);
       tr.style.display = (groupMatch && statusMatch && matchEquipo && matchCliente && (!onlyLate || isLateRow)) ? '' : 'none';
     });
+    kpis.forEach(kpi => {
+      const selected = mismoGrupo(activeGroupStates, indicesPorFase(kpi.dataset.group));
+      kpi.setAttribute('aria-pressed', String(selected));
+    });
+    lateFilterButton?.setAttribute('aria-pressed', String(onlyLate));
     timeline?.querySelectorAll('[data-workflow-filter]').forEach(button => {
       const seleccionado = !activeGroupStates && estadoVal !== '' && Number(button.dataset.workflowFilter) === Number(estadoVal);
       button.setAttribute('aria-pressed', String(seleccionado));
@@ -136,37 +147,26 @@ export function initPanelFlow(rol = 'jefe') {
     const index = button.dataset.workflowFilter;
     const yaSeleccionado = button.getAttribute('aria-pressed') === 'true';
     activeGroupStates = null;
-    kpis.forEach(element => { element.style.outline = ''; });
     if (selects[0]) selects[0].value = yaSeleccionado ? '' : index;
     applyPanelFilters();
   });
 
   kpis.forEach(kpi => {
-    kpi.style.cursor = 'pointer';
     kpi.addEventListener('click', () => {
       const groupStates = indicesPorFase(kpi.dataset.group);
-      const sameGroup = activeGroupStates && groupStates.length === activeGroupStates.length && groupStates.every(state => activeGroupStates.includes(state));
-      activeGroupStates = sameGroup ? null : groupStates;
+      activeGroupStates = mismoGrupo(activeGroupStates, groupStates) ? null : groupStates;
       onlyLate = false;
       if (selects[0]) selects[0].value = '';
-      kpis.forEach(element => { element.style.outline = ''; });
-      if (activeGroupStates) kpi.style.outline = '2px solid var(--azul)';
       applyPanelFilters();
     });
   });
 
   selects.forEach(select => select.addEventListener('change', () => {
     activeGroupStates = null;
-    kpis.forEach(element => { element.style.outline = ''; });
     applyPanelFilters();
   }));
 
-  const lateBadge = [...document.querySelectorAll('.filtros .warn')].find(el => el.textContent.toLowerCase().includes('atraso'));
-  if (lateBadge) {
-    lateBadge.style.cursor = 'pointer';
-    lateBadge.title = 'Filtrar sitios con atraso';
-    lateBadge.addEventListener('click', () => { onlyLate = !onlyLate; lateBadge.style.outline = onlyLate ? '2px solid var(--alerta)' : ''; applyPanelFilters(); });
-  }
+  lateFilterButton?.addEventListener('click', () => { onlyLate = !onlyLate; applyPanelFilters(); });
 
   document.querySelector('[data-reset-demo]')?.addEventListener('click', () => {
     if (!window.confirm('¿Reiniciar los datos locales de la demo y restaurar los 15 estados originales?')) return;

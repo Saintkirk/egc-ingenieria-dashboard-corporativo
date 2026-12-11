@@ -19,16 +19,21 @@
         <div class="u">jefe@empresa.cl &nbsp;|&nbsp; <a href="login.html">Salir</a></div>
       </header>
 
-      <main class="content">
+      <main class="content" aria-busy="true">
+        <p class="sr-only" role="status" aria-live="polite" data-panel-status>Calculando los datos del panel.</p>
         <section class="kpis kpis-operativos" aria-label="Resumen operativo por fase">
-          <div class="kpi" data-group="planificacion"><b>0</b><span class="chip s2">Planificación</span><small>Recibido · visita programada</small></div><div class="kpi" data-group="terreno"><b>0</b><span class="chip s3">Terreno</span><small>Visitado · evidencias completas</small></div><div class="kpi" data-group="produccion"><b>0</b><span class="chip s5">Producción</span><small>En dibujo · plano listo</small></div><div class="kpi" data-group="revision"><b>0</b><span class="chip s7">Revisión</span><small>En revisión · corrección · aprobado</small></div><div class="kpi" data-group="cierre"><b>0</b><span class="chip s10">Cierre</span><small>Entregado · cliente · facturado</small></div><div class="kpi" data-group="excepciones"><b>0</b><span class="chip s14">Excepciones</span><small>Anulado · visita fallida</small></div>
+          <button class="kpi" type="button" data-group="planificacion" aria-pressed="false"><b>—</b><span class="chip s2">Planificación</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="terreno" aria-pressed="false"><b>—</b><span class="chip s3">Terreno</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="produccion" aria-pressed="false"><b>—</b><span class="chip s5">Producción</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="revision" aria-pressed="false"><b>—</b><span class="chip s7">Revisión</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="cierre" aria-pressed="false"><b>—</b><span class="chip s10">Cierre</span><small>Calculando etapas…</small></button>
+          <button class="kpi" type="button" data-group="excepciones" aria-pressed="false"><b>—</b><span class="chip s14">Excepciones</span><small>Calculando etapas…</small></button>
         </section>
 
-
         <section class="ops-summary" aria-label="Resumen operativo">
-          <div class="summary-metric"><strong id="metric-sites">24</strong><span>sitios activos</span><small>Total de sitios en seguimiento</small></div>
-          <div class="summary-metric"><strong id="metric-states">15</strong><span>estados</span><small>Etapas y excepciones del flujo operativo</small></div>
-          <div class="summary-metric summary-alert"><strong id="metric-late">2</strong><span>atrasos</span><small>Asignaciones vencidas</small></div>
+          <div class="summary-metric"><strong id="metric-sites">—</strong><span>sitios activos</span><small>Total de sitios en seguimiento</small></div>
+          <div class="summary-metric"><strong id="metric-states">—</strong><span>estados</span><small>Etapas y excepciones del flujo operativo</small></div>
+          <div class="summary-metric summary-alert"><strong id="metric-late">—</strong><span>atrasos</span><small>Asignaciones vencidas</small></div>
         </section>
 
         <section class="geo-overview" aria-labelledby="geo-title">
@@ -43,7 +48,7 @@
         <section class="workflow-overview" aria-labelledby="workflow-title">
           <div class="workflow-head">
             <h2 id="workflow-title">Flujo de operación</h2>
-            <p><span data-state-count-copy>15 estados</span> · desliza para verlos y selecciona una etapa para filtrar</p>
+            <p><span data-state-count-copy>Calculando estados…</span> · desliza para verlos y selecciona una etapa para filtrar</p>
           </div>
           <ol class="workflow-timeline" aria-label="Distribución de sitios por estado del flujo operativo"></ol>
         </section>
@@ -80,11 +85,12 @@
               <option>Todos</option>
             </select>
           </div>
-          <div class="warn">2 sitios con atraso</div>
+          <div><button class="warn" type="button" data-filter-late aria-label="Alternar filtro de sitios con atraso" aria-pressed="false">Calculando atrasos…</button></div>
           <a class="btn" href="asignacion.html">+ Nueva asignación</a>
         </div>
 
         <table class="res tracking-table">
+          <caption class="sr-only">Sitios en seguimiento, estado actual, responsable, control de avance y plazo.</caption>
           <thead>
             <tr>
               <th>Sitio</th>
