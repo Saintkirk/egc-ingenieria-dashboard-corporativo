@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { initLoginFlow } from './login-flow.js';
+import { ROLES } from './roles.js';
+import { initLoginFlow, perfilesLoginHtml, ROLES_DISPONIBLES_LOGIN } from './login-flow.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -57,5 +58,19 @@ describe('carrusel del login', () => {
     documentMock.hidden = false;
     listeners.get('document:visibilitychange')();
     expect(windowMock.setInterval).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('perfiles del inicio de sesión', () => {
+  it('omite Contratista del selector sin eliminar su rol del sistema', () => {
+    const html = perfilesLoginHtml();
+
+    expect(ROLES_DISPONIBLES_LOGIN).toEqual(['jefe', 'revisor', 'terreno', 'dibujante']);
+    expect(html).not.toContain('data-select-role="contratista"');
+    expect(html).not.toContain('Contratista');
+    ['jefe', 'revisor', 'terreno', 'dibujante'].forEach(rol => {
+      expect(html).toContain(`data-select-role="${rol}"`);
+    });
+    expect(ROLES.contratista).toBeDefined();
   });
 });
