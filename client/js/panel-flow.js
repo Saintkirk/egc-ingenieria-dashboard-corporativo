@@ -1,7 +1,7 @@
 import {
-  FASES_ESTADO, ROLES_ESTADO, listarEstados, listarSitios, contarPorEstado,
+  FASES_ESTADO, listarEstados, listarSitios, contarPorEstado,
   accionSiguiente, motivoBloqueo, requisitosSitio, indicesPorFase,
-  crearEstadoPersonalizado, reiniciarDemo,
+  reiniciarDemo,
 } from './store.js';
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
@@ -30,13 +30,6 @@ function renderizarControlesEstados() {
     filtro.innerHTML = `<option value="">Todos</option>${estados.map(estado => `<option value="${estado.index}">${esc(estado.nombre)}</option>`).join('')}`;
     if ([...filtro.options].some(option => option.value === seleccionado)) filtro.value = seleccionado;
   }
-  const insertarDespues = document.getElementById('estado-despues');
-  if (insertarDespues) insertarDespues.innerHTML = `<option value="">Selecciona una etapa…</option>${estados.map(estado => {
-    const terminal = estado.id === 'base-14';
-    return `<option value="${estado.index}"${terminal ? ' disabled title="Etapa terminal; no tiene continuación"' : ''}>${String(estado.posicion).padStart(2, '0')} · ${esc(estado.nombre)}${terminal ? ' · terminal' : ''}</option>`;
-  }).join('')}`;
-  const lista = document.querySelector('[data-workflow-state-list]');
-  if (lista) lista.innerHTML = estados.map(estado => `<li><span class="configured-state-order">${String(estado.posicion).padStart(2, '0')}</span><span class="configured-state-copy"><b>${esc(estado.nombre)}</b>${estado.subtitulo ? `<small>${esc(estado.subtitulo)}</small>` : ''}</span><span class="configured-state-meta">${esc(etiquetaFase(estado.fase))}${estado.personalizado ? ` · ${esc(ROLES_ESTADO[estado.responsableRol])}` : ''}</span></li>`).join('');
   const metric = document.getElementById('metric-states');
   if (metric) metric.textContent = String(estados.length);
   const copy = document.querySelector('[data-state-count-copy]');
@@ -174,27 +167,6 @@ export function initPanelFlow(rol = 'jefe') {
     lateBadge.title = 'Filtrar sitios con atraso';
     lateBadge.addEventListener('click', () => { onlyLate = !onlyLate; lateBadge.style.outline = onlyLate ? '2px solid var(--alerta)' : ''; applyPanelFilters(); });
   }
-
-  const form = document.getElementById('form-estado-operativo');
-  const message = document.querySelector('[data-state-form-message]');
-  form?.addEventListener('submit', event => {
-    event.preventDefault();
-    const formData = new FormData(form);
-    const result = crearEstadoPersonalizado({
-      nombre: formData.get('nombre'), fase: formData.get('fase'), despuesDe: formData.get('despuesDe'),
-      responsableRol: formData.get('responsableRol'), subtitulo: formData.get('subtitulo'),
-    }, rol);
-    if (!result.ok) {
-      if (message) { message.textContent = result.error; message.dataset.type = 'error'; }
-      form.querySelector(`[name="${result.error.includes('nombre') ? 'nombre' : 'fase'}"]`)?.focus();
-      return;
-    }
-    form.reset();
-    renderizarPanel(rol);
-    applyPanelFilters();
-    if (message) { message.textContent = `Estado «${result.estado.nombre}» creado como etapa ${String(result.estado.posicion).padStart(2, '0')}. Responsable: ${ROLES_ESTADO[result.estado.responsableRol]}.`; message.dataset.type = 'success'; }
-    mostrarAviso({ titulo: 'Estado operativo creado', texto: `<b>${esc(result.estado.nombre)}</b> quedó en el flujo.`, detalle: `Fase ${esc(etiquetaFase(result.estado.fase))} · ${ROLES_ESTADO[result.estado.responsableRol]} avanza desde esta etapa.` });
-  });
 
   document.querySelector('[data-reset-demo]')?.addEventListener('click', () => {
     if (!window.confirm('¿Reiniciar los datos locales de la demo y restaurar los 15 estados originales?')) return;
