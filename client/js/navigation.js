@@ -6,6 +6,11 @@ const buildNavLink = (archivo, label, icon, rol) => {
   return `<a class="nav-link" href="${href}" data-route="${archivo}">${svgIcon(ICONS[icon])}<span>${label}</span></a>`;
 };
 
+const logoUrl = () => new URL(
+  location.pathname.includes('/client/') ? '../brand/logo-egc-azul.png' : 'brand/logo-egc-azul.png',
+  document.baseURI,
+).href;
+
 // Grupos de menú de un rol (o del menú público si no hay sesión)
 const buildNavGroups = rol => (rol ? ROLES[rol].grupos : MENU_PUBLICO).map(g => `
         <section class="nav-group" data-nav-group="${g.id}">
@@ -21,7 +26,7 @@ export function initDesktopNav(currentRoute, rol = null) {
 
   desktopSide.innerHTML = `
     <a class="brand" href="login.html" aria-label="EGC Ingeniería, inicio de sesión">
-      <span class="brand-mark"><img src="brand/logo-egc-azul.png" alt="EGC Ingeniería"></span>
+      <span class="brand-mark"><img src="${logoUrl()}" alt="EGC Ingeniería"></span>
     </a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">${svgIcon(ICONS.menu)}<span>Menú</span></button>
     <nav class="primary-nav" id="primary-nav" aria-label="Navegación principal">
@@ -112,7 +117,7 @@ export function initMobileNav(currentRoute, rol = null) {
   const links = grupos.flatMap(g => g.links).filter(([archivo]) => archivo).map(([archivo, label]) => [archivo, label]);
   const role = `${etiqueta} · ${identidad}`;
 
-  mobileBar.innerHTML = `<div class="mobile-brand"><span class="brand-mark"><img src="brand/logo-egc-azul.png" alt="EGC Ingeniería"></span><span>EGC <em>Ingeniería</em><small>${role} · <a href="login.html">Salir</a></small></span></div><button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">${svgIcon(ICONS.menu, '')}<span>Secciones</span></button>`;
+  mobileBar.innerHTML = `<div class="mobile-brand"><span class="brand-mark"><img src="${logoUrl()}" alt="EGC Ingeniería"></span><span>EGC <em>Ingeniería</em><small>${role} · <a href="login.html">Salir</a></small></span></div><button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">${svgIcon(ICONS.menu, '')}<span>Secciones</span></button>`;
 
   const menu = document.createElement('nav');
   menu.className = 'mobile-menu';
