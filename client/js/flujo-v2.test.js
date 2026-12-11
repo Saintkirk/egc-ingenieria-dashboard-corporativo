@@ -64,4 +64,13 @@ describe('contrato del flujo v2', () => {
     expect(ROLES.jefe.grupos[0].links[3]).toEqual(['crear-estado.html', 'Crear estado', 'add']);
     expect(PANTALLAS['crear-estado.html']).toEqual(['jefe']);
   });
+
+  it('abre Documentación y Contacto desde el logo y elimina el badge del login', () => {
+    const login = readFileSync(resolve(process.cwd(), 'client/login.html'), 'utf8');
+    expect(login).toContain('<details class="login-brand-menu"');
+    expect(login).toContain('href="documentacion.html">Documentación</a>');
+    expect(login).toContain('href="contacto.html">Contacto</a>');
+    expect(login).not.toContain('15 estados · Trazabilidad total');
+    expect(login).toContain('Ingeniería en terreno,<br><span>conectada de punta<br>a punta</span>');
+  });
 });

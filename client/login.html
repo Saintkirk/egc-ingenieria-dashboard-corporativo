@@ -20,27 +20,29 @@
     </div>
 
     <header class="login-header">
-      <a class="login-brand" href="login.html" aria-label="EGC Ingeniería, plataforma operacional">
-        <svg class="login-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id="egc-mark-gradient" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#8dc0ff"/>
-              <stop offset="1" stop-color="#1f5fd6"/>
-            </linearGradient>
-          </defs>
-          <path fill="url(#egc-mark-gradient)" d="M5 6h15.4l-4.6 7.4H5z"/>
-          <path fill="url(#egc-mark-gradient)" d="M5 16.3h18.2l-4.6 7.4H5z"/>
-          <path fill="url(#egc-mark-gradient)" d="M5 26.6h15.4L15.8 34H5z"/>
-                  </svg>
-        <span class="login-wordmark">EGC</span>
-        <span class="login-brand-divider" aria-hidden="true"></span>
-        <span class="login-tagline">Plataforma<br>Operacional</span>
-      </a>
-
-      <nav class="login-nav" aria-label="Navegación principal">
-        <a href="documentacion.html">Documentación</a>
-        <a href="contacto.html">Contacto</a>
-      </nav>
+      <details class="login-brand-menu" id="menu-marca">
+        <summary class="login-brand login-brand-trigger" aria-label="Abrir menú de EGC Ingeniería" aria-controls="enlaces-marca">
+          <svg class="login-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="egc-mark-gradient" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#8dc0ff"/>
+                <stop offset="1" stop-color="#1f5fd6"/>
+              </linearGradient>
+            </defs>
+            <path fill="url(#egc-mark-gradient)" d="M5 6h15.4l-4.6 7.4H5z"/>
+            <path fill="url(#egc-mark-gradient)" d="M5 16.3h18.2l-4.6 7.4H5z"/>
+            <path fill="url(#egc-mark-gradient)" d="M5 26.6h15.4L15.8 34H5z"/>
+          </svg>
+          <span class="login-wordmark">EGC</span>
+          <span class="login-brand-divider" aria-hidden="true"></span>
+          <span class="login-tagline">Plataforma<br>Operacional</span>
+          <svg class="login-brand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <nav class="login-brand-links" id="enlaces-marca" aria-label="Secciones de EGC Ingeniería">
+          <a href="documentacion.html">Documentación</a>
+          <a href="contacto.html">Contacto</a>
+        </nav>
+      </details>
 
       <details class="login-access" id="acceso">
         <summary class="login-access-button">
@@ -83,7 +85,6 @@
 
     <main class="login-main">
       <div class="login-copy">
-        <span class="login-badge"><i aria-hidden="true"></i>15 estados · Trazabilidad total</span>
         <h1>Ingeniería en terreno,<br><span>conectada de punta<br>a punta</span></h1>
         <p>Accede a la plataforma de operaciones, gestión de proyectos y documentación en tiempo real.</p>
       </div>
