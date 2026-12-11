@@ -9,28 +9,44 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <div class="login">
-    <section class="login-story" aria-label="Información de EGC Ingeniería">
-      <div class="login-brand">
-        <img class="login-logo" src="brand/logo-egc-azul.png" alt="EGC Ingeniería">
-        <span class="login-brand-label">Plataforma <em>operacional</em></span>
-      </div>
+  <div class="login login-portal">
+    <header class="login-portal-header">
+      <a class="login-portal-brand" href="login.html" aria-label="EGC Ingeniería, inicio">
+        <img class="login-portal-logo" src="brand/logo-egc-azul.png" alt="EGC Ingeniería">
+        <span>Plataforma <strong>operacional</strong></span>
+      </a>
+      <nav class="login-portal-nav" aria-label="Navegación institucional">
+        <a href="#acceso">Acceso por perfil</a>
+        <a href="#operacion">Operación</a>
+        <a href="#soporte">Soporte</a>
+      </nav>
+      <a class="login-portal-help" href="#soporte">Ayuda <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <div class="login-portal-body">
+    <section class="login-story" id="operacion" aria-label="Información de EGC Ingeniería">
+      <div class="login-story-topline"><span class="status-dot" aria-hidden="true"></span> Entorno corporativo · acceso seguro</div>
 
       <div class="login-story-copy">
+        <span class="login-portal-eyebrow">EGC Ingeniería · Etapa II</span>
         <h1>Control de sitios y planos en un solo flujo.</h1>
         <p>Seguimiento de asignaciones, visitas en terreno, revisión técnica y entrega de planos para equipos internos y contratistas.</p>
+        <div class="login-story-metrics" aria-label="Alcance de la plataforma">
+          <span><b>15</b> estados operativos</span>
+          <span><b>5</b> perfiles de trabajo</span>
+          <span><b>1</b> flujo trazable</span>
+        </div>
       </div>
 
-      <div class="login-story-meta">Prototipo de operación · Etapa II</div>
+      <div class="login-story-meta">Gestión operacional para equipos internos y contratistas</div>
     </section>
 
-    <main class="login-panel">
+    <main class="login-panel" id="acceso">
       <div class="login-box">
         <div class="login-heading">
-          <div class="login-status"><span class="status-dot" aria-hidden="true"></span> Entorno corporativo · acceso seguro</div>
           <span class="login-kicker">Identificación de usuario</span>
           <h2>Accede a tu espacio de trabajo</h2>
-          <p>Selecciona un perfil para cargar sus permisos, responsables y vista operativa.</p>
+          <p>Selecciona tu perfil para cargar permisos, responsables y la vista operativa correspondiente.</p>
         </div>
 
         <div class="login-step" data-login-step="profiles">
@@ -61,6 +77,12 @@
         <p class="login-note"><b>Modo demostración:</b> no se solicitan credenciales reales. Cada perfil abre solo las pantallas y acciones que le corresponden.</p>
       </div>
     </main>
+    </div>
+
+    <footer class="login-portal-footer" id="soporte">
+      <span>EGC Ingeniería · Plataforma corporativa</span>
+      <span>Acceso protegido por perfil y responsabilidad operativa</span>
+    </footer>
   </div>
 
 

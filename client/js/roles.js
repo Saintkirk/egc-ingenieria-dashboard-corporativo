@@ -33,6 +33,12 @@ export const ROLES = {
     permisos: ['Registrar visitas', 'Enlazar informes', 'Ver sitios de Equipo A'],
     grupos: [{ id: 'terreno', titulo: 'Mi trabajo', icono: 'grid', links: [['terreno.html', 'Mis visitas', 'sites']] }]
   },
+  contratista: {
+    etiqueta: 'Contratista', correo: 'contratista1@empresa.cl', identidad: 'Contratista 1', inicio: 'detalle.html',
+    descripcion: 'Opera visitas y evidencias únicamente en los sitios que tiene asignados.',
+    permisos: ['Ver sitios asignados', 'Registrar evidencias', 'Informar visita'],
+    grupos: [{ id: 'contratista', titulo: 'Mi trabajo', icono: 'grid', links: [['detalle.html', 'Sitios asignados', 'sites']] }]
+  },
   dibujante: {
     etiqueta: 'Dibujante', correo: 'dibujante2@empresa.cl', identidad: 'Dibujante 2', inicio: 'dibujante.html',
     descripcion: 'Produce y entrega planos de los sitios asignados.',
@@ -45,7 +51,7 @@ export const ROLES = {
 export const PANTALLAS = {
   'panel.html': ['jefe'],
   'asignacion.html': ['jefe'],
-  'detalle.html': ['jefe', 'revisor', 'terreno', 'dibujante'],
+  'detalle.html': ['jefe', 'revisor', 'terreno', 'contratista', 'dibujante'],
   'revisor.html': ['revisor'],
   'terreno.html': ['terreno'],
   'dibujante.html': ['dibujante']

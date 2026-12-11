@@ -1,0 +1,54 @@
+/* Propuesta 1 · portal institucional EGC Ingeniería */
+.login-portal { display: block; min-height: 100vh; background: #f3f6fa; color: var(--egc-ink); }
+.login-portal-header { display: grid; grid-template-columns: minmax(230px, 1fr) auto minmax(120px, 1fr); align-items: center; gap: 28px; min-height: 76px; padding: 0 clamp(22px, 5vw, 76px); background: var(--egc-navy); color: #fff; }
+.login-portal-brand { display: inline-flex; align-items: center; gap: 14px; width: fit-content; color: #fff; font-family: "Montserrat", Arial, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-decoration: none; }
+.login-portal-logo { width: 142px; filter: brightness(0) invert(1); }
+.login-portal-brand span { padding-left: 14px; border-left: 1px solid rgba(255,255,255,.28); }
+.login-portal-brand strong { color: #a9d7ff; font-weight: 700; }
+.login-portal-nav { display: flex; align-items: center; gap: clamp(16px, 3vw, 34px); }
+.login-portal-nav a, .login-portal-help { color: #dce8f5; font-size: 12px; font-weight: 700; text-decoration: none; }
+.login-portal-nav a:hover, .login-portal-help:hover { color: #fff; }
+.login-portal-help { justify-self: end; padding: 9px 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; }
+.login-portal-body { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(430px, .88fr); min-height: calc(100vh - 128px); }
+.login-portal .login-story { min-height: 0; padding: clamp(46px, 7vw, 104px) clamp(28px, 7vw, 110px); background: linear-gradient(135deg, rgba(7,24,52,.98), rgba(10,56,103,.88)), radial-gradient(circle at 72% 70%, #2b88c9 0, transparent 34%), #0b1f3a; }
+.login-portal .login-story::before { position: absolute; inset: 0; background: linear-gradient(120deg, transparent 0 48%, rgba(160,215,255,.09) 48.2% 48.5%, transparent 48.7%), repeating-linear-gradient(155deg, transparent 0 42px, rgba(255,255,255,.035) 43px 44px); content: ""; pointer-events: none; }
+.login-portal .login-story::after { right: 5%; bottom: 12%; width: min(60%, 520px); opacity: .25; filter: brightness(1.4); }
+.login-story-topline { position: relative; z-index: 1; display: flex; align-items: center; gap: 9px; color: #b9d6ec; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.login-portal-eyebrow { display: block; margin-bottom: 18px; color: #8cc9f1; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.login-portal .login-story-copy { max-width: 610px; }
+.login-portal .login-story h1 { max-width: 12ch; margin-bottom: 22px; color: #fff; font-size: clamp(38px, 5vw, 70px); }
+.login-portal .login-story p { max-width: 49ch; color: #c9d9e9; font-size: 16px; }
+.login-story-metrics { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 36px; color: #a8c2d8; font-size: 11px; }
+.login-story-metrics span { display: grid; gap: 3px; padding-left: 12px; border-left: 2px solid #50a8dc; }
+.login-story-metrics b { color: #fff; font-family: "Montserrat", Arial, sans-serif; font-size: 18px; }
+.login-portal .login-story-meta { color: #a9c0d4; }
+.login-portal .login-panel { align-items: center; padding: clamp(30px, 6vw, 82px) clamp(24px, 6vw, 90px); background: #f6f8fb; }
+.login-portal .login-box { width: min(100%, 620px); padding: clamp(24px, 3vw, 42px); border: 1px solid #d9e2ec; border-radius: 14px; background: rgba(255,255,255,.98); box-shadow: 0 22px 60px rgba(11,31,58,.12); }
+.login-portal .login-heading { margin-bottom: 26px; }
+.login-portal .login-heading h2 { font-size: clamp(25px, 3vw, 34px); }
+.login-portal .login-heading p { color: #60748a; }
+.login-portal .profile-grid { gap: 12px; }
+.login-portal .profile-card { min-height: 214px; border-radius: 10px; box-shadow: 0 6px 18px rgba(11,31,58,.05); }
+.login-portal .profile-card:hover { border-color: #6aa9d4; box-shadow: 0 14px 30px rgba(20,88,166,.14); }
+.login-portal .profile-card h3 { font-size: 16px; }
+.login-portal .profile-card p { font-size: 11px; }
+.login-portal .profile-card-cta { color: var(--egc-blue); }
+.login-portal-footer { display: flex; justify-content: space-between; gap: 16px; padding: 16px clamp(22px, 5vw, 76px); border-top: 1px solid #d9e2ec; background: #fff; color: #718298; font-size: 10px; }
+@media (max-width: 900px) {
+  .login-portal-header { grid-template-columns: 1fr auto; }
+  .login-portal-nav { display: none; }
+  .login-portal-body { grid-template-columns: 1fr; }
+  .login-portal .login-story { min-height: 460px; }
+  .login-portal .login-panel { padding: 30px 18px 52px; }
+}
+@media (max-width: 620px) {
+  .login-portal-header { min-height: 68px; padding-inline: 18px; }
+  .login-portal-logo { width: 116px; }
+  .login-portal-brand span { display: none; }
+  .login-portal-help { padding: 8px 10px; font-size: 10px; }
+  .login-portal .login-story { min-height: 390px; padding: 34px 22px 40px; }
+  .login-portal .login-story h1 { font-size: 36px; }
+  .login-story-metrics { gap: 14px; }
+  .login-portal .login-box { padding: 22px 17px; }
+  .login-portal-footer { flex-direction: column; padding: 14px 18px; }
+}
