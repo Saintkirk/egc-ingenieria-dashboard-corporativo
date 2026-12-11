@@ -21,8 +21,25 @@
   position: absolute;
   z-index: -2;
   inset: 0;
-  background: #071325 url("../brand/login-hero.jpg") center / cover no-repeat;
+  background: #071325;
 }
+
+/* Cuatro fotos 16:9 que se turnan con un fundido lento; cada una define su punto focal. */
+.login-page-photo {
+  position: absolute;
+  inset: 0;
+  background: var(--foto) no-repeat var(--focal, center center) / cover;
+  opacity: 0;
+  transition: opacity 1.4s ease-in-out;
+  will-change: opacity;
+}
+
+.login-page-photo.is-active { opacity: 1; }
+
+.login-page-photo--1 { --foto: url("../brand/fondos/login-1.jpg"); --focal: 62% center; }
+.login-page-photo--2 { --foto: url("../brand/fondos/login-2.jpg"); --focal: 64% center; }
+.login-page-photo--3 { --foto: url("../brand/fondos/login-3.jpg"); --focal: 58% center; }
+.login-page-photo--4 { --foto: url("../brand/fondos/login-4.jpg"); --focal: 66% center; }
 
 .login-page::before {
   position: absolute;
@@ -451,6 +468,10 @@
 
 @media (max-width: 820px) {
   .login-page { gap: 22px; }
+  /* En formato vertical el texto cae sobre la foto: el velo pasa a ser vertical y más denso. */
+  .login-page::before {
+    background: linear-gradient(180deg, rgba(4, 12, 26, .28) 0%, rgba(4, 12, 26, .62) 26%, rgba(4, 12, 26, .86) 48%, rgba(4, 12, 26, .94) 72%, rgba(4, 12, 26, .96) 100%);
+  }
   .login-header {
     flex-wrap: wrap;
     gap: 10px;
@@ -477,11 +498,18 @@
   .login-copy h1 { margin: 16px 0 12px; }
   .login-menu { padding: 12px; }
   .login-profile { padding: 9px 8px; }
+  .login-page-photo--1 { --focal: 72% center; }
+  .login-page-photo--2 { --focal: 74% center; }
+  .login-page-photo--3 { --focal: 68% center; }
+  .login-page-photo--4 { --focal: 72% center; }
 }
 
 @media (max-width: 560px) {
   .login-page { padding: 12px 14px 16px; }
-  .login-page-bg { background-position: 72% center; }
+  .login-page-photo--1 { --focal: 80% center; }
+  .login-page-photo--2 { --focal: 82% center; }
+  .login-page-photo--3 { --focal: 76% center; }
+  .login-page-photo--4 { --focal: 78% center; }
   .login-access-button { padding: 10px 12px; font-size: 13px; }
   .login-wordmark { font-size: 20px; }
   .login-mark { width: 30px; height: 30px; }
@@ -491,5 +519,6 @@
 @media (prefers-reduced-motion: reduce) {
   .login-menu,
   .login-form,
-  .login-chevron { animation: none; transition: none; }
+  .login-chevron,
+  .login-page-photo { animation: none; transition: none; }
 }
