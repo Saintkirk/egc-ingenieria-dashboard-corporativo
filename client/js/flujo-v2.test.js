@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ACCIONES, ESTADOS_BASE } from './store.js';
-import { ROLES } from './roles.js';
+import { PANTALLAS, ROLES } from './roles.js';
 
 const tiposValidos = new Set(['TSS Nuevo', 'Survey', 'LVES', 'Drone']);
 
@@ -52,6 +52,16 @@ describe('contrato del flujo v2', () => {
   it('no muestra el calendario V2 obsoleto en el menú del jefe', () => {
     const links = ROLES.jefe.grupos.flatMap(group => group.links);
     expect(links.some(([, label]) => label === 'Calendario · V2')).toBe(false);
-    expect(links.map(([href]) => href)).toEqual(['panel.html', 'asignacion.html', 'detalle.html']);
+    expect(links.map(([href]) => href)).toEqual(['panel.html', 'asignacion.html', 'detalle.html', 'crear-estado.html']);
+  });
+
+  it('mantiene Crear estado fuera del dashboard y en una página independiente', () => {
+    const panel = readFileSync(resolve(process.cwd(), 'client/panel.html'), 'utf8');
+    const creationPage = readFileSync(resolve(process.cwd(), 'client/crear-estado.html'), 'utf8');
+    expect(panel).not.toContain('id="form-estado-operativo"');
+    expect(creationPage).toContain('id="form-estado-operativo"');
+    expect(creationPage).toContain('data-workflow-state-list');
+    expect(ROLES.jefe.grupos[0].links[3]).toEqual(['crear-estado.html', 'Crear estado', 'add']);
+    expect(PANTALLAS['crear-estado.html']).toEqual(['jefe']);
   });
 });

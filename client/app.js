@@ -1,5 +1,6 @@
 import { initDesktopNav, initMobileNav, enhanceResponsiveTables } from './js/navigation.js';
 import { initPanelFlow } from './js/panel-flow.js';
+import { initStateCreationFlow } from './js/state-creation-flow.js';
 import { initReviewFlow } from './js/review-flow.js';
 import { initAsignacionFlow } from './js/asignacion-flow.js';
 import { initDetalleFlow } from './js/detalle-flow.js';
@@ -29,6 +30,7 @@ initMobileNav(currentRoute, sesion.rol);
 // 2. Capa de flujos por vista
 const ROUTE_HANDLERS = {
   'panel.html': initPanelFlow,
+  'crear-estado.html': initStateCreationFlow,
   'revisor.html': initReviewFlow,
   'asignacion.html': initAsignacionFlow,
   'detalle.html': initDetalleFlow,

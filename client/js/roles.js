@@ -4,7 +4,7 @@
 
 const CLAVE_ROL = 'egc-demo-rol';
 // Evita recuperar HTML antiguo sin bundle después de una publicación.
-const UI_VERSION = 'egc-20261125';
+const UI_VERSION = 'egc-20261211';
 
 // links: [archivo, etiqueta, ícono, { deshabilitado }]
 export const ROLES = {
@@ -17,7 +17,8 @@ export const ROLES = {
       links: [
         ['panel.html', 'Panel', 'panel'],
         ['asignacion.html', 'Nueva asignación', 'add'],
-        ['detalle.html', 'Sitios', 'sites']
+        ['detalle.html', 'Sitios', 'sites'],
+        ['crear-estado.html', 'Crear estado', 'add']
       ]
     }]
   },
@@ -51,6 +52,7 @@ export const ROLES = {
 export const PANTALLAS = {
   'panel.html': ['jefe'],
   'asignacion.html': ['jefe'],
+  'crear-estado.html': ['jefe'],
   'detalle.html': ['jefe', 'revisor', 'terreno', 'contratista', 'dibujante'],
   'revisor.html': ['revisor'],
   'terreno.html': ['terreno'],
