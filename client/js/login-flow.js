@@ -3,9 +3,8 @@ import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const INTERVALO_FONDO = 5000;
-const DURACION_TRANSICION_FONDO = 1050;
 
-// Avanza las fotos del hero como un carrusel; anima la salida y la entrada en paralelo.
+// Rota las fotos del hero; el fundido cruzado queda a cargo de CSS.
 function iniciarFondos() {
   const fotos = [...document.querySelectorAll('.login-page-photo')];
   if (fotos.length < 2) return;
@@ -13,14 +12,9 @@ function iniciarFondos() {
   let temporizador = null;
 
   const avanzar = () => {
-    const saliente = fotos[actual];
-    const siguiente = (actual + 1) % fotos.length;
-    const entrante = fotos[siguiente];
-    saliente.classList.add('is-leaving');
-    saliente.classList.remove('is-active');
-    entrante.classList.add('is-active');
-    actual = siguiente;
-    window.setTimeout(() => saliente.classList.remove('is-leaving'), DURACION_TRANSICION_FONDO);
+    fotos[actual].classList.remove('is-active');
+    actual = (actual + 1) % fotos.length;
+    fotos[actual].classList.add('is-active');
   };
   const iniciar = () => { temporizador ??= window.setInterval(avanzar, INTERVALO_FONDO); };
   const detener = () => { window.clearInterval(temporizador); temporizador = null; };
