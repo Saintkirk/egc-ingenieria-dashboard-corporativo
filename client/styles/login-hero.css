@@ -5,7 +5,7 @@
   min-height: 100vh;
   flex-direction: column;
   overflow: hidden;
-  background: #091426 url("../brand/login-hero-telecom.jpeg") center / cover no-repeat;
+  background: #091426 url("../brand/login-hero-scene.jpeg") center / cover no-repeat;
   color: #fff;
   isolation: isolate;
 }
@@ -71,7 +71,6 @@
 .login-hero .profile-card h3 { margin: 0; color: #edf5fb; font-family: "Manrope", Arial, sans-serif; font-size: 13px; font-weight: 600; }
 .login-hero .profile-card.is-selected .profile-card-select { border-radius: 8px; background: rgba(130, 177, 211, .2); }
 .login-hero .profile-card.is-selected .profile-initial { background: #286da4; }
-.login-hero .login-hero-google { display: flex; align-items: center; gap: 9px; margin-top: 12px; padding: 10px 11px; border: 1px solid rgba(205, 224, 239, .28); border-radius: 7px; background: rgba(255,255,255,.08); color: #f1f7fc; font-size: 12px; font-weight: 700; }
 .login-hero .google-mark { color: #77aef5; font-family: Arial, sans-serif; font-size: 17px; font-weight: 800; }
 .login-hero-footer { width: min(100% - 132px, 1140px); margin: 0 auto 28px; padding-top: 15px; border-top: 1px solid rgba(214, 229, 242, .22); color: #aab9c8; font-size: 10px; }
 
@@ -111,7 +110,7 @@
 /* Ajuste de interacción: el acceso vive en el botón superior y no queda abierto por defecto. */
 .login-hero { background: #091426; }
 .login-hero::before { background: linear-gradient(90deg, rgba(5,14,30,.96) 0%, rgba(5,14,30,.82) 38%, rgba(5,14,30,.26) 75%), linear-gradient(180deg, rgba(4,12,26,.58), rgba(4,12,26,.3) 48%, rgba(4,12,26,.82)); }
-.login-hero::after { position: absolute; z-index: -2; inset: 0 0 0 34%; background: url("../brand/login-hero-telecom.jpeg") 72% center / cover no-repeat; content: ""; }
+.login-hero::after { position: absolute; z-index: -2; inset: 0 0 0 34%; background: url("../brand/login-hero-scene.jpeg") 72% center / cover no-repeat; content: ""; }
 .login-hero-nav { position: relative; z-index: 5; }
 .login-hero-dropdown { position: relative; justify-self: end; }
 .login-hero-dropdown summary { display: block; padding: 11px 17px; border: 1px solid #4e9af2; border-radius: 8px; background: linear-gradient(180deg, #3f8fee, #1e65ca); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; list-style: none; box-shadow: 0 6px 18px rgba(28,111,218,.3); }
