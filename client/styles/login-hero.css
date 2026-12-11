@@ -24,29 +24,20 @@
   background: #071325;
 }
 
-/* Cuatro fotos 16:9 en carrusel lateral; cada una define su punto focal. */
+/* Fundido cruzado entre cuatro fotos 16:9; cada una define su punto focal. */
 .login-page-photo {
   position: absolute;
   inset: 0;
   background: var(--foto) no-repeat var(--focal, center center) / cover;
-  transform: translateX(100%);
-  transition: none;
-  will-change: transform;
-}
-
-.login-page-photo.is-active,
-.login-page-photo.is-leaving {
-  transition: transform 1.05s cubic-bezier(.22, .72, .25, 1);
+  opacity: 0;
+  transform: scale(1.025);
+  transition: opacity 1.8s ease-in-out, transform 5s linear;
 }
 
 .login-page-photo.is-active {
   z-index: 1;
-  transform: translateX(0);
-}
-
-.login-page-photo.is-leaving {
-  z-index: 2;
-  transform: translateX(-100%);
+  opacity: 1;
+  transform: scale(1);
 }
 
 .login-page-photo--1 { --foto: url("../brand/fondos/login-1.jpg"); --focal: 62% center; }
