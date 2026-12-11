@@ -4,41 +4,87 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1427">
+  <meta name="description" content="Acceso a la plataforma operacional de EGC Ingeniería: sitios, visitas de terreno, informes y planos en tiempo real.">
   <title>Inicio de sesión · EGC Ingeniería</title>
-  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-DrAj6d3V.js"></script>
-  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/app-BzMWs9LX.css">
+  <script type="module" crossorigin src="/egc-ingenieria-dashboard-corporativo/assets/app-_YsrN2T1.js"></script>
+  <link rel="stylesheet" crossorigin href="/egc-ingenieria-dashboard-corporativo/assets/app-Dg-ZOHcX.css">
 </head>
-<body>
-  <div class="login login-hero login-reference">
-    <div class="login-reference-mask" aria-hidden="true"></div>
-    <details class="login-hero-dropdown" id="acceso">
-      <summary aria-label="Abrir inicio de sesión"><span class="sr-only">Inicio de sesión</span></summary>
-      <section class="login-hero-access" aria-label="Acceso por perfil">
-        <div class="login-hero-access-heading">
-          <span class="login-kicker">Acceso por perfil</span>
-          <h2>Selecciona tu espacio</h2>
-          <p>Elige el perfil que corresponde a tus responsabilidades.</p>
-        </div>
+<body class="login-body">
+  <div class="login-page">
+    <div class="login-page-bg" aria-hidden="true"></div>
 
-        <div class="login-step" data-login-step="profiles">
-          <div class="profile-grid" data-login-profiles aria-label="Perfiles disponibles">
-            <noscript>Activa JavaScript para ver los perfiles disponibles.</noscript>
+    <header class="login-header">
+      <a class="login-brand" href="login.html" aria-label="EGC Ingeniería, plataforma operacional">
+        <svg class="login-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="egc-mark-gradient" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#8dc0ff"/>
+              <stop offset="1" stop-color="#1f5fd6"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#egc-mark-gradient)" d="M5 6h15.4l-4.6 7.4H5z"/>
+          <path fill="url(#egc-mark-gradient)" d="M5 16.3h18.2l-4.6 7.4H5z"/>
+          <path fill="url(#egc-mark-gradient)" d="M5 26.6h15.4L15.8 34H5z"/>
+                  </svg>
+        <span class="login-wordmark">EGC</span>
+        <span class="login-brand-divider" aria-hidden="true"></span>
+        <span class="login-tagline">Plataforma<br>Operacional</span>
+      </a>
+
+      <nav class="login-nav" aria-label="Navegación principal">
+        <a href="panel.html">Panel</a>
+        <a href="https://github.com/Saintkirk/egc-ingenieria-dashboard-corporativo#readme" target="_blank" rel="noopener">Documentación</a>
+        <a href="https://github.com/Saintkirk/egc-ingenieria-dashboard-corporativo/issues" target="_blank" rel="noopener">Contacto</a>
+      </nav>
+
+      <details class="login-access" id="acceso">
+        <summary class="login-access-button">
+          <span>Inicio de sesión</span>
+          <svg class="login-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+
+        <div class="login-menu" role="group" aria-label="Acceso por perfil">
+          <div class="login-menu-head">
+            <span class="login-kicker">Acceso por perfil</span>
+            <p>Selecciona el espacio que corresponde a tus responsabilidades.</p>
           </div>
-        </div>
 
-        <form class="login-form" data-login-form hidden novalidate>
-          <div class="login-form-heading"><span class="login-kicker">Perfil seleccionado</span><button class="login-change" type="button" data-login-change>Cambiar perfil</button></div>
-          <div class="selected-profile" data-login-selected-card></div>
-          <label class="field-label" for="login-email">Correo corporativo</label>
-          <input class="in" id="login-email" name="email" type="email" autocomplete="username" required>
-          <label class="field-label" for="login-password">Clave de demostración</label>
-          <div class="password-field"><input class="in" id="login-password" name="password" type="password" value="demo2026" autocomplete="current-password" minlength="6" required><button type="button" class="password-toggle" data-password-toggle>Mostrar</button></div>
-          <p class="field-hint">Demo funcional: utiliza la clave <b>demo2026</b>.</p>
-          <p class="login-error" data-login-error role="alert" hidden></p>
-          <button class="login-hero-submit" type="submit">Continuar con el acceso <span aria-hidden="true">→</span></button>
-        </form>
-      </section>
-    </details>
+          <div class="login-step" data-login-step="profiles">
+            <div class="login-profiles" data-login-profiles aria-label="Perfiles disponibles">
+              <noscript>Activa JavaScript para ver los perfiles disponibles.</noscript>
+            </div>
+          </div>
+
+          <form class="login-form" data-login-form hidden novalidate>
+            <div class="login-form-head">
+              <span class="login-kicker">Perfil seleccionado</span>
+              <button class="login-change" type="button" data-login-change>Cambiar perfil</button>
+            </div>
+            <div class="login-selected" data-login-selected-card></div>
+            <label class="login-label" for="login-email">Correo corporativo</label>
+            <input class="login-input" id="login-email" name="email" type="email" autocomplete="username" required>
+            <label class="login-label" for="login-password">Clave de demostración</label>
+            <div class="login-password">
+              <input class="login-input" id="login-password" name="password" type="password" value="demo2026" autocomplete="current-password" minlength="6" required>
+              <button type="button" class="login-password-toggle" data-password-toggle>Mostrar</button>
+            </div>
+            <p class="login-hint">Demo funcional: utiliza la clave <b>demo2026</b>.</p>
+            <p class="login-error" data-login-error role="alert" hidden></p>
+            <button class="login-submit" type="submit">Entrar al panel <span aria-hidden="true">→</span></button>
+          </form>
+        </div>
+      </details>
+    </header>
+
+    <main class="login-main">
+      <div class="login-copy">
+        <span class="login-badge"><i aria-hidden="true"></i>15 estados · Trazabilidad total</span>
+        <h1>Ingeniería en terreno,<br><span>conectada de punta<br>a punta</span></h1>
+        <p>Accede a la plataforma de operaciones, gestión de proyectos y documentación en tiempo real.</p>
+      </div>
+    </main>
+
+    <footer class="login-footer">EGC INGENIERÍA © 2026 · Todos los derechos reservados</footer>
   </div>
 </body>
 </html>

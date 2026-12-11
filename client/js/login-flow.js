@@ -2,28 +2,34 @@ import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
 
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const perfilCard = (rol, perfil) => `
-  <article class="profile-card" data-profile-card="${esc(rol)}">
-    <button class="profile-card-select" type="button" data-select-role="${esc(rol)}" aria-label="Seleccionar perfil ${esc(perfil.etiqueta)}">
-      <div class="profile-card-head">
-        <div><span class="profile-kicker">Perfil operativo</span><h3>${esc(perfil.etiqueta)}</h3></div>
-        <span class="profile-initial" aria-hidden="true">${esc(perfil.etiqueta.charAt(0))}</span>
-      </div>
-      <p>${esc(perfil.descripcion)}</p>
-      <ul>${perfil.permisos.map(permiso => `<li>${esc(permiso)}</li>`).join('')}</ul>
-      <span class="profile-card-cta">Continuar con este perfil <span aria-hidden="true">→</span></span>
-    </button>
-  </article>`;
+const iconoSvg = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
+// Íconos del menú de acceso, alineados con el lenguaje visual de la cabecera.
+const ICONOS_ACCESO = {
+  jefe: iconoSvg('<circle cx="12" cy="8.5" r="3.2"/><path d="M5 20c0-3.3 3.1-5.6 7-5.6s7 2.3 7 5.6"/>'),
+  revisor: iconoSvg('<path d="M9 4.5h6M8 4.5H6.5v15h11v-15H16"/><path d="M9.5 10h5M9.5 13.5h5M9.5 17h3"/>'),
+  terreno: iconoSvg('<path d="M12 4.5v15M8.5 19.5h7M12 4.5 7 9M12 4.5l5 4.5"/><path d="M6.5 9.5a4 4 0 0 0 3 3M17.5 9.5a4 4 0 0 1-3 3"/>'),
+  contratista: iconoSvg('<path d="M4 13a8 8 0 0 1 16 0z"/><path d="M10 13V6.5M14 13V6.5"/><path d="M5 16.5c2.2 1.4 4.5 2 7 2s4.8-.6 7-2"/>'),
+  dibujante: iconoSvg('<path d="M15.5 4.5 19.5 8.5 8.5 19.5H4.5v-4z"/><path d="m13 7 4 4"/>')
+};
+
+const perfilFila = (rol, perfil) => `
+  <button class="login-profile" type="button" data-select-role="${esc(rol)}">
+    <span class="login-profile-icon">${ICONOS_ACCESO[rol] ?? ICONOS_ACCESO.jefe}</span>
+    <span class="login-profile-label">${esc(perfil.etiqueta)}</span>
+    <svg class="login-profile-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+  </button>`;
 
 export function initLoginFlow() {
+  const acceso = document.querySelector('.login-access');
   const container = document.querySelector('[data-login-profiles]');
   const form = document.querySelector('[data-login-form]');
   if (!container || !form) return;
 
-  container.innerHTML = Object.entries(ROLES).map(([rol, perfil]) => perfilCard(rol, perfil)).join('');
+  container.innerHTML = Object.entries(ROLES).map(([rol, perfil]) => perfilFila(rol, perfil)).join('');
+
   const profileStep = document.querySelector('[data-login-step="profiles"]');
   const selectedCard = form.querySelector('[data-login-selected-card]');
-  const selectedLabel = form.querySelector('[data-login-selected]');
   const emailInput = form.querySelector('#login-email');
   const passwordInput = form.querySelector('#login-password');
   const error = form.querySelector('[data-login-error]');
@@ -34,13 +40,17 @@ export function initLoginFlow() {
     error.hidden = !message;
   };
 
+  const mostrarPerfiles = () => {
+    form.hidden = true;
+    profileStep.hidden = false;
+  };
+
   const selectRole = rol => {
     const perfil = ROLES[rol];
     if (!perfil) return;
     selectedRole = rol;
-    container.querySelectorAll('.profile-card').forEach(card => card.classList.toggle('is-selected', card.dataset.profileCard === rol));
-    selectedCard.innerHTML = `<span class="profile-initial" aria-hidden="true">${esc(perfil.etiqueta.charAt(0))}</span><div><b>${esc(perfil.etiqueta)}</b><small>${esc(perfil.correo)} · ${esc(perfil.identidad)}</small></div>`;
-    selectedLabel.textContent = `${perfil.etiqueta} · ${perfil.identidad}`;
+    container.querySelectorAll('.login-profile').forEach(fila => fila.classList.toggle('is-selected', fila.dataset.selectRole === rol));
+    selectedCard.innerHTML = `<span class="login-selected-icon">${ICONOS_ACCESO[rol] ?? ''}</span><div><b>${esc(perfil.etiqueta)}</b><small>${esc(perfil.correo)} · ${esc(perfil.identidad)}</small></div>`;
     emailInput.value = perfil.correo;
     showError('');
     profileStep.hidden = true;
@@ -54,9 +64,8 @@ export function initLoginFlow() {
   });
 
   form.querySelector('[data-login-change]')?.addEventListener('click', () => {
-    form.hidden = true;
-    profileStep.hidden = false;
-    container.querySelector(`[data-profile-card="${CSS.escape(selectedRole || '')}"] button`)?.focus();
+    mostrarPerfiles();
+    container.querySelector(`[data-select-role="${CSS.escape(selectedRole || '')}"]`)?.focus();
   });
 
   form.querySelector('[data-password-toggle]')?.addEventListener('click', event => {
@@ -74,4 +83,17 @@ export function initLoginFlow() {
     iniciarSesionDemo(selectedRole);
     window.location.href = urlPara(ROLES[selectedRole].inicio, selectedRole);
   });
+
+  if (acceso) {
+    // El enlace directo #acceso abre el menú, y el panel se cierra al hacer clic fuera o con Escape.
+    if (window.location.hash === '#acceso') acceso.open = true;
+    document.addEventListener('click', event => {
+      if (acceso.open && !acceso.contains(event.target)) acceso.close();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !acceso.open) return;
+      acceso.open = false;
+      acceso.querySelector('summary')?.focus();
+    });
+  }
 }
