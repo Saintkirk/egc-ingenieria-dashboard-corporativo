@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1427">
+  <meta name="description" content="Canal de contacto del prototipo EGC Ingeniería para consultas, errores y propuestas de mejora.">
+  <title>Contacto · EGC Ingeniería</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/contact-form.js"></script>
+</head>
+<body class="login-body">
+  <div class="login-page info-page">
+    <div class="login-page-bg" aria-hidden="true">
+      <span class="login-page-photo login-page-photo--1 is-active"></span>
+    </div>
+    <a class="info-skip" href="#contenido">Saltar al contenido</a>
+
+    <header class="login-header">
+      <a class="login-brand" href="login.html" aria-label="EGC Ingeniería, inicio">
+        <svg class="login-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+          <defs><linearGradient id="egc-mark-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8dc0ff"/><stop offset="1" stop-color="#1f5fd6"/></linearGradient></defs>
+          <path fill="url(#egc-mark-gradient)" d="M5 6h15.4l-4.6 7.4H5z"/>
+          <path fill="url(#egc-mark-gradient)" d="M5 16.3h18.2l-4.6 7.4H5z"/>
+          <path fill="url(#egc-mark-gradient)" d="M5 26.6h15.4L15.8 34H5z"/>
+        </svg>
+        <span class="login-wordmark">EGC</span>
+        <span class="login-brand-divider" aria-hidden="true"></span>
+        <span class="login-tagline">Plataforma<br>Operacional</span>
+      </a>
+      <nav class="login-nav" aria-label="Navegación principal">
+        <a href="login.html">Inicio</a>
+        <a href="documentacion.html">Documentación</a>
+        <a href="contacto.html" aria-current="page">Contacto</a>
+      </nav>
+      <a class="login-access-button info-top-cta" href="login.html#acceso">Entrar a la demo</a>
+    </header>
+
+    <main class="info-main" id="contenido">
+      <section class="info-hero info-hero--contact" aria-labelledby="titulo-contacto">
+        <div class="info-hero-copy">
+          <p class="info-eyebrow">Canal del proyecto</p>
+          <h1 id="titulo-contacto">Contacto y <span>comentarios</span></h1>
+          <p class="info-lead">¿Encontraste un problema o tienes una sugerencia sobre el prototipo? Prepara una consulta para el repositorio del proyecto.</p>
+        </div>
+        <div class="info-contact-summary">
+          <span class="info-contact-icon" aria-hidden="true">↗</span>
+          <div><strong>GitHub Issues</strong><p>Canal público para consultas, errores y propuestas.</p></div>
+        </div>
+      </section>
+
+      <div class="info-contact-grid">
+        <section class="info-panel" aria-labelledby="titulo-formulario">
+          <div class="info-section-heading info-section-heading--compact">
+            <p class="info-eyebrow">Escríbenos</p>
+            <h2 id="titulo-formulario">Prepara una consulta</h2>
+            <p>El formulario no envía ni guarda datos en este sitio: abrirá un borrador en GitHub para que lo revises y decidas si publicarlo.</p>
+          </div>
+          <form class="info-form" data-contact-form>
+            <div class="info-form-row">
+              <label class="info-field"><span>Tipo de mensaje</span>
+                <select name="category" required>
+                  <option value="" selected disabled>Selecciona una opción</option>
+                  <option value="Consulta">Consulta</option>
+                  <option value="Error">Reportar un error</option>
+                  <option value="Mejora">Proponer una mejora</option>
+                </select>
+              </label>
+              <label class="info-field"><span>Asunto</span>
+                <input name="title" type="text" maxlength="120" minlength="4" required placeholder="Resumen breve">
+              </label>
+            </div>
+            <label class="info-field"><span>Detalle</span>
+              <textarea name="description" rows="6" minlength="20" maxlength="1000" required placeholder="¿Qué ocurrió o qué te gustaría mejorar?"></textarea>
+              <small>Si reportas un error, indica la página y los pasos para reproducirlo.</small>
+            </label>
+            <label class="info-consent"><input name="publicConfirm" type="checkbox" required><span>Entiendo que el borrador se abrirá en GitHub y que, si lo publico, el contenido será visible públicamente.</span></label>
+            <button class="login-access-button info-submit" type="submit">Abrir borrador en GitHub <span aria-hidden="true">↗</span></button>
+            <p class="info-form-status" data-contact-status role="status" aria-live="polite"></p>
+            <p class="info-fallback">¿No se abrió el borrador? <a data-contact-fallback href="https://github.com/Saintkirk/egc-ingenieria-dashboard-corporativo/issues/new" target="_blank" rel="noopener noreferrer">Abre GitHub Issues directamente</a>.</p>
+            <noscript><p class="info-noscript">El formulario requiere JavaScript. Puedes usar el enlace directo a GitHub Issues.</p></noscript>
+          </form>
+        </section>
+
+        <aside class="info-contact-aside">
+          <section class="info-panel info-panel--aside" aria-labelledby="titulo-canal">
+            <p class="info-eyebrow">Canal disponible</p>
+            <h2 id="titulo-canal">Repositorio del proyecto</h2>
+            <p>Las consultas se registran como borradores de incidencia en GitHub. Se requiere una cuenta de GitHub para publicar; el sitio no envía mensajes por correo ni promete respuesta inmediata.</p>
+            <a class="info-external-link" href="https://github.com/Saintkirk/egc-ingenieria-dashboard-corporativo/issues" target="_blank" rel="noopener noreferrer">Ver Issues del repositorio <span aria-hidden="true">↗</span></a>
+          </section>
+          <section class="info-notice info-notice--privacy" aria-labelledby="titulo-privacidad">
+            <span class="info-notice-mark" aria-hidden="true">!</span>
+            <div><h3 id="titulo-privacidad">Cuida la información</h3><p>No incluyas nombres de clientes, datos personales, contraseñas, coordenadas ni enlaces privados de Drive. El repositorio de Issues es público.</p></div>
+          </section>
+          <section class="info-panel info-panel--aside" aria-labelledby="titulo-demo">
+            <p class="info-eyebrow">¿Quieres probarlo?</p>
+            <h2 id="titulo-demo">Vuelve a la demo</h2>
+            <p>Accede desde el inicio y selecciona el perfil que corresponda a la tarea que quieres recorrer.</p>
+            <a class="info-text-link" href="login.html#acceso">Ir al inicio de sesión <span aria-hidden="true">→</span></a>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="login-footer info-footer">EGC INGENIERÍA © 2026 · Prototipo demostrativo · <a href="documentacion.html">Documentación</a></footer>
+  </div>
+</body>
+</html>
