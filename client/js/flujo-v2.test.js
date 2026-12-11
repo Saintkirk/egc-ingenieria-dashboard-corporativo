@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ACCIONES, ESTADOS } from './store.js';
+import { ACCIONES, ESTADOS_BASE } from './store.js';
 import { ROLES } from './roles.js';
 
 const tiposValidos = new Set(['TSS Nuevo', 'Survey', 'LVES', 'Drone']);
@@ -23,9 +23,9 @@ describe('contrato del flujo v2', () => {
   });
 
   it('define exactamente los 15 estados en orden', () => {
-    expect(ESTADOS).toHaveLength(15);
-    expect(new Set(ESTADOS).size).toBe(15);
-    expect(ESTADOS).toEqual([
+    expect(ESTADOS_BASE).toHaveLength(15);
+    expect(new Set(ESTADOS_BASE.map(estado => estado.nombre)).size).toBe(15);
+    expect(ESTADOS_BASE.map(estado => estado.nombre)).toEqual([
       'Recibido', 'Visita programada', 'Visitado', 'Evidencias completas', 'En dibujo',
       'Plano listo', 'En revisión', 'En corrección', 'Aprobado interno', 'Entregado',
       'Con observaciones del cliente', 'Aprobado por el cliente', 'Facturado', 'Anulado', 'Visita fallida'
@@ -35,9 +35,9 @@ describe('contrato del flujo v2', () => {
   it('mantiene las acciones dentro del rango de los 15 estados', () => {
     for (const accion of ACCIONES) {
       expect(accion.desde).toBeGreaterThanOrEqual(0);
-      expect(accion.desde).toBeLessThan(ESTADOS.length);
+      expect(accion.desde).toBeLessThan(ESTADOS_BASE.length);
       expect(accion.hacia).toBeGreaterThanOrEqual(0);
-      expect(accion.hacia).toBeLessThan(ESTADOS.length);
+      expect(accion.hacia).toBeLessThan(ESTADOS_BASE.length);
       expect(accion.roles.length).toBeGreaterThan(0);
     }
   });

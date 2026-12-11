@@ -1,5 +1,5 @@
-import { obtenerSitio, revisarInforme, persistirRevision, requisitosFaltantes, registrarEvidencia } from './store.js';
-import { ROLES } from './roles.js';
+import { obtenerSitio, obtenerEstado, accionSiguiente, revisarInforme, persistirRevision, requisitosFaltantes, registrarEvidencia } from './store.js';
+import { ROLES, urlPara } from './roles.js';
 import { avisoTransicion, avisoRechazo, mostrarAviso, checklistHtml, esc } from './ui.js';
 
 export function initReviewFlow(rol = 'revisor') {
@@ -16,7 +16,20 @@ export function initReviewFlow(rol = 'revisor') {
     rows.forEach(tr => {
       const sitio = obtenerSitio(idDeFila(tr));
       const celda = tr.cells[tr.cells.length - 1];
-      if (!sitio || !tr.querySelector('a.btn')) return;
+      if (!sitio) return;
+      const meta = obtenerEstado(Number(sitio.estado));
+      if (meta?.personalizado) {
+        const siguiente = accionSiguiente(sitio);
+        if (tr.cells[3]) tr.cells[3].textContent = meta.nombre;
+        if (siguiente?.roles.includes('revisor')) {
+          celda.innerHTML = `<a class="btn" href="${urlPara('detalle.html', rol, { sitio: sitio.id })}">Avanzar estado</a>`;
+        } else {
+          const responsables = { jefe: 'Jefe de área', terreno: 'Equipo de terreno', contratista: 'Contratista', dibujante: 'Dibujante', revisor: 'Revisor' };
+          celda.innerHTML = `<span class="waiting">Etapa a cargo de ${esc(responsables[meta.responsableRol] ?? 'otro rol')}</span>`;
+        }
+        return;
+      }
+      if (!tr.querySelector('a.btn[href="#resultado-revision"]')) return;
       if (sitio.estado < 6) {
         celda.innerHTML = '<span class="waiting">Esperando producción</span>';
       } else if (sitio.estado === 7) {
@@ -27,7 +40,7 @@ export function initReviewFlow(rol = 'revisor') {
         celda.innerHTML = `<span class="ok-texto">Aprobado ${esc(sitio.revision.fecha)}</span>`;
       }
     });
-    if (contador) contador.textContent = rows.filter(tr => tr.querySelector('a.btn')).length;
+    if (contador) contador.textContent = rows.filter(tr => tr.querySelector('a.btn[href="#resultado-revision"]')).length;
   };
   sincronizarFilas();
 
@@ -97,10 +110,10 @@ export function initReviewFlow(rol = 'revisor') {
     }
   };
 
-  const filasRevisables = () => rows.filter(tr => tr.querySelector('a.btn'));
+  const filasRevisables = () => rows.filter(tr => tr.querySelector('a.btn[href="#resultado-revision"]'));
 
   rows.forEach(tr => {
-    const reviewBtn = tr.querySelector('a.btn');
+    const reviewBtn = tr.querySelector('a.btn[href="#resultado-revision"]');
     if (!reviewBtn) return;
 
     reviewBtn.addEventListener('click', e => {
