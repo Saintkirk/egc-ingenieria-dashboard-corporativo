@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import type { WorkflowRole } from "../shared/workflow";
 
-export const workflowRoleSchema = z.enum(["jefe", "revisor", "terreno", "contratista", "dibujante"]);
+export const workflowRoleSchema = z.enum(["jefe", "revisor", "terreno", "dibujante"]);
 export const observationDestinationSchema = z.enum(["dibujante", "terreno", "revisor"]);
 export const siteIdSchema = z.coerce.number().int().positive();
 
@@ -34,7 +34,6 @@ export function canAccessSite(user: AuthorizationUser, site: AuthorizableSite): 
   if (user.active === false) return false;
   if (user.role === "jefe" || user.role === "revisor") return true;
   if (user.role === "terreno") return user.teamId != null && site.teamId === user.teamId;
-  if (user.role === "contratista") return site.assignedUserId === user.id;
   if (user.role === "dibujante") return site.assignedDrafterId === user.id;
   return false;
 }

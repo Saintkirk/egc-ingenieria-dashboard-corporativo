@@ -11,7 +11,7 @@ stateIndex.set("informe_cargado", 3);
 stateIndex.set("aprobado", 8);
 stateIndex.set("con_observaciones_del_cliente", 10);
 stateIndex.set("aprobado_por_el_cliente", 11);
-const ACTORES: Record<string, string> = { jefe: "Jefe de área", terreno: "Equipo A", contratista: "Contratista 1", dibujante: "Dibujante 2", revisor: "Revisor" };
+const ACTORES: Record<string, string> = { jefe: "Jefe de área", terreno: "Equipo A", dibujante: "Dibujante 2", revisor: "Revisor" };
 const fileKinds = ["fotografias", "croquis", "informe", "plano", "fotomontaje"] as const;
 type Role = WorkflowRole;
 
@@ -19,7 +19,7 @@ const seedSites = [
   { codigoSubtel: "0412", nombre: "Cerro Alegre", cliente: "WOM", nemonico: "0412", alternativa: "A", intento: 1, tipo: "TSS Nuevo", comuna: "Valparaíso · Valparaíso", latitud: -33.0458, longitud: -71.6197, elevacion: 118, visitaProgramada: "2026-11-28", plazo: "28-11-2026", estado: "visita_programada", equipo: "Equipo A", responsable: "Equipo A", atraso: 0 },
   { codigoSubtel: "0388", nombre: "Lomas Norte", cliente: "WOM", nemonico: "0388", alternativa: "A", intento: 1, tipo: "TSS Nuevo", comuna: "Quilicura · Metropolitana", latitud: -33.3662, longitud: -70.7351, elevacion: 612, visitaProgramada: "2026-11-27", plazo: "25-11-2026", estado: "en_revision", equipo: "Equipo A", responsable: "Revisor", dibujante: "Dibujante 2", atraso: 1 },
   { codigoSubtel: "0431", nombre: "Valle Sur", cliente: "Entel", nemonico: "0431", alternativa: "A", intento: 1, tipo: "Survey", comuna: "Maipú · Metropolitana", latitud: -33.5104, longitud: -70.7528, elevacion: 486, visitaProgramada: "2026-11-30", plazo: "30-11-2026", estado: "en_dibujo", equipo: "Equipo B", responsable: "Dibujante 2", dibujante: "Dibujante 2", atraso: 0 },
-  { codigoSubtel: "0377", nombre: "Pampa Alta", cliente: "WOM", nemonico: "0377", alternativa: "A", intento: 1, tipo: "LVES", comuna: "Calama · Antofagasta", latitud: -22.4544, longitud: -68.9294, elevacion: 2260, visitaProgramada: "2026-11-26", plazo: "24-11-2026", estado: "visitado", equipo: "Contratista 1", responsable: "Contratista 1", atraso: 1 },
+  { codigoSubtel: "0377", nombre: "Pampa Alta", cliente: "WOM", nemonico: "0377", alternativa: "A", intento: 1, tipo: "LVES", comuna: "Calama · Antofagasta", latitud: -22.4544, longitud: -68.9294, elevacion: 2260, visitaProgramada: "2026-11-26", plazo: "24-11-2026", estado: "visitado", equipo: "Equipo A", responsable: "Equipo A", atraso: 1 },
   { codigoSubtel: "0420", nombre: "Santa Rosa", cliente: "Entel", nemonico: "0420", alternativa: "A", intento: 1, tipo: "Drone", comuna: "La Granja · Metropolitana", latitud: -33.5319, longitud: -70.6287, elevacion: 570, visitaProgramada: "2026-12-02", plazo: "02-12-2026", estado: "recibido", equipo: "Equipo A", responsable: "Jefe de área", atraso: 0 },
 ];
 
@@ -66,6 +66,36 @@ async function ensureStructuredData(db: any) {
   }
 }
 
+async function migrateLegacyDemoAssignees(db: any) {
+  const rows = await db.select({ id: sites.id, equipo: sites.equipo, responsable: sites.responsable }).from(sites);
+  for (const site of rows) {
+    if (site.equipo !== "Contratista 1" && site.responsable !== "Contratista 1") continue;
+    const team = site.equipo === "Contratista 1" ? ACTORES.terreno : site.equipo;
+    const responsible = site.responsable === "Contratista 1" ? team : site.responsable;
+    await db.update(sites).set({ equipo: team, responsable: responsible, updatedAt: new Date() }).where(eq(sites.id, site.id));
+
+    const visitsForSite = await db.select().from(visits).where(eq(visits.siteId, site.id));
+    for (const visit of visitsForSite) {
+      const changes = {
+        ...(visit.team === "Contratista 1" ? { team } : {}),
+        ...(visit.createdBy === "Contratista 1" ? { createdBy: team } : {}),
+      };
+      if (Object.keys(changes).length) await db.update(visits).set({ ...changes, updatedAt: new Date() }).where(eq(visits.id, visit.id));
+    }
+
+    const history = await db.select().from(siteHistory).where(eq(siteHistory.siteId, site.id));
+    for (const event of history) {
+      const actor = event.actor === "Contratista 1" ? team : event.actor;
+      const comentario = event.comentario?.replaceAll("Contratista 1", team) ?? event.comentario;
+      const role = event.rol === "contratista" ? "terreno" : event.rol;
+      if (actor !== event.actor || comentario !== event.comentario || role !== event.rol) {
+        await db.update(siteHistory).set({ actor, comentario, rol: role }).where(eq(siteHistory.id, event.id));
+      }
+    }
+
+  }
+}
+
 async function ensureSeed() {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
@@ -78,6 +108,7 @@ async function ensureSeed() {
         await db.update(sites).set({ latitud: seed.latitud, longitud: seed.longitud, elevacion: seed.elevacion, visitaProgramada: seed.visitaProgramada }).where(eq(sites.id, current[0].id));
       }
     }
+    await migrateLegacyDemoAssignees(db);
     await ensureStructuredData(db);
     return db;
   }
@@ -122,7 +153,6 @@ async function siteDto(db: any, site: typeof sites.$inferSelect) {
 const siteByCode = async (db: any, code: string) => { const rows = await db.select().from(sites).where(eq(sites.codigoSubtel, code)).limit(1); return rows[0]; };
 function own(role: Role, site: typeof sites.$inferSelect) {
   if (role === "terreno") return site.equipo === ACTORES.terreno;
-  if (role === "contratista") return site.responsable === ACTORES.contratista || site.equipo === ACTORES.contratista;
   if (role === "dibujante") return site.dibujante === ACTORES.dibujante;
   return true;
 }
@@ -202,7 +232,7 @@ async function transition(code: string, action: string, role: Role, comment = ""
 
 export const demoRouter = Router();
 demoRouter.get("/snapshot", async (_req, res) => { try { const db = await ensureSeed(); const rows = await db.select().from(sites); res.json({ ok: true, sitios: await Promise.all(rows.map(site => siteDto(db, site))), source: "database" }); } catch (error) { res.status(503).json({ ok: false, error: String(error) }); } });
-demoRouter.post("/sites", async (req, res) => { try { const db = await ensureSeed(); const { id, nombre, cliente = "Entel", nemonico = id, alternativa = "A", intento = 1, tipo = "Levantamiento estructural", comuna = "Puente Alto · Metropolitana", equipo = "Equipo A" } = req.body; const plazo = String(req.body.plazo || "2026-12-05"); const [yyyy, mm, dd] = plazo.split("-"); if (!/^\\d{4}$/.test(id) || !nombre) return res.status(400).json({ ok: false, error: "Código de cuatro dígitos y nombre son obligatorios." }); if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plazo) || !yyyy || !mm || !dd) return res.status(400).json({ ok: false, error: "El plazo debe tener formato AAAA-MM-DD." }); const duplicate = await db.select({ id: sites.id }).from(sites).where(and(eq(sites.cliente, cliente), eq(sites.nemonico, nemonico), eq(sites.alternativa, alternativa), eq(sites.intento, Number(intento)))).limit(1); if (duplicate.length) return res.status(409).json({ ok: false, error: "Ya existe esa identidad lógica (cliente, nemónico, alternativa e intento)." }); const [created] = await db.insert(sites).values({ codigoSubtel: id, nombre, cliente, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: `${dd}-${mm}-${yyyy}`, visitaProgramada: plazo, estado: "recibido", equipo, responsable: "Jefe de área" }).$returningId(); await db.insert(siteHistory).values({ siteId: Number(created.id), estadoNuevo: "recibido", accion: "crear", rol: "jefe", actor: ACTORES.jefe, comentario: "Jefe registró la asignación" }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, id))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+demoRouter.post("/sites", async (req, res) => { try { const db = await ensureSeed(); const { id, nombre, cliente = "Entel", nemonico = id, alternativa = "A", intento = 1, tipo = "Levantamiento estructural", comuna = "Puente Alto · Metropolitana", equipo = "Equipo A" } = req.body; const plazo = String(req.body.plazo || "2026-12-05"); const [yyyy, mm, dd] = plazo.split("-"); const clienteNormalizado = String(cliente).trim().toUpperCase(); const clienteCanonico = clienteNormalizado === "ENTEL" ? "Entel" : "WOM"; const equipoNormalizado = String(equipo).trim().toUpperCase(); const equipoCanonico = equipoNormalizado === "EQUIPO A" ? "Equipo A" : "Equipo B"; if (!["ENTEL", "WOM"].includes(clienteNormalizado)) return res.status(400).json({ ok: false, error: "El cliente debe ser Entel o WOM." }); if (!["EQUIPO A", "EQUIPO B"].includes(equipoNormalizado)) return res.status(400).json({ ok: false, error: "El equipo debe ser Equipo A o Equipo B." }); if (!/^\\d{4}$/.test(id) || !nombre) return res.status(400).json({ ok: false, error: "Código de cuatro dígitos y nombre son obligatorios." }); if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plazo) || !yyyy || !mm || !dd) return res.status(400).json({ ok: false, error: "El plazo debe tener formato AAAA-MM-DD." }); const duplicate = await db.select({ id: sites.id }).from(sites).where(and(eq(sites.cliente, clienteCanonico), eq(sites.nemonico, nemonico), eq(sites.alternativa, alternativa), eq(sites.intento, Number(intento)))).limit(1); if (duplicate.length) return res.status(409).json({ ok: false, error: "Ya existe esa identidad lógica (cliente, nemónico, alternativa e intento)." }); const [created] = await db.insert(sites).values({ codigoSubtel: id, nombre, cliente: clienteCanonico, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: `${dd}-${mm}-${yyyy}`, visitaProgramada: plazo, estado: "recibido", equipo: equipoCanonico, responsable: "Jefe de área" }).$returningId(); await db.insert(siteHistory).values({ siteId: Number(created.id), estadoNuevo: "recibido", accion: "crear", rol: "jefe", actor: ACTORES.jefe, comentario: "Jefe registró la asignación" }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, id))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/files", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const tipo = String(req.body.tipo || ""); if (!site || !fileKinds.includes(tipo as any)) return res.status(400).json({ ok: false, error: "Sitio o tipo de archivo inválido." }); const nombre = String(req.body.nombre || `${tipo}-${req.params.code}-v1`); await db.insert(siteFiles).values({ siteId: site.id, tipo, nombre, url: `demo://egc/${req.params.code}/${tipo}/v1`, version: 1, registradoPor: ACTORES[req.body.role as Role] || ACTORES.jefe }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/actions", async (req, res) => { try { const amount = req.body.amount == null ? undefined : Number(req.body.amount); const result = await transition(req.params.code, req.body.action, req.body.role, String(req.body.comment || ""), req.body.destination, amount); res.status(result.ok ? 200 : 409).json(result); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/reschedule", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const date = String(req.body.fecha || ""); if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." }); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ ok: false, error: "La fecha debe tener formato AAAA-MM-DD." }); await db.update(sites).set({ visitaProgramada: date, updatedAt: new Date() }).where(eq(sites.id, site.id)); await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: site.estado, accion: "reagendar_visita", rol: "jefe", actor: ACTORES.jefe, comentario: `Visita reagendada para ${date}` }); res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });

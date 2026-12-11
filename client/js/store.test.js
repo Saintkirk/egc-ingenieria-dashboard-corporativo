@@ -90,6 +90,31 @@ describe('estados operativos configurables', () => {
     expect(local.getItem('egc-demo-v3')).toBeNull();
   });
 
+  it('migra datos guardados con Contratista a Equipo A y terreno sin perder historial', () => {
+    const sitios = listarSitios().map(sitio => ({ ...sitio, historial: sitio.historial.map(item => ({ ...item })) }));
+    const pampa = sitios.find(sitio => sitio.id === '0377');
+    pampa.equipo = 'Contratista 1';
+    pampa.responsable = 'Contratista 1';
+    pampa.historial[2].texto = 'Contratista 1 registró la visita';
+    const estados = [...ESTADOS_BASE, { id: 'custom-legacy', nombre: 'Control antiguo', fase: 'terreno', responsableRol: 'contratista', personalizado: true }];
+    local.setItem('egc-demo-v3', JSON.stringify({ sitios, estados, ordenEstados: estados.map(estado => estado.id) }));
+
+    expect(listarSitios().find(sitio => sitio.id === '0377')).toMatchObject({
+      equipo: 'Equipo A', responsable: 'Equipo A', historial: expect.arrayContaining([expect.objectContaining({ texto: 'Equipo A registró la visita' })]),
+    });
+    const saved = JSON.parse(local.getItem('egc-demo-v3'));
+    expect(saved.estados.find(estado => estado.id === 'custom-legacy').responsableRol).toBe('terreno');
+    expect(JSON.stringify(saved)).not.toContain('Contratista 1');
+  });
+
+  it('permite a Equipo A completar las evidencias de Pampa Alta y avanzar el flujo', () => {
+    expect(listarSitios().find(sitio => sitio.id === '0377')).toMatchObject({ equipo: 'Equipo A', responsable: 'Equipo A', estado: 2 });
+    for (const tipo of ['fotografias', 'croquis', 'informe']) {
+      expect(registrarEvidencia('0377', tipo, `${tipo}-0377`, 'terreno')).toMatchObject({ ok: true });
+    }
+    expect(aplicarAccion('0377', 'informe', 'terreno')).toMatchObject({ ok: true, sitio: { estado: 3, equipo: 'Equipo A' } });
+  });
+
   it('preserva los avances locales de un flujo personalizado al recibir una snapshot API antigua', async () => {
     const created = crearEstadoPersonalizado({ nombre: 'Control HSE', fase: 'terreno', despuesDe: 0, responsableRol: 'terreno' }, 'jefe');
     const site = listarSitios().find(item => item.id === '0420');

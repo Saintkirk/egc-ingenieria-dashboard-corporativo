@@ -36,7 +36,7 @@ export function normalizeVisitType(value: VisitType | VisitTypeKey): VisitType {
   return value in VISIT_TYPE_LABELS ? VISIT_TYPE_LABELS[value as VisitTypeKey] : value as VisitType;
 }
 
-export const ROLES = ["jefe", "terreno", "contratista", "dibujante", "revisor"] as const;
+export const ROLES = ["jefe", "terreno", "dibujante", "revisor"] as const;
 export type WorkflowRole = (typeof ROLES)[number];
 
 export const FILE_TYPES = ["fotografias", "croquis", "informe", "plano_dwg", "plano_pdf", "fotomontaje"] as const;
@@ -74,13 +74,13 @@ export type Transition = {
 
 export const TRANSITIONS: readonly Transition[] = [
   { action: "programar", from: ["recibido"], to: "visita_programada", roles: ["jefe"], label: "Programar visita" },
-  { action: "visita", from: ["visita_programada"], to: "visitado", roles: ["jefe", "terreno", "contratista"], label: "Registrar visita" },
-  { action: "completar_evidencias", from: ["visitado"], to: "evidencias_completas", roles: ["terreno", "contratista", "jefe"], label: "Completar evidencias" },
+  { action: "visita", from: ["visita_programada"], to: "visitado", roles: ["jefe", "terreno"], label: "Registrar visita" },
+  { action: "completar_evidencias", from: ["visitado"], to: "evidencias_completas", roles: ["terreno", "jefe"], label: "Completar evidencias" },
   { action: "asignar_dibujante", from: ["evidencias_completas"], to: "en_dibujo", roles: ["jefe"], label: "Asignar dibujante" },
   { action: "enlazar_plano", from: ["en_dibujo"], to: "plano_listo", roles: ["dibujante", "jefe"], label: "Enlazar plano" },
   { action: "enviar_revision", from: ["plano_listo", "evidencias_completas"], to: "en_revision", roles: ["jefe"], label: "Enviar a revisión" },
   { action: "observar", from: ["en_revision"], to: "en_correccion", roles: ["revisor"], label: "Registrar corrección" },
-  { action: "corregir", from: ["en_correccion"], to: "en_revision", roles: ["terreno", "contratista", "dibujante", "jefe"], label: "Cerrar corrección" },
+  { action: "corregir", from: ["en_correccion"], to: "en_revision", roles: ["terreno", "dibujante", "jefe"], label: "Cerrar corrección" },
   { action: "aprobar_interno", from: ["en_revision"], to: "aprobado_interno", roles: ["revisor"], label: "Aprobar internamente" },
   { action: "entregar", from: ["aprobado_interno"], to: "entregado", roles: ["revisor", "jefe"], label: "Registrar entrega" },
   { action: "observacion_cliente", from: ["entregado"], to: "con_observaciones_cliente", roles: ["revisor"], label: "Registrar observación del cliente" },
@@ -88,7 +88,7 @@ export const TRANSITIONS: readonly Transition[] = [
   { action: "derivar_observacion_cliente", from: ["con_observaciones_cliente"], to: "en_correccion", roles: ["revisor"], label: "Derivar corrección del cliente" },
   { action: "facturar", from: ["aprobado_cliente"], to: "facturado", roles: ["jefe"], label: "Facturar" },
   { action: "anular", from: ["recibido", "visita_programada"], to: "anulado", roles: ["jefe"], label: "Anular sitio" },
-  { action: "visita_fallida", from: ["visita_programada", "visitado"], to: "visita_fallida", roles: ["terreno", "contratista", "jefe"], label: "Registrar visita fallida" },
+  { action: "visita_fallida", from: ["visita_programada", "visitado"], to: "visita_fallida", roles: ["terreno", "jefe"], label: "Registrar visita fallida" },
   { action: "facturar_visita_fallida", from: ["visita_fallida"], to: "facturado", roles: ["jefe"], label: "Facturar visita fallida" },
 ] as const;
 
