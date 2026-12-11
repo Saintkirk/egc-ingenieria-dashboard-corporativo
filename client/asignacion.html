@@ -7,7 +7,7 @@
 <body><div class="app"><aside class="side"></aside><div class="main"><header class="top"><h1>Nueva asignación</h1><div class="u">jefe@empresa.cl &nbsp;|&nbsp; <a href="login.html">Salir</a></div></header>
 <main class="content"><div class="card" style="max-width:860px"><b>Registro de asignación de sitio</b><p style="font-size:12px;color:#52606d;margin-top:4px">La identidad operativa se compone de cliente, nemónico, alternativa e intento. El Código Subtel es opcional y no bloquea alternativas válidas.</p>
 <form id="form-asignacion" novalidate><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px">
-<div><label for="cliente">Cliente *</label><select class="in" id="cliente" name="cliente" required style="width:100%"><option>Entel</option><option>WOM</option><option>Movistar</option><option>Claro</option></select></div>
+<div><label for="cliente">Cliente *</label><select class="in" id="cliente" name="cliente" required style="width:100%"><option>Entel</option><option>WOM</option></select></div>
 <div><label for="nemonico">Nemónico *</label><input class="in" id="nemonico" name="nemonico" type="text" value="MIRADOR-SUR" required autocomplete="off" style="width:100%"></div>
 <div><label for="alternativa">Alternativa *</label><input class="in" id="alternativa" name="alternativa" type="text" value="A" required maxlength="12" style="width:100%"></div>
 <div><label for="intento">Intento *</label><input class="in" id="intento" name="intento" type="number" value="1" min="1" step="1" required style="width:100%"></div>
@@ -16,5 +16,5 @@
 <div><label for="tipo">Tipo de visita *</label><select class="in" id="tipo" name="tipo" style="width:100%"><option>TSS Nuevo</option><option>Survey</option><option>LVES</option><option>Drone</option></select></div>
 <div><label for="comuna">Comuna / región *</label><input class="in" id="comuna" name="comuna" type="text" value="Puente Alto · Metropolitana" required style="width:100%"></div>
 <div><label for="plazo">Plazo objetivo *</label><input class="in" id="plazo" name="plazo" type="date" required style="width:100%"></div>
-<div><label for="equipo">Equipo asignado *</label><select class="in" id="equipo" name="equipo" style="width:100%"><option>Equipo A</option><option>Equipo B</option><option>Contratista 1</option></select></div>
+<div><label for="equipo">Equipo asignado *</label><select class="in" id="equipo" name="equipo" style="width:100%"><option>Equipo A</option><option>Equipo B</option></select></div>
 </div><div id="aviso-duplicado" class="warn" role="alert" aria-live="polite" hidden style="margin-top:14px"></div><div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" type="submit" id="guardar">Guardar asignación</button><a class="btn g" href="panel.html">Cancelar</a></div></form></div></main></div></div></body></html>

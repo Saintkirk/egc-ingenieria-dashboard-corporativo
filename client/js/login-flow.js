@@ -3,7 +3,7 @@ import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const INTERVALO_FONDO = 5000;
-export const ROLES_DISPONIBLES_LOGIN = Object.keys(ROLES).filter(rol => rol !== 'contratista');
+export const ROLES_DISPONIBLES_LOGIN = Object.keys(ROLES);
 
 // Rota las fotos del hero; el fundido cruzado queda a cargo de CSS.
 function iniciarFondos() {
@@ -44,7 +44,6 @@ const ICONOS_ACCESO = {
   jefe: iconoSvg('<circle cx="12" cy="8.5" r="3.2"/><path d="M5 20c0-3.3 3.1-5.6 7-5.6s7 2.3 7 5.6"/>'),
   revisor: iconoSvg('<path d="M9 4.5h6M8 4.5H6.5v15h11v-15H16"/><path d="M9.5 10h5M9.5 13.5h5M9.5 17h3"/>'),
   terreno: iconoSvg('<path d="M12 4.5v15M8.5 19.5h7M12 4.5 7 9M12 4.5l5 4.5"/><path d="M6.5 9.5a4 4 0 0 0 3 3M17.5 9.5a4 4 0 0 1-3 3"/>'),
-  contratista: iconoSvg('<path d="M4 13a8 8 0 0 1 16 0z"/><path d="M10 13V6.5M14 13V6.5"/><path d="M5 16.5c2.2 1.4 4.5 2 7 2s4.8-.6 7-2"/>'),
   dibujante: iconoSvg('<path d="M15.5 4.5 19.5 8.5 8.5 19.5H4.5v-4z"/><path d="m13 7 4 4"/>')
 };
 

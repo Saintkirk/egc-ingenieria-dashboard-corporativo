@@ -8,13 +8,12 @@ import { sdk } from "./_core/sdk";
 const ACTORS: Record<WorkflowRole, string> = {
   jefe: "Jefe de área",
   terreno: "Equipo A",
-  contratista: "Contratista 1",
   dibujante: "Dibujante 2",
   revisor: "Revisor",
 };
 
 function role(value: unknown): WorkflowRole {
-  return value === "terreno" || value === "contratista" || value === "dibujante" || value === "revisor" ? value : "jefe";
+  return value === "terreno" || value === "dibujante" || value === "revisor" ? value : "jefe";
 }
 
 function requestRole(req: Request): WorkflowRole {
@@ -37,7 +36,7 @@ export function createReportRouter(getDatabase: () => Promise<any>) {
       const user = await sdk.authenticateRequest(req);
       if (user.active === 0) return res.status(403).json({ ok: false, error: "Usuario desactivado." });
       const workflowRole = user.role === "admin" ? "jefe" : user.role;
-      if (!["jefe", "revisor", "terreno", "contratista", "dibujante"].includes(workflowRole)) {
+      if (!["jefe", "revisor", "terreno", "dibujante"].includes(workflowRole)) {
         return res.status(403).json({ ok: false, error: "La sesión no tiene un rol operativo." });
       }
       (req as Request & { workflowRole?: unknown }).workflowRole = workflowRole;

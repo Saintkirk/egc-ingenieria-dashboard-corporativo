@@ -5,7 +5,7 @@ import {
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso, mostrarAccesoDenegado } from './ui.js';
 
-const sitioPorDefecto = rol => (rol === 'terreno' || rol === 'contratista' || rol === 'dibujante') ? listarSitios().find(s => esPropio(rol, s))?.id : '0431';
+const sitioPorDefecto = rol => (rol === 'terreno' || rol === 'dibujante') ? listarSitios().find(s => esPropio(rol, s))?.id : '0431';
 
 export const pasosHtml = sitio => {
   const estados = listarEstados();
@@ -27,7 +27,7 @@ export const pasosHtml = sitio => {
 const EVIDENCIAS = [['fotografias', 'Fotografías'], ['croquis', 'Croquis'], ['informe', 'Informe de visita'], ['plano', 'Plano PN'], ['fotomontaje', 'Fotomontaje FM']];
 export const puedeRegistrarEvidencia = (rol, tipo, sitio) => {
   const estado = Number(sitio.estado);
-  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (rol === 'terreno' && sitio.equipo === ACTORES.terreno) || (rol === 'contratista' && (sitio.equipo === ACTORES.contratista || sitio.responsable === ACTORES.contratista)) || (rol === 'dibujante' && sitio.dibujante === ACTORES.dibujante);
+  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (rol === 'terreno' && sitio.equipo === ACTORES.terreno) || (rol === 'dibujante' && sitio.dibujante === ACTORES.dibujante);
   const enEtapa = tipo === 'plano'
     ? [4, 7].includes(estado) && (estado !== 7 || sitio.observacionDestino === 'dibujante')
     : tipo === 'fotomontaje'
@@ -35,7 +35,7 @@ export const puedeRegistrarEvidencia = (rol, tipo, sitio) => {
       : [2, 7].includes(estado) && (estado !== 7 || sitio.observacionDestino === 'terreno');
   const rolValido = tipo === 'fotomontaje' ? ['revisor', 'jefe'].includes(rol)
     : tipo === 'plano' ? ['dibujante', 'jefe'].includes(rol)
-      : ['terreno', 'contratista', 'jefe'].includes(rol);
+      : ['terreno', 'jefe'].includes(rol);
   return asignado && enEtapa && rolValido;
 };
 const evidenciasHtml = (rol, sitio) => {

@@ -79,7 +79,7 @@ describe('carrusel del login', () => {
 });
 
 describe('perfiles del inicio de sesión', () => {
-  it('omite Contratista del selector sin eliminar su rol del sistema', () => {
+  it('muestra únicamente los cuatro perfiles operativos vigentes', () => {
     const html = perfilesLoginHtml();
 
     expect(ROLES_DISPONIBLES_LOGIN).toEqual(['jefe', 'revisor', 'terreno', 'dibujante']);
@@ -88,6 +88,6 @@ describe('perfiles del inicio de sesión', () => {
     ['jefe', 'revisor', 'terreno', 'dibujante'].forEach(rol => {
       expect(html).toContain(`data-select-role="${rol}"`);
     });
-    expect(ROLES.contratista).toBeDefined();
+    expect(ROLES.contratista).toBeUndefined();
   });
 });

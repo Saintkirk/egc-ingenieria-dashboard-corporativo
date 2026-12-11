@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { pasosHtml, puedeRegistrarEvidencia } from './detalle-flow.js';
 
 describe('progreso del detalle', () => {
-  it('permite al contratista asignado registrar evidencias de terreno sin exponerlo en el login', () => {
-    const site = { estado: 2, equipo: 'Contratista 1', responsable: 'Contratista 1', tipo: 'LVES' };
-    expect(puedeRegistrarEvidencia('contratista', 'fotografias', site)).toBe(true);
-    expect(puedeRegistrarEvidencia('contratista', 'fotografias', { ...site, equipo: 'Equipo A', responsable: 'Equipo A' })).toBe(false);
+  it('permite al equipo de terreno asignado a Pampa Alta completar evidencias', () => {
+    const site = { estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', tipo: 'LVES' };
+    expect(puedeRegistrarEvidencia('terreno', 'fotografias', site)).toBe(true);
+    expect(puedeRegistrarEvidencia('contratista', 'fotografias', site)).toBe(false);
   });
 
   it('numera las quince etapas y marca como actual la posición operativa', () => {

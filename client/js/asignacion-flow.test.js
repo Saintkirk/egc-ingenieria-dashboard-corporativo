@@ -27,4 +27,13 @@ describe('fecha del plazo de asignación', () => {
     expect(input).toContain('type="date"');
     expect(input).not.toMatch(/\bvalue=/);
   });
+
+  it('limita cliente y equipo a las opciones de la operación actual', () => {
+    const cliente = asignacionHtml.match(/<select[^>]*id="cliente"[^>]*>(.*?)<\/select>/)?.[1] ?? '';
+    const equipo = asignacionHtml.match(/<select[^>]*id="equipo"[^>]*>(.*?)<\/select>/)?.[1] ?? '';
+    expect(cliente).toContain('<option>Entel</option>');
+    expect(cliente).toContain('<option>WOM</option>');
+    expect(cliente).not.toMatch(/Claro|Movistar/);
+    expect(equipo).not.toContain('Contratista 1');
+  });
 });
