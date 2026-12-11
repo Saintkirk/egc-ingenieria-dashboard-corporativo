@@ -3,6 +3,7 @@ import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const INTERVALO_FONDO = 5000;
+export const ROLES_DISPONIBLES_LOGIN = Object.keys(ROLES).filter(rol => rol !== 'contratista');
 
 // Rota las fotos del hero; el fundido cruzado queda a cargo de CSS.
 function iniciarFondos() {
@@ -54,6 +55,10 @@ const perfilFila = (rol, perfil) => `
     <svg class="login-profile-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </button>`;
 
+export const perfilesLoginHtml = () => ROLES_DISPONIBLES_LOGIN
+  .map(rol => perfilFila(rol, ROLES[rol]))
+  .join('');
+
 export function initLoginFlow() {
   iniciarFondos();
   const acceso = document.querySelector('.login-access');
@@ -61,7 +66,7 @@ export function initLoginFlow() {
   const form = document.querySelector('[data-login-form]');
   if (!container || !form) return;
 
-  container.innerHTML = Object.entries(ROLES).map(([rol, perfil]) => perfilFila(rol, perfil)).join('');
+  container.innerHTML = perfilesLoginHtml();
 
   const profileStep = document.querySelector('[data-login-step="profiles"]');
   const selectedCard = form.querySelector('[data-login-selected-card]');
