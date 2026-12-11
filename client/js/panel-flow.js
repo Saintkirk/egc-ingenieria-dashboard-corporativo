@@ -1,10 +1,17 @@
-import { listarSitios, contarPorEstado, accionSiguiente, motivoBloqueo, requisitosSitio } from './store.js';
+import { ESTADOS, listarSitios, contarPorEstado, accionSiguiente, motivoBloqueo, requisitosSitio } from './store.js';
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
 
 const GRUPOS = { planificacion: [0, 1], terreno: [2, 3], produccion: [4, 5], revision: [6, 7, 8], cierre: [9, 10, 11, 12], excepciones: [13, 14] };
 const estadosDelGrupo = nombre => GRUPOS[nombre] ?? [];
 const contarGrupo = (conteo, estados) => estados.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
+export const workflowStagesHtml = conteo => ESTADOS.map((nombre, index) => {
+  const posicion = String(index + 1).padStart(2, '0');
+  const cantidad = Number(conteo?.[index] ?? 0);
+  const sitios = `${cantidad} ${cantidad === 1 ? 'sitio' : 'sitios'}`;
+  const excepcion = index >= 13;
+  return `<li class="workflow-stage${excepcion ? ' is-exception' : ''}${cantidad ? ' has-sites' : ''}" data-estado="${index}"><button class="workflow-stage-button" type="button" data-workflow-filter="${index}" aria-pressed="false" aria-label="Etapa ${posicion} de ${ESTADOS.length}: ${esc(nombre)}. ${excepcion ? 'Excepción. ' : ''}${sitios}. Filtrar por este estado."><span class="workflow-dot" aria-hidden="true">${posicion}</span><strong>${esc(nombre)}</strong><small>${excepcion ? 'Excepción · ' : ''}${sitios}</small></button></li>`;
+}).join('');
 
 // La tabla y los contadores salen del estado del demo: así reflejan las transiciones y los sitios nuevos
 function renderizarPanel(rol) {
@@ -23,7 +30,7 @@ function renderizarPanel(rol) {
               <td><b>${esc(s.id)}</b> · ${esc(s.nombre)}</td>
               <td>${esc(s.cliente)}</td>
               <td>${esc(s.tipo)}</td>
-              <td>${chip(s.estado)}</td>
+              <td>${chip(s.estado, { atraso: s.atraso })}</td>
               <td>${esc(s.responsable)}</td>
               <td class="advance-cell"><div class="advance-count"><strong>${completos}/7</strong><span>Requisitos completos</span></div>${avance}</td>
               <td>${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
@@ -36,6 +43,8 @@ function renderizarPanel(rol) {
   });
 
   const conteo = contarPorEstado();
+  const cronologia = document.querySelector('.workflow-timeline');
+  if (cronologia) cronologia.innerHTML = workflowStagesHtml(conteo);
   document.querySelectorAll('.kpis-operativos .kpi').forEach(kpi => { const grupo = kpi.dataset.group; const value = kpi.querySelector('b'); if (value) value.textContent = contarGrupo(conteo, estadosDelGrupo(grupo)); });
 
   const atrasados = listarSitios().filter(s => s.atraso).length;
@@ -88,7 +97,26 @@ export function initPanelFlow(rol = 'jefe') {
       const matchLate = !onlyLate || isLateRow;
       tr.style.display = (matchEstado && matchEquipo && matchCliente && matchLate) ? '' : 'none';
     });
+    const estadoSeleccionado = ESTADOS.findIndex(nombre => nombre.toLowerCase() === (estadoVal || '').trim());
+    timeline?.querySelectorAll('[data-workflow-filter]').forEach(button => {
+      const seleccionado = !estadosSeleccionados && Number(button.dataset.workflowFilter) === estadoSeleccionado;
+      button.setAttribute('aria-pressed', String(seleccionado));
+      button.closest('.workflow-stage')?.classList.toggle('is-filtered', seleccionado);
+    });
   };
+
+  const timeline = document.querySelector('.workflow-timeline');
+  timeline?.addEventListener('click', event => {
+    const button = event.target.closest('[data-workflow-filter]');
+    if (!button) return;
+    const estado = ESTADOS[Number(button.dataset.workflowFilter)];
+    const yaSeleccionado = button.getAttribute('aria-pressed') === 'true';
+    activeEstadoFilter = '';
+    activeGroupStates = null;
+    kpis.forEach(el => { el.style.outline = ''; });
+    if (selects[0]) selects[0].value = yaSeleccionado ? 'Todos' : estado;
+    applyPanelFilters();
+  });
 
   kpis.forEach(kpi => {
     kpi.style.cursor = 'pointer';
@@ -98,6 +126,7 @@ export function initPanelFlow(rol = 'jefe') {
       activeGroupStates = sameGroup ? null : groupStates;
       activeEstadoFilter = '';
       onlyLate = false;
+      if (selects[0]) selects[0].value = 'Todos';
       kpis.forEach(el => { el.style.outline = ''; });
       if (activeGroupStates) kpi.style.outline = '2px solid var(--azul)';
       applyPanelFilters();
