@@ -130,3 +130,34 @@ export function projectedDeadline(date: string): string {
   parsed.setUTCDate(parsed.getUTCDate() + 7);
   return parsed.toISOString().slice(0, 10);
 }
+
+// --- Plazo y atraso --------------------------------------------------------
+// Regla del informe: el plazo es la visita realizada + 7 días. Antes de la visita
+// se proyecta desde la fecha programada. El atraso cuenta hasta la entrega al
+// cliente: desde «Entregado» (índice 9) en adelante, y en Anulado o Visita
+// fallida, el sitio ya no se marca atrasado.
+export const DEADLINE_DAYS = 7;
+export const DELIVERED_STATE_INDEX = 9;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+export function isIsoDate(value: unknown): value is string {
+  return typeof value === "string" && ISO_DATE.test(value) && !Number.isNaN(new Date(`${value}T00:00:00Z`).getTime());
+}
+
+/** Fecha local de hoy en formato AAAA-MM-DD (la operación es en Chile, no en UTC). */
+export function todayIso(date: Date = new Date()): string {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part, index) => String(part).padStart(index ? 2 : 4, "0")).join("-");
+}
+
+/** Plazo del sitio: visita realizada + 7; si aún no hay visita, programada + 7; sin fechas, null. */
+export function siteDeadline(visit: { completed?: string | null; scheduled?: string | null }): string | null {
+  const base = isIsoDate(visit.completed) ? visit.completed : isIsoDate(visit.scheduled) ? visit.scheduled : null;
+  return base ? projectedDeadline(base) : null;
+}
+
+/** Atrasado: hoy pasó el plazo y el sitio todavía no se entrega al cliente. */
+export function isOverdue(stateIndex: number | null | undefined, deadline: string | null, today: string = todayIso()): boolean {
+  if (deadline == null || stateIndex == null || !Number.isInteger(stateIndex)) return false;
+  if (stateIndex < 0 || stateIndex >= DELIVERED_STATE_INDEX) return false;
+  return today > deadline;
+}

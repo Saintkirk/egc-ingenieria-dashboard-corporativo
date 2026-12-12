@@ -2,8 +2,9 @@ import { Router } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "./db";
 import { billing, deliveries, fileTypes, reviews, siteFiles, siteHistory, sites, visitFailureTariffs, visitTypeRequirements, visits } from "../drizzle/schema";
-import { ESTADO_KEYS, ESTADO_LABELS, STATE_INDEX, VISIT_TYPES, projectedDeadline, stateKey, type VisitType, type WorkflowAction, type WorkflowRole } from "../shared/workflow";
+import { ESTADO_KEYS, ESTADO_LABELS, STATE_INDEX, VISIT_TYPES, isIsoDate, isOverdue, projectedDeadline, siteDeadline, stateKey, todayIso, type VisitType, type WorkflowAction, type WorkflowRole } from "../shared/workflow";
 import { actionsFor, evaluateTransition, normalizeFiles } from "./workflow-service";
+import { DIBUJANTES, EQUIPOS, esSitioDe, resolverUsuario, type DemoUser } from "../shared/demo-users";
 
 export const ESTADOS = ESTADO_LABELS;
 const stateIndex = new Map<string, number>(ESTADOS.map((estado, index) => [ESTADO_KEYS[index], index]));
@@ -134,10 +135,13 @@ async function siteDto(db: any, site: typeof sites.$inferSelect) {
   const siteDeliveries = await db.select().from(deliveries).where(eq(deliveries.siteId, site.id)).orderBy(desc(deliveries.createdAt));
   const siteBilling = await db.select().from(billing).where(eq(billing.siteId, site.id)).orderBy(desc(billing.createdAt));
   const index = stateIndex.get(site.estado) ?? 0;
+  const lastVisit = siteVisits[0];
+  const visitaRealizada = lastVisit?.result === "completed" && isIsoDate(lastVisit.completedDate) ? lastVisit.completedDate : null;
+  const plazoIso = siteDeadline({ completed: visitaRealizada, scheduled: site.visitaProgramada });
   return {
-    id: site.codigoSubtel, dbId: site.id, nombre: site.nombre, cliente: site.cliente, nemonico: site.nemonico, alternativa: site.alternativa, intento: site.intento, tipo: site.tipo, comuna: site.comuna, plazo: site.plazo,
+    id: site.codigoSubtel, dbId: site.id, nombre: site.nombre, cliente: site.cliente, nemonico: site.nemonico, alternativa: site.alternativa, intento: site.intento, tipo: site.tipo, comuna: site.comuna, plazo: plazoIso ? plazoIso.split("-").reverse().join("-") : site.plazo, visitaRealizada,
     latitud: site.latitud, longitud: site.longitud, elevacion: site.elevacion, visitaProgramada: site.visitaProgramada ?? site.plazo,
-    estado: index, equipo: site.equipo, responsable: site.responsable, dibujante: site.dibujante ?? null, atraso: Boolean(site.atraso), observacion: site.observacion ?? null,
+    estado: index, equipo: site.equipo, responsable: site.responsable, dibujante: site.dibujante ?? null, atraso: isOverdue(index, plazoIso), observacion: site.observacion ?? null,
     revision: site.revisionResultado ? { resultado: site.revisionResultado, fecha: site.updatedAt } : null,
     evidencias: fileMap(files), archivos: files, historial: history.reverse().map((item: any) => ({ fecha: item.createdAt, texto: item.comentario || item.accion, estado: stateIndex.get(item.estadoNuevo) ?? null })),
     visita: siteVisits[0] ?? null,
@@ -151,10 +155,17 @@ async function siteDto(db: any, site: typeof sites.$inferSelect) {
 }
 
 const siteByCode = async (db: any, code: string) => { const rows = await db.select().from(sites).where(eq(sites.codigoSubtel, code)).limit(1); return rows[0]; };
-function own(role: Role, site: typeof sites.$inferSelect) {
-  if (role === "terreno") return site.equipo === ACTORES.terreno;
-  if (role === "dibujante") return site.dibujante === ACTORES.dibujante;
-  return true;
+// Propiedad del sitio según el usuario de la demo (equipo para terreno, asignación para dibujante).
+function own(user: DemoUser, site: typeof sites.$inferSelect) {
+  return esSitioDe(user, site);
+}
+
+// La demo identifica al usuario por su id; el rol, si viene, debe coincidir con el del usuario.
+function demoUser(body: { user?: unknown; role?: unknown }): DemoUser | null {
+  const user = resolverUsuario(body.user ?? body.role);
+  if (!user) return null;
+  if (body.role != null && body.role !== user.rol) return null;
+  return user;
 }
 function requirements(db: any, siteId: number) { return db.select().from(siteFiles).where(eq(siteFiles.siteId, siteId)); }
 
@@ -168,9 +179,22 @@ const actionKeys: Record<string, WorkflowAction> = {
   facturar_fallida: "facturar_visita_fallida",
 };
 
-async function transition(code: string, action: string, role: Role, comment = "", destination?: string, amount?: number) {
+type TransitionExtra = { drafter?: string; visitDate?: string; scheduledDate?: string; team?: string };
+const optionalString = (value: unknown) => value == null || value === "" ? undefined : String(value);
+
+// Programar o reagendar: fecha no pasada y equipo del catálogo. Devuelve el error o null.
+function scheduleError(date: string | null | undefined, team: string | undefined): string | null {
+  if (!isIsoDate(date)) return "La fecha de la visita debe tener formato AAAA-MM-DD.";
+  if (date < todayIso()) return "La visita no puede programarse en una fecha pasada.";
+  if (!team || !(EQUIPOS as readonly string[]).includes(team)) return "Selecciona un equipo de terreno válido.";
+  return null;
+}
+
+async function transition(code: string, action: string, user: DemoUser, comment = "", destination?: string, amount?: number, extra: TransitionExtra = {}) {
+  const { drafter, visitDate } = extra;
+  const role: Role = user.rol;
   const db = await ensureSeed(); const site = await siteByCode(db, code); if (!site) return { ok: false, error: "Sitio inexistente." };
-  if (!own(role, site)) return { ok: false, error: role === "terreno" ? `El sitio pertenece a ${site.equipo}, no a tu equipo.` : "El sitio no está asignado a ti." };
+  if (!own(user, site)) return { ok: false, error: role === "terreno" ? `El sitio pertenece a ${site.equipo}, no a ${user.equipo}.` : "El sitio no está asignado a ti." };
   const files = await requirements(db, site.id); const normalizedFiles = normalizeFiles(files.map((file: any) => file.tipo));
   const current = stateIndex.get(site.estado) ?? 0;
   const workflowAction = actionKeys[action];
@@ -188,8 +212,11 @@ async function transition(code: string, action: string, role: Role, comment = ""
   if (["observar", "observacion_cliente", "derivar_observacion_cliente", "anular", "anular_programado", "visita_fallida", "visita_fallida_visitado"].includes(action) && !actionComment) return { ok: false, error: "Esta acción requiere un comentario o motivo." };
   if (action === "observar") return { ok: false, error: "Las revisiones deben registrarse mediante /review." };
   const next = decision.to;
-  let responsable = ACTORES[role];
-  if (action === "dibujante") site.dibujante = ACTORES.dibujante;
+  let responsable = user.nombre;
+  if (action === "dibujante") {
+    if (!drafter || !DIBUJANTES.includes(drafter)) return { ok: false, error: "Selecciona el dibujante que recibirá el sitio." };
+    site.dibujante = drafter;
+  }
   if (action === "corregir") responsable = "Revisor";
   if (action === "aprobar" || action === "aprobar_cliente" || action === "facturar" || action === "facturar_fallida") responsable = ACTORES.jefe;
   if (action === "entregar" || action === "observacion_cliente" || action === "derivar_observacion_cliente") responsable = action === "derivar_observacion_cliente" ? (destination === "dibujante" ? (site.dibujante || ACTORES.dibujante) : site.equipo) : "Revisor";
@@ -201,7 +228,17 @@ async function transition(code: string, action: string, role: Role, comment = ""
   if (["facturar", "facturar_fallida"].includes(action)) site.montoAdjudicado = tariff;
 
   if (action === "programar") {
-    const scheduled = site.visitaProgramada || new Date().toISOString().slice(0, 10);
+    // Con fecha o equipo explícitos se validan; sin ellos se usan los de la asignación.
+    if (extra.scheduledDate !== undefined || extra.team !== undefined) {
+      const date = extra.scheduledDate ?? site.visitaProgramada;
+      const team = extra.team ?? site.equipo;
+      const error = scheduleError(date, team);
+      if (error) return { ok: false, error };
+      site.visitaProgramada = date!;
+      site.equipo = team;
+    }
+    responsable = site.equipo;
+    const scheduled = site.visitaProgramada || todayIso();
     const visit = (await db.select().from(visits).where(eq(visits.siteId, site.id)).orderBy(desc(visits.createdAt)).limit(1))[0];
     if (visit) await db.update(visits).set({ team: site.equipo, scheduledDate: scheduled, result: "pending", completedDate: null, calculatedDeadline: projectedDeadline(scheduled), updatedAt: new Date() }).where(eq(visits.id, visit.id));
     else await db.insert(visits).values({ siteId: site.id, team: site.equipo, scheduledDate: scheduled, calculatedDeadline: projectedDeadline(scheduled), createdBy: ACTORES.jefe });
@@ -209,13 +246,15 @@ async function transition(code: string, action: string, role: Role, comment = ""
   if (action === "visita" || action === "visita_fallida" || action === "visita_fallida_visitado") {
     const visit = (await db.select().from(visits).where(eq(visits.siteId, site.id)).orderBy(desc(visits.createdAt)).limit(1))[0];
     if (!visit) return { ok: false, error: "El sitio no tiene visita programada; solicita al Jefe que programe o reagende." };
-    const date = new Date().toISOString().slice(0, 10);
+    // La fecha real de la visita define el plazo; por defecto es hoy y no puede ser futura.
+    const date = action === "visita" && visitDate ? visitDate : todayIso();
+    if (!isIsoDate(date) || date > todayIso()) return { ok: false, error: "La fecha de la visita debe ser válida y no futura." };
     await db.update(visits).set({ completedDate: date, result: action === "visita" ? "completed" : "failed", failureReason: action === "visita" ? null : comment, calculatedDeadline: projectedDeadline(date), updatedAt: new Date() }).where(eq(visits.id, visit.id));
   }
   if (action === "entregar") {
     const previous = await db.select({ number: deliveries.number }).from(deliveries).where(eq(deliveries.siteId, site.id)).orderBy(desc(deliveries.number)).limit(1);
     const number = (previous[0]?.number || 0) + 1;
-    await db.insert(deliveries).values({ siteId: site.id, number, channel: "plataforma", sentBy: ACTORES[role], clientResult: "pending", registeredBy: ACTORES[role] });
+    await db.insert(deliveries).values({ siteId: site.id, number, channel: "plataforma", sentBy: user.nombre, clientResult: "pending", registeredBy: user.nombre });
   }
   if (["observacion_cliente", "aprobar_cliente"].includes(action)) {
     const last = (await db.select().from(deliveries).where(eq(deliveries.siteId, site.id)).orderBy(desc(deliveries.createdAt)).limit(1))[0];
@@ -223,19 +262,39 @@ async function transition(code: string, action: string, role: Role, comment = ""
     site.observacion = action === "observacion_cliente" ? actionComment : null;
   }
   if (["facturar", "facturar_fallida"].includes(action)) {
-    await db.insert(billing).values({ siteId: site.id, amount: tariff, currency: site.moneda || "CLP", type: action === "facturar_fallida" ? "visita_fallida" : "normal", status: "billed", billedBy: ACTORES[role], billedAt: new Date(), comment: actionComment || null });
+    await db.insert(billing).values({ siteId: site.id, amount: tariff, currency: site.moneda || "CLP", type: action === "facturar_fallida" ? "visita_fallida" : "normal", status: "billed", billedBy: user.nombre, billedAt: new Date(), comment: actionComment || null });
   }
-  await db.update(sites).set({ estado: next, responsable, dibujante: site.dibujante, observacion: site.observacion, montoAdjudicado: site.montoAdjudicado, motivoVisitaFallida: site.motivoVisitaFallida, motivoAnulacion: site.motivoAnulacion, updatedAt: new Date() }).where(eq(sites.id, site.id));
-  await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: next, accion: action, rol: role, actor: ACTORES[role], comentario: actionComment || `Acción ${action} ejecutada` });
+  await db.update(sites).set({ estado: next, responsable, equipo: site.equipo, visitaProgramada: site.visitaProgramada, dibujante: site.dibujante, observacion: site.observacion, montoAdjudicado: site.montoAdjudicado, motivoVisitaFallida: site.motivoVisitaFallida, motivoAnulacion: site.motivoAnulacion, updatedAt: new Date() }).where(eq(sites.id, site.id));
+  await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: next, accion: action, rol: role, actor: user.nombre, comentario: actionComment || `Acción ${action} ejecutada` });
   return { ok: true, sitio: await siteDto(db, (await siteByCode(db, code))!) };
 }
 
 export const demoRouter = Router();
 demoRouter.get("/snapshot", async (_req, res) => { try { const db = await ensureSeed(); const rows = await db.select().from(sites); res.json({ ok: true, sitios: await Promise.all(rows.map(site => siteDto(db, site))), source: "database" }); } catch (error) { res.status(503).json({ ok: false, error: String(error) }); } });
-demoRouter.post("/sites", async (req, res) => { try { const db = await ensureSeed(); const { id, nombre, cliente = "Entel", nemonico = id, alternativa = "A", intento = 1, tipo = "Levantamiento estructural", comuna = "Puente Alto · Metropolitana", equipo = "Equipo A" } = req.body; const plazo = String(req.body.plazo || "2026-12-05"); const [yyyy, mm, dd] = plazo.split("-"); const clienteNormalizado = String(cliente).trim().toUpperCase(); const clienteCanonico = clienteNormalizado === "ENTEL" ? "Entel" : "WOM"; const equipoNormalizado = String(equipo).trim().toUpperCase(); const equipoCanonico = equipoNormalizado === "EQUIPO A" ? "Equipo A" : "Equipo B"; if (!["ENTEL", "WOM"].includes(clienteNormalizado)) return res.status(400).json({ ok: false, error: "El cliente debe ser Entel o WOM." }); if (!["EQUIPO A", "EQUIPO B"].includes(equipoNormalizado)) return res.status(400).json({ ok: false, error: "El equipo debe ser Equipo A o Equipo B." }); if (!/^\\d{4}$/.test(id) || !nombre) return res.status(400).json({ ok: false, error: "Código de cuatro dígitos y nombre son obligatorios." }); if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plazo) || !yyyy || !mm || !dd) return res.status(400).json({ ok: false, error: "El plazo debe tener formato AAAA-MM-DD." }); const duplicate = await db.select({ id: sites.id }).from(sites).where(and(eq(sites.cliente, clienteCanonico), eq(sites.nemonico, nemonico), eq(sites.alternativa, alternativa), eq(sites.intento, Number(intento)))).limit(1); if (duplicate.length) return res.status(409).json({ ok: false, error: "Ya existe esa identidad lógica (cliente, nemónico, alternativa e intento)." }); const [created] = await db.insert(sites).values({ codigoSubtel: id, nombre, cliente: clienteCanonico, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: `${dd}-${mm}-${yyyy}`, visitaProgramada: plazo, estado: "recibido", equipo: equipoCanonico, responsable: "Jefe de área" }).$returningId(); await db.insert(siteHistory).values({ siteId: Number(created.id), estadoNuevo: "recibido", accion: "crear", rol: "jefe", actor: ACTORES.jefe, comentario: "Jefe registró la asignación" }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, id))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
-demoRouter.post("/sites/:code/files", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const tipo = String(req.body.tipo || ""); if (!site || !fileKinds.includes(tipo as any)) return res.status(400).json({ ok: false, error: "Sitio o tipo de archivo inválido." }); const nombre = String(req.body.nombre || `${tipo}-${req.params.code}-v1`); await db.insert(siteFiles).values({ siteId: site.id, tipo, nombre, url: `demo://egc/${req.params.code}/${tipo}/v1`, version: 1, registradoPor: ACTORES[req.body.role as Role] || ACTORES.jefe }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
-demoRouter.post("/sites/:code/actions", async (req, res) => { try { const amount = req.body.amount == null ? undefined : Number(req.body.amount); const result = await transition(req.params.code, req.body.action, req.body.role, String(req.body.comment || ""), req.body.destination, amount); res.status(result.ok ? 200 : 409).json(result); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
-demoRouter.post("/sites/:code/reschedule", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const date = String(req.body.fecha || ""); if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." }); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ ok: false, error: "La fecha debe tener formato AAAA-MM-DD." }); await db.update(sites).set({ visitaProgramada: date, updatedAt: new Date() }).where(eq(sites.id, site.id)); await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: site.estado, accion: "reagendar_visita", rol: "jefe", actor: ACTORES.jefe, comentario: `Visita reagendada para ${date}` }); res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+demoRouter.post("/sites", async (req, res) => { try { const db = await ensureSeed(); const { id, nombre, cliente = "Entel", nemonico = id, alternativa = "A", intento = 1, tipo = "Levantamiento estructural", comuna = "Puente Alto · Metropolitana", equipo = "Equipo A" } = req.body; const plazo = String(req.body.plazo || "2026-12-05"); const [yyyy, mm, dd] = plazo.split("-"); const clienteNormalizado = String(cliente).trim().toUpperCase(); const clienteCanonico = clienteNormalizado === "ENTEL" ? "Entel" : "WOM"; const equipoCanonico = EQUIPOS.find(nombreEquipo => nombreEquipo.toUpperCase() === String(equipo).trim().toUpperCase()); if (!["ENTEL", "WOM"].includes(clienteNormalizado)) return res.status(400).json({ ok: false, error: "El cliente debe ser Entel o WOM." }); if (!equipoCanonico) return res.status(400).json({ ok: false, error: `El equipo debe ser uno de: ${EQUIPOS.join(", ")}.` }); if (!/^\\d{4}$/.test(id) || !nombre) return res.status(400).json({ ok: false, error: "Código de cuatro dígitos y nombre son obligatorios." }); if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plazo) || !yyyy || !mm || !dd) return res.status(400).json({ ok: false, error: "El plazo debe tener formato AAAA-MM-DD." }); const duplicate = await db.select({ id: sites.id }).from(sites).where(and(eq(sites.cliente, clienteCanonico), eq(sites.nemonico, nemonico), eq(sites.alternativa, alternativa), eq(sites.intento, Number(intento)))).limit(1); if (duplicate.length) return res.status(409).json({ ok: false, error: "Ya existe esa identidad lógica (cliente, nemónico, alternativa e intento)." }); const [created] = await db.insert(sites).values({ codigoSubtel: id, nombre, cliente: clienteCanonico, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: `${dd}-${mm}-${yyyy}`, visitaProgramada: plazo, estado: "recibido", equipo: equipoCanonico, responsable: "Jefe de área" }).$returningId(); await db.insert(siteHistory).values({ siteId: Number(created.id), estadoNuevo: "recibido", accion: "crear", rol: "jefe", actor: ACTORES.jefe, comentario: "Jefe registró la asignación" }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, id))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+demoRouter.post("/sites/:code/files", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const tipo = String(req.body.tipo || ""); if (!site || !fileKinds.includes(tipo as any)) return res.status(400).json({ ok: false, error: "Sitio o tipo de archivo inválido." }); const user = demoUser(req.body) ?? resolverUsuario("jefe")!; if (!own(user, site)) return res.status(403).json({ ok: false, error: "El sitio no está asignado a ti." }); const nombre = String(req.body.nombre || `${tipo}-${req.params.code}-v1`); await db.insert(siteFiles).values({ siteId: site.id, tipo, nombre, url: `demo://egc/${req.params.code}/${tipo}/v1`, version: 1, registradoPor: user.nombre }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+demoRouter.post("/sites/:code/actions", async (req, res) => { try { const amount = req.body.amount == null ? undefined : Number(req.body.amount); const user = demoUser(req.body); if (!user) return res.status(400).json({ ok: false, error: "Usuario de la demo no reconocido o rol inconsistente." }); const result = await transition(req.params.code, req.body.action, user, String(req.body.comment || ""), req.body.destination, amount, { drafter: optionalString(req.body.drafter), visitDate: optionalString(req.body.visitDate), scheduledDate: optionalString(req.body.scheduledDate), team: optionalString(req.body.team) }); res.status(result.ok ? 200 : 409).json(result); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+// Reagendar: solo el jefe y solo mientras la visita no se realiza. Mueve fecha, equipo y plazo proyectado.
+demoRouter.post("/sites/:code/reschedule", async (req, res) => {
+  try {
+    const user = demoUser(req.body);
+    if (!user || user.rol !== "jefe") return res.status(403).json({ ok: false, error: "Solo el jefe de área puede reagendar una visita." });
+    const db = await ensureSeed(); const site = await siteByCode(db, req.params.code);
+    if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." });
+    if (site.estado !== "visita_programada") return res.status(409).json({ ok: false, error: "Solo se reagenda una visita programada que aún no se realiza." });
+    const date = String(req.body.fecha || "");
+    const team = optionalString(req.body.equipo) ?? site.equipo;
+    const error = scheduleError(date, team);
+    if (error) return res.status(400).json({ ok: false, error });
+    const previous = `${site.visitaProgramada ?? "sin fecha"} · ${site.equipo}`;
+    await db.update(sites).set({ visitaProgramada: date, equipo: team, responsable: team, updatedAt: new Date() }).where(eq(sites.id, site.id));
+    const visit = (await db.select().from(visits).where(eq(visits.siteId, site.id)).orderBy(desc(visits.createdAt)).limit(1))[0];
+    if (visit) await db.update(visits).set({ scheduledDate: date, team, calculatedDeadline: projectedDeadline(date), rescheduled: 1, updatedAt: new Date() }).where(eq(visits.id, visit.id));
+    else await db.insert(visits).values({ siteId: site.id, team, scheduledDate: date, calculatedDeadline: projectedDeadline(date), rescheduled: 1, createdBy: user.nombre });
+    await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: site.estado, accion: "reagendar_visita", rol: "jefe", actor: user.nombre, comentario: `Visita reagendada para ${date} · ${team} (antes ${previous})` });
+    res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) });
+  } catch (error) { res.status(500).json({ ok: false, error: String(error) }); }
+});
 demoRouter.post("/sites/:code/review", async (req, res) => {
   try {
     const db = await ensureSeed(); const site = await siteByCode(db, req.params.code);

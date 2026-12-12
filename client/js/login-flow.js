@@ -1,4 +1,5 @@
-import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
+import { ROLES, urlPara, iniciarSesionDemo, etiquetaUsuario } from './roles.js';
+import { USUARIOS, usuarioPorId } from '../../shared/demo-users.ts';
 
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -47,15 +48,17 @@ const ICONOS_ACCESO = {
   dibujante: iconoSvg('<path d="M15.5 4.5 19.5 8.5 8.5 19.5H4.5v-4z"/><path d="m13 7 4 4"/>')
 };
 
-const perfilFila = (rol, perfil) => `
-  <button class="login-profile" type="button" data-select-role="${esc(rol)}">
-    <span class="login-profile-icon">${ICONOS_ACCESO[rol] ?? ICONOS_ACCESO.jefe}</span>
-    <span class="login-profile-label">${esc(perfil.etiqueta)}</span>
+// Una fila por usuario del catálogo: terreno y dibujante tienen más de una persona o equipo.
+const perfilFila = usuario => `
+  <button class="login-profile" type="button" data-select-role="${esc(usuario.rol)}" data-select-user="${esc(usuario.id)}">
+    <span class="login-profile-icon">${ICONOS_ACCESO[usuario.rol] ?? ICONOS_ACCESO.jefe}</span>
+    <span class="login-profile-label">${esc(etiquetaUsuario(usuario))}</span>
     <svg class="login-profile-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </button>`;
 
-export const perfilesLoginHtml = () => ROLES_DISPONIBLES_LOGIN
-  .map(rol => perfilFila(rol, ROLES[rol]))
+export const perfilesLoginHtml = () => USUARIOS
+  .filter(usuario => ROLES_DISPONIBLES_LOGIN.includes(usuario.rol))
+  .map(perfilFila)
   .join('');
 
 export function initLoginFlow() {
@@ -72,7 +75,7 @@ export function initLoginFlow() {
   const emailInput = form.querySelector('#login-email');
   const passwordInput = form.querySelector('#login-password');
   const error = form.querySelector('[data-login-error]');
-  let selectedRole = null;
+  let selectedUser = null;
 
   const showError = message => {
     error.textContent = message;
@@ -84,13 +87,13 @@ export function initLoginFlow() {
     profileStep.hidden = false;
   };
 
-  const selectRole = rol => {
-    const perfil = ROLES[rol];
-    if (!perfil) return;
-    selectedRole = rol;
-    container.querySelectorAll('.login-profile').forEach(fila => fila.classList.toggle('is-selected', fila.dataset.selectRole === rol));
-    selectedCard.innerHTML = `<span class="login-selected-icon">${ICONOS_ACCESO[rol] ?? ''}</span><div><b>${esc(perfil.etiqueta)}</b><small>${esc(perfil.correo)} · ${esc(perfil.identidad)}</small></div>`;
-    emailInput.value = perfil.correo;
+  const selectUser = id => {
+    const usuario = usuarioPorId(id);
+    if (!usuario || !ROLES[usuario.rol]) return;
+    selectedUser = usuario;
+    container.querySelectorAll('.login-profile').forEach(fila => fila.classList.toggle('is-selected', fila.dataset.selectUser === id));
+    selectedCard.innerHTML = `<span class="login-selected-icon">${ICONOS_ACCESO[usuario.rol] ?? ''}</span><div><b>${esc(ROLES[usuario.rol].etiqueta)}</b><small>${esc(usuario.correo)} · ${esc(usuario.nombre)}</small></div>`;
+    emailInput.value = usuario.correo;
     showError('');
     profileStep.hidden = true;
     form.hidden = false;
@@ -98,13 +101,13 @@ export function initLoginFlow() {
   };
 
   container.addEventListener('click', event => {
-    const button = event.target.closest('[data-select-role]');
-    if (button) selectRole(button.dataset.selectRole);
+    const button = event.target.closest('[data-select-user]');
+    if (button) selectUser(button.dataset.selectUser);
   });
 
   form.querySelector('[data-login-change]')?.addEventListener('click', () => {
     mostrarPerfiles();
-    container.querySelector(`[data-select-role="${CSS.escape(selectedRole || '')}"]`)?.focus();
+    container.querySelector(`[data-select-user="${CSS.escape(selectedUser?.id || '')}"]`)?.focus();
   });
 
   form.querySelector('[data-password-toggle]')?.addEventListener('click', event => {
@@ -116,11 +119,11 @@ export function initLoginFlow() {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (!selectedRole) return showError('Selecciona un perfil para continuar.');
+    if (!selectedUser) return showError('Selecciona un perfil para continuar.');
     if (!emailInput.validity.valid) return showError('Ingresa un correo corporativo válido.');
     if (passwordInput.value !== 'demo2026') return showError('La clave de demostración no coincide. Usa demo2026.');
-    iniciarSesionDemo(selectedRole);
-    window.location.href = urlPara(ROLES[selectedRole].inicio, selectedRole);
+    iniciarSesionDemo(selectedUser.id);
+    window.location.href = urlPara(ROLES[selectedUser.rol].inicio, selectedUser.rol);
   });
 
   if (acceso) {

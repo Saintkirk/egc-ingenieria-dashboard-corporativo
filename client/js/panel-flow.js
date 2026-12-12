@@ -1,7 +1,7 @@
 import {
   FASES_ESTADO, listarEstados, listarSitios, contarPorEstado,
   accionSiguiente, motivoBloqueo, requisitosSitio, indicesPorFase,
-  reiniciarDemo,
+  reiniciarDemo, EQUIPOS, DIBUJANTES,
 } from './store.js';
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
@@ -107,6 +107,9 @@ function renderizarPanel(rol) {
 }
 
 export function initPanelFlow(rol = 'jefe') {
+  // El filtro de responsable sale del catálogo de equipos y dibujantes.
+  const filtroEquipo = document.getElementById('filtro-equipo');
+  if (filtroEquipo) filtroEquipo.innerHTML = ['Todos', ...EQUIPOS, ...DIBUJANTES, 'Revisor'].map(nombre => `<option>${esc(nombre)}</option>`).join('');
   renderizarPanel(rol);
   const kpis = [...document.querySelectorAll('.kpis-operativos .kpi')];
   const selects = [...document.querySelectorAll('.filtros .in')];
