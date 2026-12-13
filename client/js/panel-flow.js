@@ -10,6 +10,60 @@ const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etique
 const contarIndices = (conteo, indices) => indices.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
 const mismoGrupo = (a, b) => Boolean(a) && a.length === b.length && b.every(index => a.includes(index));
 
+export function parsearFechaPlazo(valor) {
+  const texto = String(valor ?? '').trim();
+  if (!texto) return null;
+  let year; let month; let day;
+  const iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dmy = texto.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (iso) {
+    [, year, month, day] = iso.map(Number);
+  } else if (dmy) {
+    [, day, month, year] = dmy.map(Number);
+  } else {
+    return null;
+  }
+  const fecha = new Date(year, month - 1, day);
+  if (fecha.getFullYear() !== year || fecha.getMonth() !== month - 1 || fecha.getDate() !== day) return null;
+  return fecha;
+}
+
+export function fechaPlazoISO(valor) {
+  const fecha = parsearFechaPlazo(valor);
+  if (!fecha) return '';
+  return [
+    String(fecha.getFullYear()).padStart(4, '0'),
+    String(fecha.getMonth() + 1).padStart(2, '0'),
+    String(fecha.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+export function coincideFiltroPlazo(valorPlazo, filtro, referencia = new Date(), { atraso = false } = {}) {
+  const modo = String(filtro ?? 'todos').trim().toLocaleLowerCase('es');
+  if (!modo || modo === 'todos') return true;
+  const fecha = parsearFechaPlazo(valorPlazo);
+  if (!fecha) return modo === 'vencidos' ? Boolean(atraso) : false;
+
+  const hoy = new Date(referencia.getFullYear(), referencia.getMonth(), referencia.getDate());
+  if (modo === 'semana' || modo === 'esta semana') {
+    const offsetLunes = (hoy.getDay() + 6) % 7;
+    const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - offsetLunes);
+    const fin = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 6);
+    return fecha >= inicio && fecha <= fin;
+  }
+  if (modo === 'mes' || modo === 'este mes') {
+    return fecha.getFullYear() === hoy.getFullYear() && fecha.getMonth() === hoy.getMonth();
+  }
+  if (modo === 'proximos7' || modo === 'próximos 7 días') {
+    const limite = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 7);
+    return fecha >= hoy && fecha <= limite;
+  }
+  if (modo === 'vencidos') {
+    return Boolean(atraso) || fecha < hoy;
+  }
+  return true;
+}
+
 export const siteDetailLinkHtml = (site, rol) => {
   const id = esc(site.id);
   const nombre = esc(site.nombre);
@@ -58,14 +112,14 @@ function renderizarPanel(rol) {
       ? `<div class="advance-next"><span class="advance-label">Próxima acción</span><strong>${esc(siguiente.etiqueta)}</strong><small class="table-gate ${bloqueo ? 'is-blocked' : 'is-ready'}">${bloqueo ? esc(bloqueo) : 'Listo para avanzar'}</small></div>`
       : '<div class="advance-next"><span class="advance-label">Estado</span><strong>Ciclo completo</strong></div>';
     return `
-      <tr class="tracking-row" data-sitio="${esc(s.id)}" data-estado="${s.estado}">
+      <tr class="tracking-row" data-sitio="${esc(s.id)}" data-estado="${s.estado}" data-plazo="${esc(fechaPlazoISO(s.plazo))}">
         <td data-label="Sitio">${siteDetailLinkHtml(s, rol)}</td>
         <td data-label="Cliente">${esc(s.cliente)}</td>
         <td data-label="Tipo de visita">${esc(s.tipo)}</td>
         <td data-label="Estado">${chip(s.estado, { atraso: s.atraso })}</td>
         <td data-label="Responsable">${esc(s.responsable)}</td>
         <td data-label="Control de avance" class="advance-cell"><div class="advance-count"><strong>${completos}/7</strong><span>Requisitos completos</span></div>${avance}</td>
-        <td data-label="Plazo">${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
+        <td data-label="Plazo" title="Plazo: ${esc(s.plazo)}">${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
       </tr>`;
   }).join('');
   const conteo = contarPorEstado();
@@ -116,19 +170,48 @@ export function initPanelFlow(rol = 'jefe') {
   let onlyLate = false;
 
   const applyPanelFilters = () => {
-    const [estadoSelect, equipoSelect, clienteSelect] = selects;
+    const estadoSelect = document.getElementById('filtro-estado') ?? selects[0];
+    const equipoSelect = document.getElementById('filtro-equipo') ?? selects[1];
+    const clienteSelect = document.getElementById('filtro-cliente') ?? selects[2];
+    const plazoSelect = document.getElementById('filtro-plazo') ?? selects[3];
     const estadoVal = estadoSelect?.value ?? '';
     const equipoVal = (equipoSelect?.value || '').toLowerCase();
     const clienteVal = (clienteSelect?.value || '').toLowerCase();
-    document.querySelectorAll('table.res tbody tr').forEach(tr => {
+    const plazoVal = plazoSelect?.value ?? 'todos';
+    const tbody = document.querySelector('table.res tbody');
+    const filas = [...document.querySelectorAll('table.res tbody tr.tracking-row')];
+    let visibles = 0;
+
+    filas.forEach(tr => {
       const text = tr.textContent.toLowerCase();
       const isLateRow = Boolean(tr.querySelector('.late'));
       const groupMatch = !activeGroupStates || activeGroupStates.includes(Number(tr.dataset.estado));
       const statusMatch = !estadoVal || Number(tr.dataset.estado) === Number(estadoVal);
       const matchEquipo = !equipoVal || equipoVal.includes('todos') || text.includes(equipoVal);
       const matchCliente = !clienteVal || clienteVal.includes('todos') || clienteVal.includes('entel y wom') || text.includes(clienteVal);
-      tr.style.display = (groupMatch && statusMatch && matchEquipo && matchCliente && (!onlyLate || isLateRow)) ? '' : 'none';
+      const matchPlazo = coincideFiltroPlazo(tr.dataset.plazo, plazoVal, new Date(), { atraso: isLateRow });
+      const mostrar = groupMatch && statusMatch && matchEquipo && matchCliente && matchPlazo && (!onlyLate || isLateRow);
+      tr.style.display = mostrar ? '' : 'none';
+      if (mostrar) visibles += 1;
     });
+
+    const emptyRow = tbody?.querySelector('[data-empty-filter]');
+    if (tbody) {
+      if (visibles === 0 && !emptyRow) {
+        tbody.insertAdjacentHTML(
+          'beforeend',
+          '<tr class="empty-filter-row" data-empty-filter><td colspan="7"><div class="empty-filter-content"><span>Ningún sitio coincide con los filtros seleccionados.</span><button class="btn g" type="button" data-clear-filters>Limpiar filtros</button></div></td></tr>',
+        );
+      } else if (visibles > 0 && emptyRow) {
+        emptyRow.remove();
+      }
+    }
+
+    const status = document.querySelector('[data-panel-status]');
+    if (status) {
+      status.textContent = `Mostrando ${visibles} de ${filas.length} sitios en seguimiento.`;
+    }
+
     kpis.forEach(kpi => {
       const selected = mismoGrupo(activeGroupStates, indicesPorFase(kpi.dataset.group));
       kpi.setAttribute('aria-pressed', String(selected));
@@ -140,6 +223,21 @@ export function initPanelFlow(rol = 'jefe') {
       button.closest('.workflow-stage')?.classList.toggle('is-filtered', seleccionado);
     });
   };
+
+  document.querySelector('table.res tbody')?.addEventListener('click', event => {
+    if (!event.target.closest('[data-clear-filters]')) return;
+    activeGroupStates = null;
+    onlyLate = false;
+    const estadoSelect = document.getElementById('filtro-estado');
+    const equipoSelect = document.getElementById('filtro-equipo');
+    const clienteSelect = document.getElementById('filtro-cliente');
+    const plazoSelect = document.getElementById('filtro-plazo');
+    if (estadoSelect) estadoSelect.value = '';
+    if (equipoSelect) equipoSelect.selectedIndex = 0;
+    if (clienteSelect) clienteSelect.selectedIndex = 0;
+    if (plazoSelect) plazoSelect.value = 'todos';
+    applyPanelFilters();
+  });
 
   timeline?.addEventListener('click', event => {
     const button = event.target.closest('[data-workflow-filter]');

@@ -1,0 +1,787 @@
+/*
+ * EGC Ingeniería · Jerarquía visual por sección (tema claro) y Modo Oscuro
+ * Mejora la lectura y separación entre bloques para nuevos usuarios y reduce la fatiga visual.
+ */
+
+/* ==========================================================================
+   1. TEMA CLARO MEJORADO (fondo más suave + separación clara por sección)
+   ========================================================================== */
+:root {
+  color-scheme: light;
+  --egc-canvas: linear-gradient(180deg, #e5ebf3 0%, #ecf1f7 52%, #e3e9f2 100%);
+  --egc-surface-card: #ffffff;
+  --egc-surface-subtle: #f3f6fb;
+  --egc-surface-toolbar: #ecf1fa;
+  --egc-border-strong: #c5d1e2;
+  --egc-border-soft: #d8e1ee;
+  --egc-shadow-section: 0 2px 6px rgba(15, 23, 42, 0.05), 0 12px 28px rgba(15, 23, 42, 0.06);
+
+  /* Colores semánticos por fase operativa */
+  --phase-planificacion: #1d4ed8;
+  --phase-terreno: #0f766e;
+  --phase-produccion: #b45309;
+  --phase-revision: #6d28d9;
+  --phase-cierre: #15803d;
+  --phase-excepciones: #be123c;
+}
+
+html:not([data-theme="dark"]),
+body:not(.login-body) {
+  background: var(--egc-canvas);
+}
+
+.side {
+  background: #f7f9fd;
+  border-right: 1px solid var(--egc-border-strong);
+  box-shadow: 2px 0 14px rgba(15, 23, 42, 0.04);
+}
+
+.top {
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--egc-border-strong);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+/* Separadores colapsables de sección: ayudan a distinguir dónde empieza cada bloque */
+.motion-section {
+  margin-bottom: 20px;
+}
+
+.section-toggle {
+  margin: 0 0 10px;
+  padding: 11px 16px;
+  border: 1px solid var(--egc-border-strong);
+  border-radius: 8px;
+  background: #eef3fa;
+  color: #16286b;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.section-toggle:hover,
+.section-toggle:focus-visible {
+  background: #e3ebfa;
+  border-color: var(--egc-blue);
+}
+
+.motion-section[data-motion-index="0"] .section-toggle { border-left: 4px solid var(--phase-planificacion); }
+.motion-section[data-motion-index="1"] .section-toggle { border-left: 4px solid var(--phase-terreno); }
+.motion-section[data-motion-index="2"] .section-toggle { border-left: 4px solid var(--phase-produccion); }
+.motion-section[data-motion-index="3"] .section-toggle { border-left: 4px solid var(--phase-revision); }
+.motion-section[data-motion-index="4"] .section-toggle { border-left: 4px solid var(--phase-cierre); }
+.motion-section[data-motion-index="5"] .section-toggle { border-left: 4px solid var(--egc-blue); }
+
+/* Tarjetas y contenedores con contraste claro sobre el fondo suave */
+.card,
+.kpi,
+.ops-summary,
+.geo-overview,
+.workflow-overview,
+table.res {
+  background: var(--egc-surface-card);
+  border: 1px solid var(--egc-border-strong);
+  border-radius: 10px;
+  box-shadow: var(--egc-shadow-section);
+}
+
+/* KPIs diferenciados por color de fase */
+.kpis-operativos .kpi {
+  border-top-width: 4px;
+  border-radius: 10px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.kpis-operativos .kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.09);
+}
+
+.kpis-operativos .kpi[data-group="planificacion"] { border-top-color: var(--phase-planificacion); }
+.kpis-operativos .kpi[data-group="terreno"] { border-top-color: var(--phase-terreno); }
+.kpis-operativos .kpi[data-group="produccion"] { border-top-color: var(--phase-produccion); }
+.kpis-operativos .kpi[data-group="revision"] { border-top-color: var(--phase-revision); }
+.kpis-operativos .kpi[data-group="cierre"] { border-top-color: var(--phase-cierre); }
+.kpis-operativos .kpi[data-group="excepciones"] { border-top-color: var(--phase-excepciones); }
+
+.kpis-operativos .kpi[data-group="planificacion"] .chip { background: #e8effe; color: #1e40af; border-color: #bfdbfe; }
+.kpis-operativos .kpi[data-group="terreno"] .chip { background: #e6f6f3; color: #0f766e; border-color: #99f6e4; }
+.kpis-operativos .kpi[data-group="produccion"] .chip { background: #fef3e2; color: #9a3412; border-color: #fed7aa; }
+.kpis-operativos .kpi[data-group="revision"] .chip { background: #f2ecfe; color: #5b21b6; border-color: #ddd6fe; }
+.kpis-operativos .kpi[data-group="cierre"] .chip { background: #e8f6ee; color: #166534; border-color: #bbf7d0; }
+.kpis-operativos .kpi[data-group="excepciones"] .chip { background: #fdecee; color: #9f1239; border-color: #fecdd3; }
+
+/* Resumen operativo con acentos laterales */
+.ops-summary {
+  overflow: hidden;
+  border-top: 3px solid var(--egc-blue);
+}
+
+.summary-metric {
+  border-right-color: var(--egc-border-soft);
+}
+
+.summary-metric:nth-child(1) { background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%); }
+.summary-metric:nth-child(2) { background: linear-gradient(180deg, #ffffff 0%, #f8f7ff 100%); }
+.summary-metric.summary-alert { background: linear-gradient(180deg, #fffafa 0%, #fff1f2 100%); }
+
+/* Mapa y flujo con bordes superiores distintivos */
+.geo-overview {
+  margin: 0;
+  border-top: 4px solid var(--phase-terreno);
+}
+
+#geo-detail-panel {
+  background: #f1f5fb;
+  border-color: var(--egc-border-strong);
+}
+
+.geo-site-list {
+  background: #f8fafd;
+  border-color: var(--egc-border-soft);
+}
+
+.geo-site-item {
+  background: #ffffff;
+  border-color: var(--egc-border-soft);
+}
+
+.workflow-overview {
+  margin-bottom: 0;
+  border-top: 4px solid var(--egc-blue);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f8ff 100%);
+}
+
+/* Barra de filtros claramente separada de la tabla */
+.card.filtros {
+  background: var(--egc-surface-toolbar);
+  border: 1px solid #bfd0ea;
+  border-left: 4px solid var(--egc-blue);
+  margin-bottom: 0;
+}
+
+/* Tabla con encabezados y filas alternas legibles */
+table.res {
+  border-top: 3px solid var(--egc-blue);
+}
+
+table.res th {
+  background: #e6eefc;
+  color: #0f2167;
+  border-bottom: 2px solid #c2d1ee;
+}
+
+table.res tbody tr:nth-child(even) td {
+  background: #f7f9fd;
+}
+
+table.res tbody tr:hover td {
+  background: #ebf2ff;
+}
+
+.empty-filter-row td {
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--egc-gray);
+  background: var(--egc-surface-subtle);
+}
+
+.empty-filter-content {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-muted-note {
+  font-size: 12px;
+  color: var(--egc-gray);
+}
+
+.review-site-summary {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--egc-border-soft);
+  border-radius: 8px;
+  background: #f3f6fb;
+  font-size: 12px;
+  color: var(--egc-ink);
+}
+
+.demo-maintenance {
+  margin-top: 6px;
+  padding: 14px 18px;
+  border: 1px solid var(--egc-border-soft);
+  border-radius: 10px;
+  background: #f5f7fb;
+}
+
+/* ==========================================================================
+   2. BOTÓN DE CAMBIO DE TEMA (Claro / Oscuro)
+   ========================================================================== */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 11px;
+  border: 1px solid var(--egc-border-strong);
+  border-radius: 999px;
+  background: #f1f5fb;
+  color: #16286b;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.theme-toggle:hover {
+  background: #e3ebfa;
+  border-color: var(--egc-blue);
+}
+
+.theme-toggle:focus-visible {
+  outline: 3px solid rgba(12, 28, 140, 0.28);
+  outline-offset: 2px;
+}
+
+.theme-toggle:active {
+  transform: translateY(1px);
+}
+
+.theme-toggle__icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.mobile-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   3. MODO OSCURO CORPORATIVO ([data-theme="dark"])
+   ========================================================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --egc-blue: #60a5fa;
+  --egc-navy: #f1f5f9;
+  --egc-ink: #e2e8f0;
+  --egc-gray: #9fb0c8;
+  --egc-red: #f87171;
+  --egc-pale: #0b1220;
+  --egc-line: #24344d;
+  --azul: #3b82f6;
+  --azul-oscuro: #2563eb;
+  --rojo: #f87171;
+  --rojo-oscuro: #ef4444;
+  --paper: #0b1220;
+  --surface: #131e33;
+  --surface-2: #192742;
+  --texto: #e2e8f0;
+  --gris: #9fb0c8;
+  --borde: #263752;
+  --ok: #22c55e;
+  --ok-hover: #16a34a;
+  --alerta: #fca5a5;
+  --aviso-bg: rgba(245, 158, 11, 0.14);
+  --aviso-borde: rgba(251, 191, 36, 0.45);
+  --aviso-texto: #fde68a;
+  --sombra-card: 0 8px 26px rgba(0, 0, 0, 0.36);
+  --sombra-float: 0 16px 38px rgba(0, 0, 0, 0.52);
+
+  --egc-canvas: linear-gradient(180deg, #090f1c 0%, #0d1526 50%, #0a101d 100%);
+  --egc-surface-card: #131e33;
+  --egc-surface-subtle: #18253d;
+  --egc-surface-toolbar: #16243d;
+  --egc-border-strong: #2b3e5e;
+  --egc-border-soft: #22324d;
+  --egc-shadow-section: 0 4px 16px rgba(0, 0, 0, 0.35), 0 12px 30px rgba(0, 0, 0, 0.28);
+
+  --phase-planificacion: #60a5fa;
+  --phase-terreno: #2dd4bf;
+  --phase-produccion: #fbbf24;
+  --phase-revision: #a78bfa;
+  --phase-cierre: #4ade80;
+  --phase-excepciones: #fb7185;
+}
+
+:root[data-theme="dark"] * {
+  scrollbar-color: #364b6e #0d1526;
+}
+
+:root[data-theme="dark"],
+:root[data-theme="dark"] body:not(.login-body) {
+  background: var(--egc-canvas);
+  color: var(--egc-ink);
+}
+
+:root[data-theme="dark"] .side {
+  background: #0d1628;
+  color: var(--egc-ink);
+  border-right-color: var(--egc-border-strong);
+  box-shadow: 2px 0 18px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] .side .brand-mark,
+:root[data-theme="dark"] .mobile-brand .brand-mark {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+
+:root[data-theme="dark"] .nav-label {
+  color: #7c91b0;
+}
+
+:root[data-theme="dark"] .nav-group-toggle,
+:root[data-theme="dark"] .nav-link,
+:root[data-theme="dark"] .nav-toggle {
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .nav-group-toggle:hover,
+:root[data-theme="dark"] .nav-link:hover,
+:root[data-theme="dark"] .nav-group-toggle[aria-expanded="true"] {
+  background: #1a2a47;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .nav-link[aria-current="page"] {
+  background: #1d3154;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+:root[data-theme="dark"] .side-bottom {
+  border-top-color: var(--egc-border-soft);
+  color: #8ea3c2;
+}
+
+:root[data-theme="dark"] .side-bottom strong {
+  color: #f1f5f9;
+}
+
+:root[data-theme="dark"] .main::before {
+  opacity: 0.08;
+  filter: invert(1);
+}
+
+:root[data-theme="dark"] .top {
+  background: rgba(13, 22, 40, 0.92);
+  border-bottom-color: var(--egc-border-strong);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] .top h1 {
+  color: #f8fafc;
+}
+
+:root[data-theme="dark"] .top .u {
+  color: #9fb0c8;
+}
+
+:root[data-theme="dark"] .top .u a {
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .top .user-divider {
+  color: #3a4f73;
+}
+
+:root[data-theme="dark"] .theme-toggle {
+  background: #1a2944;
+  border-color: #364d73;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .theme-toggle:hover {
+  background: #23375a;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .section-toggle {
+  background: #15223a;
+  border-color: var(--egc-border-strong);
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .section-toggle:hover,
+:root[data-theme="dark"] .section-toggle:focus-visible {
+  background: #1d2f4e;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .section-toggle-icon {
+  border-color: #46608a;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .section-toggle[aria-expanded="true"] .section-toggle-icon {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+/* Superficies en modo oscuro */
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .kpi,
+:root[data-theme="dark"] .ops-summary,
+:root[data-theme="dark"] .geo-overview,
+:root[data-theme="dark"] .workflow-overview,
+:root[data-theme="dark"] table.res,
+:root[data-theme="dark"] .state-config {
+  background: var(--egc-surface-card);
+  border-color: var(--egc-border-strong);
+  box-shadow: var(--egc-shadow-section);
+}
+
+:root[data-theme="dark"] .card.filtros {
+  background: var(--egc-surface-toolbar);
+  border-color: #2f4569;
+  border-left-color: #60a5fa;
+}
+
+:root[data-theme="dark"] .summary-metric {
+  border-right-color: var(--egc-border-soft);
+}
+
+:root[data-theme="dark"] .summary-metric:nth-child(1) { background: linear-gradient(180deg, #131e33 0%, #152540 100%); }
+:root[data-theme="dark"] .summary-metric:nth-child(2) { background: linear-gradient(180deg, #131e33 0%, #19223d 100%); }
+:root[data-theme="dark"] .summary-metric.summary-alert { background: linear-gradient(180deg, #1f1726 0%, #2a1826 100%); }
+:root[data-theme="dark"] .summary-alert strong,
+:root[data-theme="dark"] .summary-alert span { color: #fda4af; }
+
+/* KPIs y chips de fase en modo oscuro */
+:root[data-theme="dark"] .kpis-operativos .kpi:hover {
+  background: #1a2944;
+  border-color: #45608a;
+}
+
+:root[data-theme="dark"] .kpis-operativos .kpi[aria-pressed="true"] {
+  background: #1c3154;
+  border-color: #60a5fa;
+  box-shadow: inset 0 0 0 1px #60a5fa;
+}
+
+:root[data-theme="dark"] .kpis-operativos .kpi[data-group="planificacion"] .chip { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border-color: rgba(96, 165, 250, 0.4); }
+:root[data-theme="dark"] .kpis-operativos .kpi[data-group="terreno"] .chip { background: rgba(20, 184, 166, 0.2); color: #5eead4; border-color: rgba(45, 212, 191, 0.4); }
+:root[data-theme="dark"] .kpis-operativos .kpi[data-group="produccion"] .chip { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border-color: rgba(251, 191, 36, 0.4); }
+:root[data-theme="dark"] .kpis-operativos .kpi[data-group="revision"] .chip { background: rgba(139, 92, 246, 0.22); color: #c4b5fd; border-color: rgba(167, 139, 250, 0.4); }
+:root[data-theme="dark"] .kpis-operativos .kpi[data-group="cierre"] .chip { background: rgba(34, 197, 94, 0.2); color: #86efac; border-color: rgba(74, 222, 128, 0.4); }
+:root[data-theme="dark"] .kpis-operativos .kpi[data-group="excepciones"] .chip { background: rgba(244, 63, 94, 0.22); color: #fda4af; border-color: rgba(251, 113, 133, 0.45); }
+
+:root[data-theme="dark"] .status-chip {
+  background: #1a2944;
+  border-color: #334a6e;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .status-chip.status-chip--phase-planificacion { --status-accent: #60a5fa; --status-surface: rgba(59, 130, 246, 0.16); color: #dbeafe; }
+:root[data-theme="dark"] .status-chip.status-chip--phase-terreno { --status-accent: #2dd4bf; --status-surface: rgba(20, 184, 166, 0.16); color: #ccfbf1; }
+:root[data-theme="dark"] .status-chip.status-chip--phase-produccion { --status-accent: #fbbf24; --status-surface: rgba(245, 158, 11, 0.16); color: #fef3c7; }
+:root[data-theme="dark"] .status-chip.status-chip--phase-revision { --status-accent: #a78bfa; --status-surface: rgba(139, 92, 246, 0.18); color: #ede9fe; }
+:root[data-theme="dark"] .status-chip.status-chip--phase-cierre { --status-accent: #4ade80; --status-surface: rgba(34, 197, 94, 0.16); color: #dcfce7; }
+:root[data-theme="dark"] .status-chip.status-chip--phase-excepciones { --status-accent: #fb7185; --status-surface: rgba(244, 63, 94, 0.18); color: #ffe4e6; }
+:root[data-theme="dark"] .status-chip__step { color: #09111f; }
+:root[data-theme="dark"] .status-chip__late { background: rgba(244, 63, 94, 0.25); color: #fecdd3; }
+
+/* Botones e inputs en modo oscuro */
+:root[data-theme="dark"] .btn,
+:root[data-theme="dark"] .btn.ok {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.28);
+}
+
+:root[data-theme="dark"] .btn:hover,
+:root[data-theme="dark"] .btn.ok:hover {
+  background: #3b82f6;
+}
+
+:root[data-theme="dark"] .btn.ok {
+  background: #15803d;
+  box-shadow: 0 8px 18px rgba(21, 128, 61, 0.28);
+}
+
+:root[data-theme="dark"] .btn.ok:hover {
+  background: #16a34a;
+}
+
+:root[data-theme="dark"] .btn.g {
+  background: #18253d;
+  color: #dbeafe;
+  border-color: #364d73;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .btn.g:hover {
+  background: #23375a;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .btn:disabled {
+  background: #1a2538;
+  color: #64748b;
+  border-color: #28364f;
+}
+
+:root[data-theme="dark"] .in {
+  background: #0d1628;
+  color: #f1f5f9;
+  border-color: #334a6e;
+}
+
+:root[data-theme="dark"] .in:focus {
+  border-color: #60a5fa;
+  outline: 2px solid rgba(96, 165, 250, 0.25);
+}
+
+:root[data-theme="dark"] label,
+:root[data-theme="dark"] .state-form-field label {
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .warn {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: #fecdd3;
+}
+
+:root[data-theme="dark"] .late { color: #fda4af; }
+:root[data-theme="dark"] .waiting { color: #fcd34d; }
+
+/* Mapa y pronóstico en modo oscuro */
+:root[data-theme="dark"] #sites-map {
+  background: #0d1628;
+  border-color: var(--egc-border-strong);
+}
+
+:root[data-theme="dark"] #sites-map .leaflet-tile-pane {
+  filter: brightness(0.82) contrast(1.06) saturate(0.88);
+}
+
+:root[data-theme="dark"] #geo-detail-panel {
+  background: #101a2e;
+  border-color: var(--egc-border-strong);
+}
+
+:root[data-theme="dark"] .geo-weather,
+:root[data-theme="dark"] .forecast-day,
+:root[data-theme="dark"] .geo-site-list {
+  background: #16233b;
+  border-color: var(--egc-border-strong);
+}
+
+:root[data-theme="dark"] .geo-site-item {
+  background: #101a2e;
+  border-color: var(--egc-border-soft);
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .geo-site-item:hover {
+  background: #1e3154;
+  border-color: #60a5fa;
+}
+
+:root[data-theme="dark"] .forecast-day:hover,
+:root[data-theme="dark"] .forecast-day.is-selected {
+  border-color: #60a5fa;
+  background: #1d2f4e;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
+}
+
+:root[data-theme="dark"] .weather-good strong,
+:root[data-theme="dark"] .forecast-day.weather-good em { color: #4ade80; }
+:root[data-theme="dark"] .weather-warn strong,
+:root[data-theme="dark"] .forecast-day.weather-warn em { color: #fbbf24; }
+:root[data-theme="dark"] .weather-bad strong,
+:root[data-theme="dark"] .forecast-day.weather-bad em { color: #fda4af; }
+
+/* Flujo operativo y pasos del detalle */
+:root[data-theme="dark"] .workflow-overview {
+  background: linear-gradient(180deg, #131e33 0%, #101a2d 100%);
+}
+
+:root[data-theme="dark"] .workflow-head h2 {
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .workflow-stage:not(:last-child)::after,
+:root[data-theme="dark"] .steps > div:not(:last-child)::after {
+  background: #2f4364;
+}
+
+:root[data-theme="dark"] .workflow-stage-button {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .workflow-stage-button:hover {
+  background: #1b2b47;
+  border-color: #364d73;
+}
+
+:root[data-theme="dark"] .workflow-stage-button[aria-pressed="true"],
+:root[data-theme="dark"] .workflow-stage.is-filtered .workflow-stage-button {
+  background: #1d3257;
+  border-color: #60a5fa;
+  box-shadow: inset 0 -2px #60a5fa;
+}
+
+:root[data-theme="dark"] .workflow-stage .workflow-dot,
+:root[data-theme="dark"] .steps i {
+  background: #0f172a;
+  border-color: #3b5278;
+  color: #cbd5e1;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .workflow-stage.has-sites .workflow-dot,
+:root[data-theme="dark"] .steps i.a {
+  background: #2563eb;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .workflow-stage[data-estado="8"] .workflow-dot,
+:root[data-theme="dark"] .workflow-stage[data-estado="11"] .workflow-dot,
+:root[data-theme="dark"] .workflow-stage[data-estado="12"] .workflow-dot,
+:root[data-theme="dark"] .steps i.h {
+  background: #15803d;
+  border-color: #4ade80;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .workflow-stage[data-estado="7"] .workflow-dot,
+:root[data-theme="dark"] .workflow-stage[data-estado="10"] .workflow-dot,
+:root[data-theme="dark"] .workflow-stage[data-estado="14"] .workflow-dot {
+  border-color: #fb7185;
+  color: #fda4af;
+}
+
+:root[data-theme="dark"] .workflow-stage-button strong,
+:root[data-theme="dark"] .steps [aria-current="step"] {
+  color: #f8fafc;
+}
+
+:root[data-theme="dark"] .workflow-stage-button small,
+:root[data-theme="dark"] .steps > div,
+:root[data-theme="dark"] .steps-hint,
+:root[data-theme="dark"] .steps .step-subtitle {
+  color: #9fb0c8;
+}
+
+:root[data-theme="dark"] .workflow-stage.is-exception .workflow-stage-button small {
+  color: #fda4af;
+}
+
+/* Tablas (escritorio y tarjetas responsive) */
+:root[data-theme="dark"] table.res th {
+  background: #1a2944;
+  color: #93c5fd;
+  border-bottom-color: #2f4569;
+}
+
+:root[data-theme="dark"] table.res td {
+  background: #131e33;
+  color: #e2e8f0;
+  border-bottom-color: #22324d;
+}
+
+:root[data-theme="dark"] table.res tbody tr:nth-child(even) td {
+  background: #16233b;
+}
+
+:root[data-theme="dark"] table.res tbody tr:hover td {
+  background: #1e3154;
+}
+
+:root[data-theme="dark"] table.res td b {
+  color: #f8fafc;
+}
+
+:root[data-theme="dark"] .tracking-site-link {
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .empty-filter-row td {
+  background: #121c30;
+  color: #9fb0c8;
+}
+
+@media (max-width: 1440px) {
+  :root[data-theme="dark"] .tracking-table.res {
+    background: transparent;
+    border-top: 0;
+  }
+  :root[data-theme="dark"] .tracking-table.res tr {
+    background: #131e33;
+    border-color: #2b3e5e;
+  }
+  :root[data-theme="dark"] .tracking-table.res td {
+    background: transparent;
+    border-bottom-color: #22324d;
+  }
+  :root[data-theme="dark"] .tracking-table.res td::before {
+    color: #93c5fd;
+  }
+  :root[data-theme="dark"] .tracking-table.res td[data-label="Estado"] {
+    background: #182640;
+    border-color: #2b3e5e;
+  }
+  :root[data-theme="dark"] .tracking-table.res td[data-label="Control de avance"] {
+    background: #16233b;
+  }
+}
+
+/* Requisitos, evidencias, revisor, crear estado y espacios de trabajo */
+:root[data-theme="dark"] .requirement.is-complete { color: #e2e8f0; }
+:root[data-theme="dark"] .requirement.is-complete .requirement-mark { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+:root[data-theme="dark"] .requirement.is-pending .requirement-mark { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+:root[data-theme="dark"] .table-gate.is-ready { color: #4ade80; }
+:root[data-theme="dark"] .table-gate.is-blocked { color: #fcd34d; }
+:root[data-theme="dark"] .flow-blocked { background: rgba(245, 158, 11, 0.14); border-left-color: #fbbf24; color: #fde68a; }
+:root[data-theme="dark"] .evidence-row { background: #18253d; border-color: #2b3e5e; }
+:root[data-theme="dark"] .status-ok { color: #4ade80; }
+:root[data-theme="dark"] .review-site-summary { background: #18253d; border-color: #2b3e5e; color: #e2e8f0; }
+:root[data-theme="dark"] .configured-states-details { border-top-color: #263752; }
+:root[data-theme="dark"] .configured-state-list li { background: #18253d; border-color: #2b3e5e; }
+:root[data-theme="dark"] .configured-state-order { background: rgba(96, 165, 250, 0.2); color: #93c5fd; }
+:root[data-theme="dark"] .configured-state-copy small,
+:root[data-theme="dark"] .configured-state-meta { color: #9fb0c8; }
+:root[data-theme="dark"] .demo-maintenance { background: #121c30; border-color: #263752; }
+:root[data-theme="dark"] .demo-maintenance p { color: #9fb0c8; }
+
+:root[data-theme="dark"] .work-hero { border-bottom-color: #263752; }
+:root[data-theme="dark"] .work-hero h2 { color: #f8fafc; }
+:root[data-theme="dark"] .role-badge { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.4); color: #93c5fd; }
+:root[data-theme="dark"] .work-guidance { background: #16243d; border-left-color: #60a5fa; }
+:root[data-theme="dark"] .work-list > .card { background: #131e33; border-color: #2b3e5e; }
+:root[data-theme="dark"] .work-list > .card:hover { border-color: #60a5fa; }
+:root[data-theme="dark"] .work-list [data-sitio] > p { color: #9fb0c8; }
+
+:root[data-theme="dark"] .toast {
+  background: #18253d;
+  color: #f1f5f9;
+  border: 1px solid #334a6e;
+  border-left: 4px solid #60a5fa;
+}
+
+:root[data-theme="dark"] .toast[data-tipo="error"] {
+  border-left-color: #f87171;
+}
+
+@media (max-width: 900px) {
+  :root[data-theme="dark"] .side { background: #0d1628; border-bottom-color: var(--egc-border-strong); }
+  :root[data-theme="dark"] .primary-nav-inner { background: #131e33; border-top-color: var(--egc-border-soft); }
+}
+
+@media (max-width: 639px) {
+  :root[data-theme="dark"] table.res tr { background: #131e33; border-color: #2b3e5e; }
+  .theme-toggle__label { display: none; }
+}

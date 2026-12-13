@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ESTADOS } from './store.js';
-import { siteDetailLinkHtml, workflowStagesHtml } from './panel-flow.js';
+import {
+  coincideFiltroPlazo, fechaPlazoISO, parsearFechaPlazo,
+  siteDetailLinkHtml, workflowStagesHtml,
+} from './panel-flow.js';
 
 const panelMarkup = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
 
@@ -47,5 +50,37 @@ describe('accesibilidad y datos del panel', () => {
     expect(html).toContain('EGC&amp;1');
     expect(html).toContain('Sitio &lt;demo&gt;');
     expect(html).toContain('aria-label="Abrir detalle del sitio EGC&amp;1: Sitio &lt;demo&gt;"');
+  });
+});
+
+describe('filtro de plazo del panel', () => {
+  const hoy = new Date(2026, 10, 26); // Jueves 26-11-2026
+
+  it('mantiene Todos como opción inicial del selector de plazo', () => {
+    expect(panelMarkup).toMatch(/id="filtro-plazo"[^>]*>\s*<option value="todos">Todos<\/option>/);
+    expect(panelMarkup).toContain('<option value="semana">Esta semana</option>');
+    expect(panelMarkup).toContain('<option value="mes">Este mes</option>');
+    expect(panelMarkup).toContain('<option value="proximos7">Próximos 7 días</option>');
+    expect(panelMarkup).toContain('<option value="vencidos">Vencidos</option>');
+  });
+
+  it('normaliza fechas DD-MM-YYYY e ISO y descarta fechas inválidas', () => {
+    expect(fechaPlazoISO('28-11-2026')).toBe('2026-11-28');
+    expect(fechaPlazoISO('2026-12-02')).toBe('2026-12-02');
+    expect(parsearFechaPlazo('31-02-2026')).toBeNull();
+    expect(fechaPlazoISO('sin-fecha')).toBe('');
+  });
+
+  it('filtra correctamente por esta semana, este mes, próximos 7 días y vencidos', () => {
+    expect(coincideFiltroPlazo('28-11-2026', 'todos', hoy)).toBe(true);
+    expect(coincideFiltroPlazo('28-11-2026', 'semana', hoy)).toBe(true);
+    expect(coincideFiltroPlazo('02-12-2026', 'semana', hoy)).toBe(false);
+    expect(coincideFiltroPlazo('30-11-2026', 'mes', hoy)).toBe(true);
+    expect(coincideFiltroPlazo('02-12-2026', 'mes', hoy)).toBe(false);
+    expect(coincideFiltroPlazo('02-12-2026', 'proximos7', hoy)).toBe(true);
+    expect(coincideFiltroPlazo('24-11-2026', 'proximos7', hoy)).toBe(false);
+    expect(coincideFiltroPlazo('24-11-2026', 'vencidos', hoy)).toBe(true);
+    expect(coincideFiltroPlazo('30-11-2026', 'vencidos', hoy)).toBe(false);
+    expect(coincideFiltroPlazo('30-11-2026', 'vencidos', hoy, { atraso: true })).toBe(true);
   });
 });
