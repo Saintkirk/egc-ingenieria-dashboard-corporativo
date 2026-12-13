@@ -31,11 +31,11 @@ El esquema legacy (`sites`, `visits`, `siteFiles` y tablas relacionadas) se cons
 
 ## Flujo y control de acceso
 
-El contrato compartido define 15 estados, cinco roles (`jefe`, `revisor`, `terreno`, `contratista` y `dibujante`) y cuatro claves de visita (`tss_nuevo`, `survey`, `lves` y `drone`). Las etiquetas visibles son `TSS Nuevo`, `Survey`, `LVES` y `Drone`.
+El contrato compartido define 15 estados, cuatro roles operativos (`jefe`, `revisor`, `terreno` y `dibujante`) y cuatro claves de visita (`tss_nuevo`, `survey`, `lves` y `drone`). Las etiquetas visibles son `TSS Nuevo`, `Survey`, `LVES` y `Drone`.
 
 El servicio de flujo bloquea saltos inválidos, entregables faltantes, comentarios de observación sobre 200 caracteres y facturación sin `monto_facturar` positivo. El plazo se calcula como `fecha_realizada + 7 días`. Una visita fallida exige zona y tarifa vigente antes de pasar a facturación.
 
-La autorización de backend valida sesión, rol, estado activo y pertenencia del sitio. Terreno se limita a su equipo, contratista a sus asignaciones y dibujante a sus asignaciones de dibujo. Revisor no recibe `monto_facturar` y no puede facturar ni anular. Solo jefe gestiona usuarios, monto, anulación y facturación. Estas reglas se aplican en middleware tRPC, rutas estructuradas Express y el servicio de autorización.
+La autorización de backend valida sesión, rol, estado activo y pertenencia del sitio. Terreno se limita a su equipo y dibujante a sus asignaciones de dibujo. Revisor no recibe `monto_facturar` y no puede facturar ni anular. Solo jefe gestiona usuarios, monto, anulación y facturación. Estas reglas se aplican en middleware tRPC, rutas estructuradas Express y el servicio de autorización.
 
 La demo pública bajo `/api/demo` sigue siendo un modo demostrativo para GitHub Pages y usa actores ficticios. Las operaciones productivas bajo `/api/sites/...` requieren sesión firmada. Los archivos se guardan como enlaces y metadatos ficticios; Google Drive no es necesario para ejecutar la demostración.
 

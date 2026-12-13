@@ -24,8 +24,8 @@ export const ROLES = {
   },
   revisor: {
     etiqueta: 'Revisor', correo: 'revisor@empresa.cl', identidad: 'Revisor', inicio: 'revisor.html',
-    descripcion: 'Valida informes, croquis y antecedentes antes de pasar a dibujo.',
-    permisos: ['Revisar informes', 'Aprobar', 'Registrar observaciones'],
+    descripcion: 'Valida evidencias y planos en revisión, gestiona entregas y registra la respuesta del cliente.',
+    permisos: ['Revisar expedientes', 'Aprobar u observar', 'Registrar entrega y respuesta del cliente'],
     grupos: [{ id: 'control', titulo: 'Control', icono: 'control', links: [['revisor.html', 'Revisión', 'review']] }]
   },
   terreno: {

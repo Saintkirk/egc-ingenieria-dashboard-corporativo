@@ -16,7 +16,7 @@ function tarjeta(s, rol) {
   const sinAccion = bloqueo
     ? `<p class="flow-blocked text-sm mt-1"><b>Avance bloqueado:</b> ${esc(bloqueo)}</p>`
     : puede ? '' : `<p class="text-sm text-muted mt-1">${
-    s.estado === 5 ? 'Plano enlazado. El jefe de área registra la entrega.' : `Sin acciones pendientes para tu rol en «${ESTADOS[s.estado] ?? 'estado personalizado'}».`}</p>`;
+    s.estado === 5 ? 'Plano enlazado. El jefe de área lo enviará a revisión.' : `Sin acciones pendientes para tu rol en «${ESTADOS[s.estado] ?? 'estado personalizado'}».`}</p>`;
   const visitaFallidaId = s.estado === 1 ? 'visita_fallida' : 'visita_fallida_visitado';
   const visitaFallida = rol === 'terreno' && [1, 2].includes(s.estado)
     ? `<button class="btn g" type="button" data-accion="${visitaFallidaId}">Registrar visita fallida</button>` : '';
