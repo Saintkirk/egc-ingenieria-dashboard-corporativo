@@ -39,11 +39,16 @@ export const puedeRegistrarEvidencia = (rol, tipo, sitio) => {
       : ['terreno', 'jefe'].includes(rol);
   return asignado && enEtapa && rolValido;
 };
-const evidenciasHtml = (rol, sitio) => {
+export const evidenciasHtml = (rol, sitio) => {
   const req = requisitosSitio(sitio);
+  const requierePlano = ['TSS Nuevo', 'Survey'].includes(sitio.tipo);
   return `<div class="evidence-list">${EVIDENCIAS.map(([tipo, label]) => {
-    const registrado = Boolean(sitio.evidencias?.[tipo]);
-    const obligatorio = tipo === 'fotomontaje' ? sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo' : ['fotografias', 'croquis', 'informe'].includes(tipo);
+    const obligatorio = tipo === 'fotomontaje'
+      ? sitio.cliente === 'WOM' && sitio.tipo === 'TSS Nuevo'
+      : tipo === 'plano'
+        ? requierePlano
+        : ['fotografias', 'croquis', 'informe'].includes(tipo);
+    const registrado = Boolean(sitio.evidencias?.[tipo] ?? (obligatorio && req[tipo]));
     if (!obligatorio && !registrado) return '';
     return `<div class="evidence-row"><span><b>${esc(label)}</b><small>${registrado ? esc(sitio.archivos?.find(a => a.tipo === tipo)?.nombre || 'Registro persistido') : 'Pendiente'}</small></span>${registrado ? '<span class="status-ok">Registrado</span>' : puedeRegistrarEvidencia(rol, tipo, sitio) ? `<button class="btn g" type="button" data-evidencia="${tipo}">Registrar</button>` : '<span class="text-sm text-muted">Pendiente de otro rol</span>'}</div>`;
   }).join('')}</div>`;

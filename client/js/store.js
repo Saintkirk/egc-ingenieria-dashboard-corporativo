@@ -187,6 +187,7 @@ function normalizarDatos(d) {
       sitio.responsable = destino === 'dibujante' ? sitio.dibujante : sitio.equipo;
     }
     if (Number(sitio.estado) === 10 && sitio.responsable === 'Cliente') sitio.responsable = 'Revisor';
+    sitio.atraso = calcularAtrasoSitio(sitio);
   });
   datos.estados = [...ESTADOS_BASE, ...personalizados];
   const ids = datos.estados.map(estado => estado.id);
@@ -203,19 +204,69 @@ function sincronizarCatalogo(d) {
   ESTADOS.splice(0, ESTADOS.length, ...estados.map(estado => estado.nombre));
 }
 
-const KPI_BASE = [3, 2, 1, 2, 4, 1, 2, 1, 2, 5, 1, 2, 6, 0, 0];
+export const ESTADOS_SIN_ATRASO = new Set([9, 11, 12, 13, 14]);
+
+function parsearPlazoLocal(valor) {
+  const texto = String(valor ?? '').trim();
+  if (!texto) return null;
+  let year; let month; let day;
+  const iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dmy = texto.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (iso) [, year, month, day] = iso.map(Number);
+  else if (dmy) [, day, month, year] = dmy.map(Number);
+  else return null;
+  const fecha = new Date(year, month - 1, day);
+  if (fecha.getFullYear() !== year || fecha.getMonth() !== month - 1 || fecha.getDate() !== day) return null;
+  return fecha;
+}
+
+export function calcularAtrasoSitio(sitio, referencia = new Date()) {
+  const estadoBase = Number.isInteger(sitio?.estadoBase)
+    ? sitio.estadoBase
+    : Number(sitio?.estado) < ESTADOS_BASE.length ? Number(sitio.estado) : null;
+  if (estadoBase !== null && ESTADOS_SIN_ATRASO.has(estadoBase)) return false;
+  const fechaPlazo = parsearPlazoLocal(sitio?.plazo);
+  if (!fechaPlazo) return Boolean(sitio?.atraso);
+  const hoyLocal = new Date(referencia.getFullYear(), referencia.getMonth(), referencia.getDate());
+  return fechaPlazo < hoyLocal;
+}
+
+function fechaRelativa(dias, referencia = new Date()) {
+  const fecha = new Date(referencia.getFullYear(), referencia.getMonth(), referencia.getDate() + dias);
+  const yyyy = String(fecha.getFullYear()).padStart(4, '0');
+  const mm = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dd = String(fecha.getDate()).padStart(2, '0');
+  return { iso: `${yyyy}-${mm}-${dd}`, dmy: `${dd}-${mm}-${yyyy}` };
+}
 const conHistorial = s => { s.historial = Array.from({ length: s.estado + 1 }, (_, i) => ({ fecha: FECHAS_SEMILLA[i], texto: textoHistorial(i, s), estado: i })); return s; };
-const crearSemilla = () => {
+const crearSemilla = (referencia = new Date()) => {
+  const f0412 = fechaRelativa(2, referencia);
+  const f0388 = fechaRelativa(-2, referencia);
+  const f0431 = fechaRelativa(4, referencia);
+  const f0377 = fechaRelativa(-3, referencia);
+  const f0420 = fechaRelativa(9, referencia);
+  const v0388 = fechaRelativa(1, referencia);
+  const v0377 = fechaRelativa(1, referencia);
+  const v0420 = fechaRelativa(6, referencia);
   const sitios = [
-    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: '28-11-2026', estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, atraso: false },
-    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: '25-11-2026', estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, atraso: true },
-    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: '30-11-2026', estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: false },
-    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: '24-11-2026', estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, atraso: true },
-    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: '02-12-2026', estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false }
+    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: f0412.dmy, estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null },
+    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: f0388.dmy, estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true } },
+    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: f0431.dmy, estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, evidencias: { fotografias: true, croquis: true, informe: true, plano: false } },
+    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: f0377.dmy, estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null },
+    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: f0420.dmy, estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null }
   ].map(conHistorial);
   const valle = sitios.find(s => s.id === '0431'); valle.historial.splice(4, 0, { fecha: '21-11', texto: 'Revisor aprobó el informe', estado: null });
-  const geodata = { '0412': [-33.0458, -71.6197, 118, '2026-11-28'], '0388': [-33.3662, -70.7351, 612, '2026-11-27'], '0431': [-33.5104, -70.7528, 486, '2026-11-30'], '0377': [-22.4544, -68.9294, 2260, '2026-11-26'], '0420': [-33.5319, -70.6287, 570, '2026-12-02'] };
-  sitios.forEach(s => { const [latitud, longitud, elevacion, visitaProgramada] = geodata[s.id] ?? []; Object.assign(s, { latitud, longitud, elevacion, visitaProgramada }); });
+  const geodata = {
+    '0412': [-33.0458, -71.6197, 118, f0412.iso],
+    '0388': [-33.3662, -70.7351, 612, v0388.iso],
+    '0431': [-33.5104, -70.7528, 486, f0431.iso],
+    '0377': [-22.4544, -68.9294, 2260, v0377.iso],
+    '0420': [-33.5319, -70.6287, 570, v0420.iso],
+  };
+  sitios.forEach(s => {
+    const [latitud, longitud, elevacion, visitaProgramada] = geodata[s.id] ?? [];
+    Object.assign(s, { latitud, longitud, elevacion, visitaProgramada, atraso: calcularAtrasoSitio(s, referencia) });
+  });
   return normalizarDatos({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) });
 };
 
@@ -330,7 +381,8 @@ export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, int
   const nemonicoCanonico = canonTexto(nemonico);
   const alternativaCanonica = canonTexto(alternativa);
   const coords = resolverCoordenadas({ comuna, latitud, longitud, elevacion });
-  const sitio = { id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento: Number(intento), tipo, comuna, ...coords, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
+  const plazoTexto = plazoLegible(fechaObjetivo);
+  const sitio = { id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento: Number(intento), tipo, comuna, ...coords, plazo: plazoTexto, visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: calcularAtrasoSitio({ plazo: plazoTexto, estado: 0 }), evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
   d.sitios.push(sitio); guardar(d);
   if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento, tipo, comuna, equipo, plazo: fechaObjetivo, ...coords }) });
   return sitio;
@@ -509,7 +561,7 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
     delete sitio.estadoBase;
     sitio.responsable = responsableTras(sitio.estado, sitio);
   }
-  if (destinoBase >= 6) sitio.atraso = false;
+  sitio.atraso = calcularAtrasoSitio(sitio);
   if (accion.id === 'informe') { delete sitio.observacion; sitio.revision = null; }
   registrarEstadoActual(sitio, verboHistorial(accion, rol, sitio));
   guardar(d);

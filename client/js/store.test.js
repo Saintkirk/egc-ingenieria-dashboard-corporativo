@@ -3,7 +3,7 @@ import {
   ACCIONES, ESTADOS, ESTADOS_BASE, listarEstados, listarSitios, contarPorEstado,
   crearEstadoPersonalizado, accionSiguiente, accionesAlternativas, motivoBloqueo, aplicarAccion,
   registrarEvidencia, revisarInforme, reiniciarDemo, hidratarDesdeApi,
-  buscarExistente, registrarSitio,
+  buscarExistente, registrarSitio, calcularAtrasoSitio,
   coordenadasPorComuna, resolverCoordenadas,
   esPropio, obtenerEquipoTerrenoActivo, fijarEquipoTerrenoActivo,
 } from './store.js';
@@ -272,5 +272,17 @@ describe('estados operativos configurables', () => {
     expect(aplicarAccion(nuevoB.id, 'visita', 'terreno')).toMatchObject({ ok: true, sitio: { estado: 2 } });
     expect(registrarEvidencia(nuevoB.id, 'fotografias', 'fotos-b.zip', 'terreno')).toMatchObject({ ok: true });
     expect(aplicarAccion('0412', 'visita', 'terreno')).toMatchObject({ ok: false });
+  });
+
+  it('calcula atrasos dinámicamente contra la fecha actual y limpia atraso en estados entregados o cerrados', () => {
+    const hoy = new Date(2026, 11, 13);
+    expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 2 }, hoy)).toBe(true);
+    expect(calcularAtrasoSitio({ plazo: '15-12-2026', estado: 2 }, hoy)).toBe(false);
+    expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 9 }, hoy)).toBe(false);
+    expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 12 }, hoy)).toBe(false);
+    expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 13 }, hoy)).toBe(false);
+
+    const semilla = listarSitios();
+    expect(semilla.filter(s => s.atraso).map(s => s.id).sort()).toEqual(['0377', '0388']);
   });
 });
