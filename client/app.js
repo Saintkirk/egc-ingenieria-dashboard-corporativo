@@ -27,8 +27,8 @@ if (currentRoute === 'login.html') initLoginFlow();
 await hidratarDesdeApi();
 
 // 1. Capa de interfaz global (el menú depende del rol)
-initDesktopNav(currentRoute, sesion.rol);
-initMobileNav(currentRoute, sesion.rol);
+initDesktopNav(currentRoute, sesion.rol, sesion.usuario);
+initMobileNav(currentRoute, sesion.rol, sesion.usuario);
 
 // 2. Capa de flujos por vista
 const ROUTE_HANDLERS = {
@@ -42,7 +42,7 @@ const ROUTE_HANDLERS = {
 };
 
 if (sesion.permitido) {
-  ROUTE_HANDLERS[currentRoute]?.(sesion.rol);
+  ROUTE_HANDLERS[currentRoute]?.(sesion.rol, sesion.usuario);
   if (currentRoute === 'panel.html' && sesion.rol === 'jefe') void initMapFlow();
 } else {
   const rol = ROLES[sesion.rol];

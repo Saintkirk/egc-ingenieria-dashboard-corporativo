@@ -1,5 +1,7 @@
 import { svgIcon, ICONS } from './icons.js';
-import { ROLES, MENU_PUBLICO, urlPara } from './roles.js';
+import { ROLES, MENU_PUBLICO, urlPara, etiquetaUsuario } from './roles.js';
+
+const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const buildNavLink = (archivo, label, icon, rol) => {
   const href = rol ? urlPara(archivo, rol) : archivo;
@@ -20,7 +22,7 @@ const buildNavGroups = rol => (rol ? ROLES[rol].grupos : MENU_PUBLICO).map(g => 
           </div></div></div>
         </section>`).join('');
 
-export function initDesktopNav(currentRoute, rol = null) {
+export function initDesktopNav(currentRoute, rol = null, usuario = null) {
   const desktopSide = document.querySelector('.side');
   if (!desktopSide) return;
 
@@ -34,12 +36,12 @@ export function initDesktopNav(currentRoute, rol = null) {
         <div class="nav-label">${rol ? 'Plataforma' : 'Demostración'}</div>${buildNavGroups(rol)}
       </div>
     </nav>
-    <div class="side-bottom"><strong>${rol ? ROLES[rol].etiqueta : 'Vista pública'}</strong></div>`;
+    <div class="side-bottom"><strong>${rol ? esc(usuario ? etiquetaUsuario(usuario) : ROLES[rol].etiqueta) : 'Vista pública'}</strong></div>`;
 
   // El encabezado muestra al usuario del rol activo (antes quedaba fijo en jefe@empresa.cl)
-  const usuario = document.querySelector('.top .u');
-  if (rol && usuario) {
-    usuario.innerHTML = `<span class="user-email">${ROLES[rol].correo}</span><span class="user-divider" aria-hidden="true">|</span><a class="user-exit" href="login.html">Salir</a>`;
+  const cabeceraUsuario = document.querySelector('.top .u');
+  if (rol && cabeceraUsuario) {
+    cabeceraUsuario.innerHTML = `<span class="user-email">${esc(usuario?.correo ?? ROLES[rol].correo)}</span><span class="user-divider" aria-hidden="true">|</span><a class="user-exit" href="login.html">Salir</a>`;
   }
 
   desktopSide.querySelectorAll('.nav-link[data-route]').forEach(a => {
@@ -109,13 +111,13 @@ export function initDesktopNav(currentRoute, rol = null) {
   });
 }
 
-export function initMobileNav(currentRoute, rol = null) {
+export function initMobileNav(currentRoute, rol = null, usuario = null) {
   const mobileBar = document.querySelector('.mov .bar');
   if (!mobileBar || !rol) return;
 
   const { etiqueta, identidad, grupos } = ROLES[rol];
   const links = grupos.flatMap(g => g.links).filter(([archivo]) => archivo).map(([archivo, label]) => [archivo, label]);
-  const role = `${etiqueta} · ${identidad}`;
+  const role = esc(usuario ? etiquetaUsuario(usuario) : `${etiqueta} · ${identidad}`);
 
   mobileBar.innerHTML = `<div class="mobile-brand"><span class="brand-mark"><img src="${logoUrl()}" alt="EGC Ingeniería"></span><span>EGC <em>Ingeniería</em><small>${role} · <a href="login.html">Salir</a></small></span></div><button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">${svgIcon(ICONS.menu, '')}<span>Secciones</span></button>`;
 

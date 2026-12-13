@@ -1,7 +1,7 @@
 import {
   FASES_ESTADO, listarEstados, listarSitios, contarPorEstado,
   accionSiguiente, motivoBloqueo, requisitosSitio, indicesPorFase,
-  reiniciarDemo,
+  reiniciarDemo, EQUIPOS, DIBUJANTES, formatearMonto,
 } from './store.js';
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
@@ -66,6 +66,7 @@ function renderizarPanel(rol) {
         <td data-label="Responsable">${esc(s.responsable)}</td>
         <td data-label="Control de avance" class="advance-cell"><div class="advance-count"><strong>${completos}/7</strong><span>Requisitos completos</span></div>${avance}</td>
         <td data-label="Plazo">${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
+        <td data-label="Monto a facturar">${Number(s.montoFacturar) > 0 ? esc(formatearMonto(s.montoFacturar)) : '<span class="text-muted">Sin monto</span>'}</td>
       </tr>`;
   }).join('');
   const conteo = contarPorEstado();
@@ -98,7 +99,7 @@ function renderizarPanel(rol) {
   const nuevo = nuevoId && sitios.find(s => s.id === nuevoId);
   if (nuevo) {
     tbody.querySelector(`tr[data-sitio="${CSS.escape(nuevo.id)}"]`)?.classList.add('is-new');
-    mostrarAviso({ titulo: `Sitio ${nuevo.id} · ${nuevo.nombre}`, texto: 'Asignación registrada en <b>Recibido</b>', detalle: 'Ya figura en la tabla y en el contador de estados · simulación sin backend' });
+    mostrarAviso({ titulo: `Sitio ${nuevo.id} · ${nuevo.nombre}`, texto: 'Asignación registrada en <b>Asignado</b>', detalle: 'Ya figura en la tabla y en el contador de estados · simulación sin backend' });
     history.replaceState(null, '', urlPara('panel.html', rol));
   }
   const status = document.querySelector('[data-panel-status]');
@@ -107,6 +108,9 @@ function renderizarPanel(rol) {
 }
 
 export function initPanelFlow(rol = 'jefe') {
+  // El filtro de responsable sale del catálogo de equipos y dibujantes.
+  const filtroEquipo = document.getElementById('filtro-equipo');
+  if (filtroEquipo) filtroEquipo.innerHTML = ['Todos', ...EQUIPOS, ...DIBUJANTES, 'Revisor'].map(nombre => `<option>${esc(nombre)}</option>`).join('');
   renderizarPanel(rol);
   const kpis = [...document.querySelectorAll('.kpis-operativos .kpi')];
   const selects = [...document.querySelectorAll('.filtros .in')];
