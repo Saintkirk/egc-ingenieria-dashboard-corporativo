@@ -3,6 +3,7 @@ import {
   ACCIONES, ESTADOS, ESTADOS_BASE, listarEstados, listarSitios, contarPorEstado,
   crearEstadoPersonalizado, accionSiguiente, accionesAlternativas, motivoBloqueo, aplicarAccion,
   registrarEvidencia, revisarInforme, reiniciarDemo, hidratarDesdeApi,
+  buscarExistente, registrarSitio,
 } from './store.js';
 
 const storage = new Map();
@@ -212,5 +213,31 @@ describe('estados operativos configurables', () => {
       expect(accion.hacia).toBeGreaterThanOrEqual(0);
       expect(accion.hacia).toBeLessThan(ESTADOS_BASE.length);
     }
+  });
+
+  it('detecta duplicados de Entel sin depender de mayúsculas y guarda cliente canónico', () => {
+    expect(buscarExistente({ cliente: 'ENTEL', nemonico: '0431', alternativa: 'a', intento: 1 })).toMatchObject({
+      id: '0431', nombre: 'Valle Sur',
+    });
+    expect(buscarExistente({ cliente: 'Entel', nemonico: '0431', alternativa: 'B', intento: 1 })).toBeNull();
+    expect(buscarExistente({ cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 2 })).toBeNull();
+
+    const creado = registrarSitio({
+      id: '0445', nombre: 'Mirador Sur', cliente: 'ENTEL', nemonico: 'mirador-sur',
+      alternativa: 'a', intento: 1, tipo: 'Survey', comuna: 'Puente Alto · Metropolitana',
+      equipo: 'Equipo A', plazo: '2026-12-20',
+    });
+    expect(creado).toMatchObject({ cliente: 'Entel', nemonico: 'MIRADOR-SUR', alternativa: 'A' });
+    expect(buscarExistente({ cliente: 'entel', nemonico: 'MIRADOR-SUR', alternativa: 'A', intento: 1 })).toMatchObject({
+      id: '0445', nombre: 'Mirador Sur',
+    });
+  });
+
+  it('migra registros previos con cliente ENTEL en mayúsculas a Entel', () => {
+    const sitios = listarSitios().map(sitio => ({ ...sitio }));
+    sitios.find(sitio => sitio.id === '0431').cliente = 'ENTEL';
+    local.setItem('egc-demo-v3', JSON.stringify({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) }));
+
+    expect(listarSitios().find(sitio => sitio.id === '0431').cliente).toBe('Entel');
   });
 });

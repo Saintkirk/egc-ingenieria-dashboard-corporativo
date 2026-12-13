@@ -78,6 +78,13 @@ const textoHistorial = (estado, s) => ['Jefe registró la asignación', 'Jefe pr
 const indicePorId = (d, id) => catalogoPorIndice.findIndex(estado => estado.id === id);
 const esPersonalizado = estado => Boolean(estado?.personalizado || String(estado?.id).startsWith('custom-'));
 const customStates = d => (Array.isArray(d?.estados) ? d.estados : []).filter(esPersonalizado);
+const canonTexto = valor => String(valor ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+export const normalizarCliente = valor => {
+  const clave = canonTexto(valor);
+  if (clave === 'ENTEL') return 'Entel';
+  if (clave === 'WOM') return 'WOM';
+  return String(valor ?? '').trim();
+};
 
 function normalizarDatos(d) {
   const datos = d && Array.isArray(d.sitios) ? d : { sitios: [] };
@@ -85,6 +92,7 @@ function normalizarDatos(d) {
     if (estado.responsableRol === 'contratista') estado.responsableRol = 'terreno';
   });
   datos.sitios.forEach(sitio => {
+    if (typeof sitio.cliente === 'string' && sitio.cliente.trim()) sitio.cliente = normalizarCliente(sitio.cliente);
     if (sitio.equipo === 'Contratista 1') sitio.equipo = ACTORES.terreno;
     if (sitio.responsable === 'Contratista 1') sitio.responsable = sitio.equipo || ACTORES.terreno;
     (Array.isArray(sitio.historial) ? sitio.historial : []).forEach(item => {
@@ -231,7 +239,14 @@ export const listarSitios = () => datos().sitios;
 export const obtenerSitio = id => listarSitios().find(s => s.id === id) ?? null;
 export const buscarExistente = identidad => {
   const key = typeof identidad === 'string' ? { id: identidad } : identidad;
-  const s = listarSitios().find(item => key.id ? item.id === key.id : item.cliente === key.cliente && item.nemonico === key.nemonico && item.alternativa === key.alternativa && Number(item.intento) === Number(key.intento));
+  const s = listarSitios().find(item => (
+    key.id
+      ? canonTexto(item.id) === canonTexto(key.id)
+      : canonTexto(item.cliente) === canonTexto(key.cliente)
+        && canonTexto(item.nemonico) === canonTexto(key.nemonico)
+        && canonTexto(item.alternativa) === canonTexto(key.alternativa)
+        && Number(item.intento) === Number(key.intento)
+  ));
   if (s) return { nombre: s.nombre, estado: ESTADOS[s.estado], id: s.id };
   const fuera = typeof identidad === 'string' ? SITIOS_FUERA_DE_VISTA[identidad] : null;
   return fuera ? { nombre: fuera.nombre, estado: ESTADOS[fuera.estado] } : null;
@@ -239,9 +254,12 @@ export const buscarExistente = identidad => {
 const plazoLegible = fecha => { const [yyyy, mm, dd] = String(fecha || '').split('-'); return yyyy && mm && dd ? `${dd}-${mm}-${yyyy}` : '05-12-2026'; };
 export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo }) => {
   const d = datos(); const fechaObjetivo = plazo || '2026-12-05';
-  const sitio = { id, nombre, cliente, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
+  const clienteCanonico = normalizarCliente(cliente);
+  const nemonicoCanonico = canonTexto(nemonico);
+  const alternativaCanonica = canonTexto(alternativa);
+  const sitio = { id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento: Number(intento), tipo, comuna, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
   d.sitios.push(sitio); guardar(d);
-  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo: fechaObjetivo }) });
+  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento, tipo, comuna, equipo, plazo: fechaObjetivo }) });
   return sitio;
 };
 export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe') => {

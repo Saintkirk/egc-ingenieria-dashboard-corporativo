@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fechaLocalISO, inicializarFechaCalendario } from './asignacion-flow.js';
+import { fechaLocalISO, inicializarFechaCalendario, normalizarIdentidadAsignacion } from './asignacion-flow.js';
 
 const asignacionHtml = readFileSync(new URL('../asignacion.html', import.meta.url), 'utf8');
 
@@ -35,5 +35,18 @@ describe('fecha del plazo de asignación', () => {
     expect(cliente).toContain('<option>WOM</option>');
     expect(cliente).not.toMatch(/Claro|Movistar/);
     expect(equipo).not.toContain('Contratista 1');
+  });
+
+  it('normaliza la identidad conservando el formato canónico de Entel y WOM', () => {
+    expect(normalizarIdentidadAsignacion({
+      cliente: '  entel  ', nemonico: ' mirador-sur ', alternativa: ' a ', intento: '1',
+    })).toEqual({
+      cliente: 'Entel', nemonico: 'MIRADOR-SUR', alternativa: 'A', intento: 1,
+    });
+    expect(normalizarIdentidadAsignacion({
+      cliente: 'wom', nemonico: '0388', alternativa: 'b', intento: 2,
+    })).toEqual({
+      cliente: 'WOM', nemonico: '0388', alternativa: 'B', intento: 2,
+    });
   });
 });
