@@ -274,6 +274,37 @@ demoRouter.get("/snapshot", async (_req, res) => { try { const db = await ensure
 demoRouter.post("/sites", async (req, res) => { try { const db = await ensureSeed(); const { id, nombre, cliente = "Entel", nemonico = id, alternativa = "A", intento = 1, tipo = "Levantamiento estructural", comuna = "Puente Alto · Metropolitana", equipo = "Equipo A" } = req.body; const plazo = String(req.body.plazo || "2026-12-05"); const [yyyy, mm, dd] = plazo.split("-"); const clienteNormalizado = String(cliente).trim().toUpperCase(); const clienteCanonico = clienteNormalizado === "ENTEL" ? "Entel" : "WOM"; const equipoCanonico = EQUIPOS.find(nombreEquipo => nombreEquipo.toUpperCase() === String(equipo).trim().toUpperCase()); if (!["ENTEL", "WOM"].includes(clienteNormalizado)) return res.status(400).json({ ok: false, error: "El cliente debe ser Entel o WOM." }); if (!equipoCanonico) return res.status(400).json({ ok: false, error: `El equipo debe ser uno de: ${EQUIPOS.join(", ")}.` }); if (!/^\\d{4}$/.test(id) || !nombre) return res.status(400).json({ ok: false, error: "Código de cuatro dígitos y nombre son obligatorios." }); if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plazo) || !yyyy || !mm || !dd) return res.status(400).json({ ok: false, error: "El plazo debe tener formato AAAA-MM-DD." }); const duplicate = await db.select({ id: sites.id }).from(sites).where(and(eq(sites.cliente, clienteCanonico), eq(sites.nemonico, nemonico), eq(sites.alternativa, alternativa), eq(sites.intento, Number(intento)))).limit(1); if (duplicate.length) return res.status(409).json({ ok: false, error: "Ya existe esa identidad lógica (cliente, nemónico, alternativa e intento)." }); const [created] = await db.insert(sites).values({ codigoSubtel: id, nombre, cliente: clienteCanonico, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: `${dd}-${mm}-${yyyy}`, visitaProgramada: plazo, estado: "recibido", equipo: equipoCanonico, responsable: "Jefe de área" }).$returningId(); await db.insert(siteHistory).values({ siteId: Number(created.id), estadoNuevo: "recibido", accion: "crear", rol: "jefe", actor: ACTORES.jefe, comentario: "Jefe registró la asignación" }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, id))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/files", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const tipo = String(req.body.tipo || ""); if (!site || !fileKinds.includes(tipo as any)) return res.status(400).json({ ok: false, error: "Sitio o tipo de archivo inválido." }); const user = demoUser(req.body) ?? resolverUsuario("jefe")!; if (!own(user, site)) return res.status(403).json({ ok: false, error: "El sitio no está asignado a ti." }); const nombre = String(req.body.nombre || `${tipo}-${req.params.code}-v1`); await db.insert(siteFiles).values({ siteId: site.id, tipo, nombre, url: `demo://egc/${req.params.code}/${tipo}/v1`, version: 1, registradoPor: user.nombre }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/actions", async (req, res) => { try { const amount = req.body.amount == null ? undefined : Number(req.body.amount); const user = demoUser(req.body); if (!user) return res.status(400).json({ ok: false, error: "Usuario de la demo no reconocido o rol inconsistente." }); const result = await transition(req.params.code, req.body.action, user, String(req.body.comment || ""), req.body.destination, amount, { drafter: optionalString(req.body.drafter), visitDate: optionalString(req.body.visitDate), scheduledDate: optionalString(req.body.scheduledDate), team: optionalString(req.body.team) }); res.status(result.ok ? 200 : 409).json(result); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+// Editar sitio: solo el jefe. La identidad no se edita; tipo y equipo solo antes
+// de la visita; Facturado y Anulado quedan cerrados. Misma regla que store.js.
+demoRouter.patch("/sites/:code", async (req, res) => {
+  try {
+    const user = demoUser(req.body);
+    if (!user || user.rol !== "jefe") return res.status(403).json({ ok: false, error: "Solo el jefe de área puede editar un sitio." });
+    const db = await ensureSeed(); const site = await siteByCode(db, req.params.code);
+    if (!site) return res.status(404).json({ ok: false, error: "Sitio inexistente." });
+    const index = stateIndex.get(site.estado) ?? 0;
+    if (index === 12 || index === 13) return res.status(409).json({ ok: false, error: "Un sitio facturado o anulado ya no se edita." });
+    const changes: Partial<typeof sites.$inferInsert> = {};
+    const text = (value: unknown) => String(value).trim().replace(/\s+/g, " ");
+    if (req.body.nombre !== undefined) { const nombre = text(req.body.nombre); if (!nombre || nombre.length > 80) return res.status(400).json({ ok: false, error: "Nombre inválido." }); changes.nombre = nombre; }
+    if (req.body.comuna !== undefined) { const comuna = text(req.body.comuna); if (!comuna || comuna.length > 80) return res.status(400).json({ ok: false, error: "Comuna inválida." }); changes.comuna = comuna; }
+    if (req.body.tipo !== undefined || req.body.equipo !== undefined) {
+      if (index > 1) return res.status(409).json({ ok: false, error: "Tipo de visita y equipo solo se cambian antes de registrar la visita." });
+      if (req.body.tipo !== undefined) { if (!(VISIT_TYPES as readonly string[]).includes(req.body.tipo)) return res.status(400).json({ ok: false, error: "Tipo de visita inválido." }); changes.tipo = req.body.tipo; }
+      if (req.body.equipo !== undefined) { if (!(EQUIPOS as readonly string[]).includes(req.body.equipo)) return res.status(400).json({ ok: false, error: "Equipo inválido." }); changes.equipo = req.body.equipo; if (index === 1) changes.responsable = req.body.equipo; }
+    }
+    if (req.body.montoFacturar !== undefined) {
+      const amount = req.body.montoFacturar === null ? null : Number(req.body.montoFacturar);
+      if (amount !== null && !(Number.isInteger(amount) && amount > 0)) return res.status(400).json({ ok: false, error: "El monto debe ser un entero positivo o vacío." });
+      changes.montoAdjudicado = amount;
+    }
+    if (!Object.keys(changes).length) return res.status(400).json({ ok: false, error: "No hay cambios para guardar." });
+    await db.update(sites).set({ ...changes, updatedAt: new Date() }).where(eq(sites.id, site.id));
+    await db.insert(siteHistory).values({ siteId: site.id, estadoAnterior: site.estado, estadoNuevo: site.estado, accion: "editar_sitio", rol: "jefe", actor: user.nombre, comentario: `Jefe editó: ${Object.keys(changes).filter(key => key !== "responsable").join(", ")}` });
+    res.json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) });
+  } catch (error) { res.status(500).json({ ok: false, error: String(error) }); }
+});
+
 // Reagendar: solo el jefe y solo mientras la visita no se realiza. Mueve fecha, equipo y plazo proyectado.
 demoRouter.post("/sites/:code/reschedule", async (req, res) => {
   try {

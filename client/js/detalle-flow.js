@@ -1,5 +1,5 @@
 import {
-  ESTADOS, DIBUJANTES, EQUIPOS, reagendarVisita, listarEstados, listarSitios, obtenerSitio, obtenerEstadoOperativo,
+  ESTADOS, DIBUJANTES, EQUIPOS, reagendarVisita, editarSitio, puedeEditarCampo, listarEstados, listarSitios, obtenerSitio, obtenerEstadoOperativo,
   accionSiguiente, accionesAlternativas, motivoBloqueo, esPropio, aplicarAccion, registrarEvidencia, requisitosSitio,
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
@@ -50,9 +50,29 @@ const evidenciasHtml = (rol, sitio, actor = rol) => {
   }).join('')}</div>`;
 };
 
+// Formulario de edición del jefe. La identidad del sitio es de solo lectura;
+// tipo y equipo se bloquean después de la visita (la regla vive en store.js).
+const TIPOS_VISITA = ['TSS Nuevo', 'Survey', 'LVES', 'Drone'];
+const edicionHtml = sitio => {
+  const bloqueo = campo => puedeEditarCampo(sitio, campo) ? '' : ' disabled title="Solo antes de registrar la visita"';
+  const opciones = (lista, actual) => lista.map(valor => `<option${valor === actual ? ' selected' : ''}>${esc(valor)}</option>`).join('');
+  const notaBloqueo = puedeEditarCampo(sitio, 'tipo') ? '' : '<p class="text-sm text-muted mt-1">Tipo de visita y equipo ya no se cambian: la visita está registrada.</p>';
+  return `<details class="mt-3" data-edicion><summary><b>Editar datos del sitio</b></summary><form class="mt-2" data-form-edicion novalidate>
+    <p class="text-sm text-muted">La identidad (cliente, nemónico, alternativa e intento) no se edita: evita sitios duplicados.</p>${notaBloqueo}
+    <div class="flex gap-2 mt-2 flex-wrap">
+      <label class="text-sm">Nombre<input class="in" name="nombre" maxlength="80" required value="${esc(sitio.nombre ?? '')}"></label>
+      <label class="text-sm">Comuna / región<input class="in" name="comuna" maxlength="80" required value="${esc(sitio.comuna ?? '')}"></label>
+      <label class="text-sm">Tipo de visita<select class="in" name="tipo"${bloqueo('tipo')}>${opciones(TIPOS_VISITA, sitio.tipo)}</select></label>
+      <label class="text-sm">Equipo<select class="in" name="equipo"${bloqueo('equipo')}>${opciones(EQUIPOS, sitio.equipo)}</select></label>
+      <label class="text-sm">Monto a facturar (CLP)<input class="in" name="montoFacturar" type="number" min="1" step="1" inputmode="numeric" value="${Number(sitio.montoFacturar) > 0 ? Number(sitio.montoFacturar) : ''}" placeholder="Sin monto"></label>
+    </div>
+    <div class="flex gap-2 mt-2 flex-wrap"><button class="btn" type="submit">Guardar cambios</button></div>
+  </form></details>`;
+};
+
 const datosHtml = (rol, sitio, actor = rol) => {
   const revision = sitio.revision ? `${sitio.revision.resultado === 'aprobado' ? 'Aprobado' : 'Observado'} ${sitio.revision.fecha}` : (obtenerEstadoOperativo(sitio) ?? -1) >= 3 ? 'Pendiente de revisión' : 'Aún sin informe';
-  return `<b>Datos del sitio</b><p class="mt-2"><b>Identidad:</b> ${esc(sitio.cliente)} · ${esc(sitio.nemonico || sitio.id)} · alt. ${esc(sitio.alternativa || 'A')} · intento ${esc(sitio.intento || 1)}</p><p class="mt-1"><b>Tipo de visita:</b> ${esc(sitio.tipo)}</p><p class="mt-1"><b>Comuna / región:</b> ${esc(sitio.comuna)}</p><p class="mt-1"><b>Visita:</b> ${sitio.visitaRealizada ? `realizada el ${esc(sitio.visitaRealizada)}` : `programada para ${esc(sitio.visitaProgramada ?? 'sin fecha')}`}</p><p class="mt-1"><b>Plazo:</b> ${esc(sitio.plazo)} ${sitio.visitaRealizada ? '(visita + 7 días)' : '(proyectado desde la fecha programada)'}${sitio.atraso ? ' · <span class="late">con atraso</span>' : ''}</p><p class="mt-1"><b>Equipo de terreno:</b> ${esc(sitio.equipo)}</p><p class="mt-1"><b>Revisión:</b> ${esc(revision)}</p><p class="mt-1"><b>Dibujante:</b> ${esc(sitio.dibujante ?? 'Sin asignar')}</p>${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio)}<b class="mt-3" style="display:block">Evidencias y archivos</b>${evidenciasHtml(rol, sitio, actor)}`;
+  return `<b>Datos del sitio</b><p class="mt-2"><b>Identidad:</b> ${esc(sitio.cliente)} · ${esc(sitio.nemonico || sitio.id)} · alt. ${esc(sitio.alternativa || 'A')} · intento ${esc(sitio.intento || 1)}</p><p class="mt-1"><b>Tipo de visita:</b> ${esc(sitio.tipo)}</p><p class="mt-1"><b>Comuna / región:</b> ${esc(sitio.comuna)}</p><p class="mt-1"><b>Visita:</b> ${sitio.visitaRealizada ? `realizada el ${esc(sitio.visitaRealizada)}` : `programada para ${esc(sitio.visitaProgramada ?? 'sin fecha')}`}</p><p class="mt-1"><b>Plazo:</b> ${esc(sitio.plazo)} ${sitio.visitaRealizada ? '(visita + 7 días)' : '(proyectado desde la fecha programada)'}${sitio.atraso ? ' · <span class="late">con atraso</span>' : ''}</p><p class="mt-1"><b>Equipo de terreno:</b> ${esc(sitio.equipo)}</p><p class="mt-1"><b>Revisión:</b> ${esc(revision)}</p><p class="mt-1"><b>Dibujante:</b> ${esc(sitio.dibujante ?? 'Sin asignar')}</p>${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio)}<b class="mt-3" style="display:block">Evidencias y archivos</b>${evidenciasHtml(rol, sitio, actor)}${rol === 'jefe' ? `<p class="mt-3"><b>Monto a facturar:</b> ${Number(sitio.montoFacturar) > 0 ? `$${Number(sitio.montoFacturar).toLocaleString('es-CL')} CLP` : 'Sin monto'}</p>${edicionHtml(sitio)}` : ''}`;
 };
 
 const historialHtml = sitio => [...(sitio.historial ?? [])].reverse().map((item, i) => `<p class="${i ? 'mt-1' : 'mt-2'}">${esc(item.fecha)} · ${esc(item.texto)}${item.estado === null ? '' : ` → <b>${esc(ESTADOS[item.estado] ?? 'Estado')}</b>`}</p>`).join('');
@@ -131,6 +151,16 @@ export function initDetalleFlow(rol, usuario = null) {
       if (!result.ok) return avisoRechazo(result.error, etiqueta);
       Object.assign(sitio, result.sitio); pintar(); avisoTransicion(result, etiqueta, result.remote);
     }));
+    document.querySelector('[data-form-edicion]')?.addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      // Los campos bloqueados no se envían: solo viaja lo que el jefe puede cambiar.
+      const cambios = Object.fromEntries([...new FormData(form).entries()]);
+      const result = editarSitio(sitio.id, cambios, actor);
+      if (!result.ok) return avisoRechazo(result.error, etiqueta);
+      Object.assign(sitio, result.sitio); pintar();
+      mostrarAviso({ titulo: 'Sitio actualizado', texto: `Se guardaron ${result.cambios.length} cambio(s).`, detalle: 'El cambio quedó en el historial del sitio.' });
+    });
     document.querySelector('[data-reagendar]')?.addEventListener('click', () => {
       const result = reagendarVisita(sitio.id, { fecha: document.querySelector('[data-reagendar-fecha]')?.value, equipo: document.querySelector('[data-reagendar-equipo]')?.value }, actor);
       if (!result.ok) return avisoRechazo(result.error, etiqueta);

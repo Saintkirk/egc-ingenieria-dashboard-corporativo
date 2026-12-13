@@ -1,5 +1,6 @@
 export const WORKFLOW_STATES = [
-  { key: "recibido", label: "Recibido" },
+  // La clave interna sigue siendo "recibido" (datos guardados); el nombre visible es "Asignado".
+  { key: "recibido", label: "Asignado" },
   { key: "visita_programada", label: "Visita programada" },
   { key: "visitado", label: "Visitado" },
   { key: "evidencias_completas", label: "Evidencias completas" },
@@ -109,6 +110,7 @@ export function transitionFor(action: WorkflowAction): Transition | undefined {
 export function stateKey(value: string | number): WorkflowState | undefined {
   if (typeof value === "number") return ESTADO_KEYS[value];
   const legacy: Record<string, WorkflowState> = {
+    Recibido: "recibido", // nombre anterior del primer estado
     informe_cargado: "evidencias_completas",
     aprobado: "aprobado_interno",
     con_observaciones_del_cliente: "con_observaciones_cliente",

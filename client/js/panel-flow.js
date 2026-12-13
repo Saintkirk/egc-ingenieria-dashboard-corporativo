@@ -98,7 +98,7 @@ function renderizarPanel(rol) {
   const nuevo = nuevoId && sitios.find(s => s.id === nuevoId);
   if (nuevo) {
     tbody.querySelector(`tr[data-sitio="${CSS.escape(nuevo.id)}"]`)?.classList.add('is-new');
-    mostrarAviso({ titulo: `Sitio ${nuevo.id} · ${nuevo.nombre}`, texto: 'Asignación registrada en <b>Recibido</b>', detalle: 'Ya figura en la tabla y en el contador de estados · simulación sin backend' });
+    mostrarAviso({ titulo: `Sitio ${nuevo.id} · ${nuevo.nombre}`, texto: 'Asignación registrada en <b>Asignado</b>', detalle: 'Ya figura en la tabla y en el contador de estados · simulación sin backend' });
     history.replaceState(null, '', urlPara('panel.html', rol));
   }
   const status = document.querySelector('[data-panel-status]');

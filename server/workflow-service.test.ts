@@ -93,3 +93,14 @@ describe("contrato backend del flujo TIHV43", () => {
     expect(evaluateTransition("entregar", { ...context, files: [...files, "fotomontaje"] })).toMatchObject({ ok: true, to: "entregado" });
   });
 });
+
+describe("nombre del primer estado", () => {
+  it("se muestra como Asignado y conserva la clave interna recibido", async () => {
+    const { ESTADO_LABELS, stateKey } = await import("../shared/workflow");
+    expect(ESTADO_LABELS[0]).toBe("Asignado");
+    expect(ESTADO_LABELS).not.toContain("Recibido");
+    expect(stateKey("Asignado")).toBe("recibido");
+    expect(stateKey("Recibido")).toBe("recibido"); // datos guardados con el nombre anterior
+    expect(stateKey("recibido")).toBe("recibido");
+  });
+});

@@ -3,7 +3,7 @@
 // Los índices de ESTADOS son identificadores operativos estables: el orden de pantalla
 // vive en ordenEstados para que insertar una etapa no cambie el significado de los datos.
 import { resolverUsuario, esSitioDe, DIBUJANTES, EQUIPOS } from '../../shared/demo-users.ts';
-import { siteDeadline, isOverdue, todayIso, isIsoDate } from '../../shared/workflow.ts';
+import { siteDeadline, isOverdue, todayIso, isIsoDate, VISIT_TYPES } from '../../shared/workflow.ts';
 
 const CLAVE = 'egc-demo-v3';
 
@@ -24,7 +24,7 @@ export const ROLES_ESTADO = {
 };
 
 export const ESTADOS_BASE = [
-  { id: 'base-0', nombre: 'Recibido', fase: 'planificacion' },
+  { id: 'base-0', nombre: 'Asignado', fase: 'planificacion' },
   { id: 'base-1', nombre: 'Visita programada', fase: 'planificacion' },
   { id: 'base-2', nombre: 'Visitado', fase: 'terreno' },
   { id: 'base-3', nombre: 'Evidencias completas', fase: 'terreno' },
@@ -242,6 +242,57 @@ export const reagendarVisita = (id, { fecha, equipo } = {}, actor = 'jefe') => {
   const remote = apiActiva && !customStates(d).length;
   if (remote) void persistirReagendamiento(id, usuario, fecha, equipoFinal);
   return { ok: true, sitio, remote };
+};
+
+// --- Edición de un sitio por el jefe ----------------------------------------
+// La identidad (cliente, nemónico, alternativa, intento) no se edita: es la clave
+// única que evita duplicados. Tipo de visita y equipo solo cambian antes de la
+// visita, porque definen los entregables y quién la hace. Facturado y Anulado
+// quedan cerrados.
+const ESTADOS_CERRADOS = [12, 13];
+export const CAMPOS_EDITABLES = { nombre: 'Nombre', comuna: 'Comuna / región', tipo: 'Tipo de visita', equipo: 'Equipo', montoFacturar: 'Monto a facturar' };
+const normalizarMonto = valor => (valor === null || valor === '' ? null : Number(valor));
+const textoValor = (campo, valor) => campo === 'montoFacturar' ? (valor == null ? 'sin monto' : `$${Number(valor).toLocaleString('es-CL')}`) : String(valor ?? '');
+const persistirEdicion = (id, usuario, cambios) => fetch(`/api/demo/sites/${encodeURIComponent(id)}`, {
+  method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ ...cambios, user: usuario.id, role: usuario.rol }),
+}).then(r => r.json());
+
+export const puedeEditarCampo = (sitio, campo) => {
+  const estado = estadoOperativoCrudo(sitio);
+  if (ESTADOS_CERRADOS.includes(Number(sitio?.estado))) return false;
+  if (campo === 'tipo' || campo === 'equipo') return estado !== null && estado <= 1;
+  return Object.hasOwn(CAMPOS_EDITABLES, campo);
+};
+
+export const editarSitio = (id, entrada = {}, actor = 'jefe') => {
+  const usuario = resolverUsuario(actor);
+  if (usuario?.rol !== 'jefe') return { ok: false, error: 'Solo el jefe de área puede editar un sitio.' };
+  const d = datos(); const sitio = d.sitios.find(s => s.id === id);
+  if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
+  if (ESTADOS_CERRADOS.includes(Number(sitio.estado))) return { ok: false, error: `Un sitio en «${estadoNombre(sitio.estado)}» ya no se edita.` };
+  const propuesta = {};
+  for (const campo of Object.keys(CAMPOS_EDITABLES)) {
+    if (entrada[campo] === undefined) continue;
+    propuesta[campo] = campo === 'montoFacturar' ? normalizarMonto(entrada[campo]) : String(entrada[campo]).trim().replace(/\s+/g, ' ');
+  }
+  if ('nombre' in propuesta && (!propuesta.nombre || propuesta.nombre.length > 80)) return { ok: false, error: 'El nombre es obligatorio y admite hasta 80 caracteres.' };
+  if ('comuna' in propuesta && (!propuesta.comuna || propuesta.comuna.length > 80)) return { ok: false, error: 'La comuna es obligatoria y admite hasta 80 caracteres.' };
+  if ('tipo' in propuesta && !VISIT_TYPES.includes(propuesta.tipo)) return { ok: false, error: 'Selecciona un tipo de visita válido.' };
+  if ('equipo' in propuesta && !EQUIPOS.includes(propuesta.equipo)) return { ok: false, error: 'Selecciona un equipo de terreno válido.' };
+  if ('montoFacturar' in propuesta && propuesta.montoFacturar !== null && !(Number.isInteger(propuesta.montoFacturar) && propuesta.montoFacturar > 0)) return { ok: false, error: 'El monto debe ser un número entero positivo, o quedar vacío.' };
+  const cambios = Object.keys(propuesta).filter(campo => (propuesta[campo] ?? null) !== (sitio[campo] ?? null));
+  if (!cambios.length) return { ok: false, error: 'No hay cambios para guardar.' };
+  const bloqueado = cambios.find(campo => !puedeEditarCampo(sitio, campo));
+  if (bloqueado) return { ok: false, error: `${CAMPOS_EDITABLES[bloqueado]} solo se puede cambiar antes de registrar la visita.` };
+  const detalle = cambios.map(campo => `${CAMPOS_EDITABLES[campo].toLowerCase()}: ${textoValor(campo, sitio[campo])} → ${textoValor(campo, propuesta[campo])}`).join('; ');
+  cambios.forEach(campo => { sitio[campo] = propuesta[campo]; });
+  if (cambios.includes('equipo') && Number(sitio.estado) === 1) sitio.responsable = sitio.equipo;
+  sitio.historial.push({ fecha: hoy(), texto: `Jefe editó el sitio (${detalle})`, estado: null });
+  guardar(d);
+  const remote = apiActiva && !customStates(d).length;
+  if (remote) void persistirEdicion(id, usuario, Object.fromEntries(cambios.map(campo => [campo, propuesta[campo]])));
+  return { ok: true, sitio, cambios, remote };
 };
 
 export const reagendarSitioLocal = (id, fecha) => { const d = datos(); const s = d.sitios.find(item => item.id === id); if (!s) return null; s.visitaProgramada = fecha; guardar(d); return s; };

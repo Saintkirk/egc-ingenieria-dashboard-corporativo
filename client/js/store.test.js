@@ -28,7 +28,7 @@ describe('estados operativos configurables', () => {
     expect(crearEstadoPersonalizado({ nombre: 'Control HSE', fase: 'terreno', despuesDe: 0, responsableRol: 'externo' }, 'jefe')).toMatchObject({ ok: false });
     expect(crearEstadoPersonalizado({ nombre: 'Control HSE', fase: 'terreno', despuesDe: '', responsableRol: 'jefe' }, 'jefe')).toMatchObject({ ok: false });
     expect(crearEstadoPersonalizado({ nombre: 'Control HSE', fase: 'terreno', despuesDe: 14, responsableRol: 'jefe' }, 'jefe')).toMatchObject({ ok: false, error: expect.stringContaining('terminal') });
-    expect(crearEstadoPersonalizado({ nombre: 'Recibido', fase: 'terreno', despuesDe: 0, responsableRol: 'jefe' }, 'jefe')).toMatchObject({ ok: false });
+    expect(crearEstadoPersonalizado({ nombre: 'Asignado', fase: 'terreno', despuesDe: 0, responsableRol: 'jefe' }, 'jefe')).toMatchObject({ ok: false });
     expect(crearEstadoPersonalizado({ nombre: 'Control HSE', fase: 'terreno', despuesDe: 0, responsableRol: 'jefe' }, 'revisor')).toMatchObject({ ok: false });
   });
 
@@ -41,7 +41,7 @@ describe('estados operativos configurables', () => {
     expect(result.ok).toBe(true);
     expect(result.estado).toMatchObject({ nombre: 'Validación HSE', fase: 'terreno', responsableRol: 'terreno', index: 15, posicion: 4 });
     expect(listarEstados().map(estado => estado.nombre).slice(0, 5)).toEqual([
-      'Recibido', 'Visita programada', 'Visitado', 'Validación HSE', 'Evidencias completas',
+      'Asignado', 'Visita programada', 'Visitado', 'Validación HSE', 'Evidencias completas',
     ]);
     expect(listarEstados().find(estado => estado.nombre === 'Evidencias completas')).toMatchObject({ index: 3, posicion: 5 });
     expect(contarPorEstado()).toHaveLength(16);

@@ -74,7 +74,7 @@ describe('reagendar la visita', () => {
 
   it('solo mientras la visita no se ha realizado', () => {
     nuevoSitio('0714');
-    expect(reagendarVisita('0714', { fecha: '2026-12-20' }, 'jefe')).toMatchObject({ ok: false, error: expect.stringContaining('Recibido') });
+    expect(reagendarVisita('0714', { fecha: '2026-12-20' }, 'jefe')).toMatchObject({ ok: false, error: expect.stringContaining('Asignado') });
     programado('0715');
     aplicarAccion('0715', 'visita', 'terreno-a');
     expect(reagendarVisita('0715', { fecha: '2026-12-20' }, 'jefe')).toMatchObject({ ok: false, error: expect.stringContaining('Visitado') });
