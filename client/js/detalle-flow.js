@@ -1,5 +1,5 @@
 import {
-  ESTADOS, ACTORES, listarEstados, listarSitios, obtenerSitio, obtenerEstadoOperativo,
+  ESTADOS, ACTORES, listarEstados, listarSitios, obtenerSitio, obtenerEstadoOperativo, obtenerEquipoTerrenoActivo,
   accionSiguiente, accionesAlternativas, motivoBloqueo, esPropio, aplicarAccion, registrarEvidencia, requisitosSitio,
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
@@ -27,7 +27,8 @@ export const pasosHtml = sitio => {
 const EVIDENCIAS = [['fotografias', 'Fotografías'], ['croquis', 'Croquis'], ['informe', 'Informe de visita'], ['plano', 'Plano PN'], ['fotomontaje', 'Fotomontaje FM']];
 export const puedeRegistrarEvidencia = (rol, tipo, sitio) => {
   const estado = Number(sitio.estado);
-  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (rol === 'terreno' && sitio.equipo === ACTORES.terreno) || (rol === 'dibujante' && sitio.dibujante === ACTORES.dibujante);
+  const equipoActivo = obtenerEquipoTerrenoActivo();
+  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (rol === 'terreno' && sitio.equipo === equipoActivo) || (rol === 'dibujante' && sitio.dibujante === ACTORES.dibujante);
   const enEtapa = tipo === 'plano'
     ? [4, 7].includes(estado) && (estado !== 7 || sitio.observacionDestino === 'dibujante')
     : tipo === 'fotomontaje'

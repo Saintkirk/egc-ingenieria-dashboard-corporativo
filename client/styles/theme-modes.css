@@ -1178,3 +1178,84 @@ table.res tbody tr:hover td {
     border-color: #9e2a43;
   }
 }
+
+/* ==========================================================================
+   6. SELECTOR DE CUADRILLA EN TERRENO (Equipo A / Equipo B)
+   ========================================================================== */
+.team-switcher {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+.team-switcher__label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--egc-gray);
+}
+
+.team-switcher__buttons {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--egc-border-strong);
+  border-radius: 999px;
+  background: #edf2fa;
+}
+
+.team-switcher__btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.team-switcher__btn:hover {
+  background: #dfe8f7;
+  color: #0f2167;
+}
+
+.team-switcher__btn[aria-pressed="true"],
+.team-switcher__btn.is-active {
+  background: #0f766e;
+  border-color: #0d645d;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 118, 110, 0.25);
+}
+
+:root[data-theme="dark"] .team-switcher__buttons {
+  background: #14223a;
+  border-color: #2f4569;
+}
+
+:root[data-theme="dark"] .team-switcher__btn {
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .team-switcher__btn:hover {
+  background: #1d3154;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .team-switcher__btn[aria-pressed="true"],
+:root[data-theme="dark"] .team-switcher__btn.is-active {
+  background: #0f766e;
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+
+@media (max-width: 700px) {
+  .team-switcher {
+    align-items: flex-start;
+  }
+}

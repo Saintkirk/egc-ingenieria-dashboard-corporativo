@@ -43,6 +43,74 @@ export const ESTADOS = ESTADOS_BASE.map(estado => estado.nombre);
 const catalogoPorIndice = [...ESTADOS_BASE];
 
 export const ACTORES = { terreno: 'Equipo A', dibujante: 'Dibujante 2' };
+export const EQUIPOS_TERRENO = ['Equipo A', 'Equipo B'];
+export const CLAVE_EQUIPO_TERRENO = 'egc-demo-equipo-terreno';
+
+export const COMUNAS_COORDENADAS = {
+  'Puente Alto · Metropolitana': [-33.6117, -70.5758, 680],
+  'Santiago · Metropolitana': [-33.4489, -70.6693, 570],
+  'Maipú · Metropolitana': [-33.5104, -70.7528, 486],
+  'Quilicura · Metropolitana': [-33.3662, -70.7351, 612],
+  'La Granja · Metropolitana': [-33.5319, -70.6287, 570],
+  'Las Condes · Metropolitana': [-33.4167, -70.5833, 745],
+  'Providencia · Metropolitana': [-33.4314, -70.6093, 610],
+  'Valparaíso · Valparaíso': [-33.0458, -71.6197, 118],
+  'Viña del Mar · Valparaíso': [-33.0245, -71.5518, 22],
+  'Calama · Antofagasta': [-22.4544, -68.9294, 2260],
+  'Antofagasta · Antofagasta': [-23.6509, -70.3975, 40],
+  'La Serena · Coquimbo': [-29.9027, -71.2519, 28],
+  "Rancagua · O'Higgins": [-34.1708, -70.7444, 517],
+  'Concepción · Biobío': [-36.8201, -73.0444, 15],
+  'Temuco · La Araucanía': [-38.7359, -72.5904, 114],
+  'Puerto Montt · Los Lagos': [-41.4693, -72.9424, 14],
+};
+
+const normalizarBusqueda = valor => String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+export function coordenadasPorComuna(comuna) {
+  const buscado = normalizarBusqueda(comuna);
+  if (!buscado) return null;
+  for (const [clave, coords] of Object.entries(COMUNAS_COORDENADAS)) {
+    const [nombreComuna] = clave.split('·');
+    if (normalizarBusqueda(clave) === buscado || buscado.includes(normalizarBusqueda(nombreComuna))) {
+      return { latitud: coords[0], longitud: coords[1], elevacion: coords[2] };
+    }
+  }
+  return null;
+}
+
+export function resolverCoordenadas({ comuna, latitud, longitud, elevacion } = {}) {
+  const lat = Number(latitud);
+  const lng = Number(longitud);
+  const base = coordenadasPorComuna(comuna) ?? { latitud: -33.4489, longitud: -70.6693, elevacion: 570 };
+  const latValida = Number.isFinite(lat) && lat !== 0 && lat >= -90 && lat <= 90;
+  const lngValida = Number.isFinite(lng) && lng !== 0 && lng >= -180 && lng <= 180;
+  const elev = Number(elevacion);
+  return {
+    latitud: latValida ? Number(lat.toFixed(5)) : base.latitud,
+    longitud: lngValida ? Number(lng.toFixed(5)) : base.longitud,
+    elevacion: Number.isFinite(elev) && elev >= 0 ? Math.round(elev) : base.elevacion,
+  };
+}
+
+let equipoTerrenoMemoria = 'Equipo A';
+export function obtenerEquipoTerrenoActivo() {
+  try {
+    const guardado = localStorage.getItem(CLAVE_EQUIPO_TERRENO);
+    if (EQUIPOS_TERRENO.includes(guardado)) {
+      equipoTerrenoMemoria = guardado;
+      return guardado;
+    }
+  } catch { /* respaldo en memoria */ }
+  return equipoTerrenoMemoria;
+}
+
+export function fijarEquipoTerrenoActivo(equipo) {
+  if (!EQUIPOS_TERRENO.includes(equipo)) return obtenerEquipoTerrenoActivo();
+  equipoTerrenoMemoria = equipo;
+  try { localStorage.setItem(CLAVE_EQUIPO_TERRENO, equipo); } catch { /* respaldo en memoria */ }
+  return equipo;
+}
 export const REQUISITOS = [
   { id: 'fotografias', etiqueta: 'Fotografías de terreno' }, { id: 'croquis', etiqueta: 'Croquis de terreno' },
   { id: 'informe', etiqueta: 'Informe de visita (Excel)' }, { id: 'dibujante', etiqueta: 'Dibujante asignado' },
@@ -216,7 +284,11 @@ export const persistirRevision = async (id, resultado, comentario, destino) => {
 export const reiniciarDemo = () => {
   memoria = null;
   apiActiva = false;
-  try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+  equipoTerrenoMemoria = 'Equipo A';
+  try {
+    localStorage.removeItem(CLAVE);
+    localStorage.removeItem(CLAVE_EQUIPO_TERRENO);
+  } catch { /* sin almacenamiento */ }
   sincronizarCatalogo(crearSemilla());
 };
 
@@ -252,14 +324,15 @@ export const buscarExistente = identidad => {
   return fuera ? { nombre: fuera.nombre, estado: ESTADOS[fuera.estado] } : null;
 };
 const plazoLegible = fecha => { const [yyyy, mm, dd] = String(fecha || '').split('-'); return yyyy && mm && dd ? `${dd}-${mm}-${yyyy}` : '05-12-2026'; };
-export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo }) => {
+export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo, latitud, longitud, elevacion }) => {
   const d = datos(); const fechaObjetivo = plazo || '2026-12-05';
   const clienteCanonico = normalizarCliente(cliente);
   const nemonicoCanonico = canonTexto(nemonico);
   const alternativaCanonica = canonTexto(alternativa);
-  const sitio = { id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento: Number(intento), tipo, comuna, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
+  const coords = resolverCoordenadas({ comuna, latitud, longitud, elevacion });
+  const sitio = { id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento: Number(intento), tipo, comuna, ...coords, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
   d.sitios.push(sitio); guardar(d);
-  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento, tipo, comuna, equipo, plazo: fechaObjetivo }) });
+  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento, tipo, comuna, equipo, plazo: fechaObjetivo, ...coords }) });
   return sitio;
 };
 export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe') => {
@@ -268,7 +341,8 @@ export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe') => {
   const d = datos(); const s = d.sitios.find(item => item.id === id);
   if (!s) return { ok: false, error: 'Sitio inexistente.' };
   const estado = Number(s.estado);
-  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (rol === 'terreno' && s.equipo === ACTORES.terreno) || (rol === 'dibujante' && s.dibujante === ACTORES.dibujante);
+  const equipoActivo = obtenerEquipoTerrenoActivo();
+  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (rol === 'terreno' && s.equipo === equipoActivo) || (rol === 'dibujante' && s.dibujante === ACTORES.dibujante);
   const enEtapa = tipo === 'plano'
     ? [4, 7].includes(estado) && (estado !== 7 || s.observacionDestino === 'dibujante')
     : tipo === 'fotomontaje'
@@ -327,7 +401,7 @@ export const accionesAlternativas = (rol, sitio) => {
     ['anular', 'anular_programado', 'visita_fallida', 'visita_fallida_visitado'].includes(accion.id));
 };
 
-export const esPropio = (rol, sitio) => rol === 'terreno' ? sitio.equipo === ACTORES.terreno : rol === 'dibujante' ? sitio.dibujante === ACTORES.dibujante : true;
+export const esPropio = (rol, sitio) => rol === 'terreno' ? sitio.equipo === obtenerEquipoTerrenoActivo() : rol === 'dibujante' ? sitio.dibujante === ACTORES.dibujante : true;
 const requisitosPorAccion = { informe: ['fotografias', 'croquis', 'informe'], dibujante: ['fotografias', 'croquis', 'informe'], plano: ['dibujante'], enviar_revision: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano'], enviar_revision_directa: ['fotografias', 'croquis', 'informe'], entregar: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano', 'revision', 'fotomontaje'], facturar: ['revision'] };
 export const requisitosSitio = sitio => {
   const e = sitio.evidencias ?? {};

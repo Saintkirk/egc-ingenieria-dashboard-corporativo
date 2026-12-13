@@ -49,4 +49,11 @@ describe('fecha del plazo de asignación', () => {
       cliente: 'WOM', nemonico: '0388', alternativa: 'B', intento: 2,
     });
   });
+
+  it('incluye campos de geolocalización y comunas sugeridas para ubicar nuevos sitios en el mapa', () => {
+    expect(asignacionHtml).toContain('id="latitud"');
+    expect(asignacionHtml).toContain('id="longitud"');
+    expect(asignacionHtml).toContain('id="elevacion"');
+    expect(asignacionHtml).toContain('id="comunas-sugeridas"');
+  });
 });

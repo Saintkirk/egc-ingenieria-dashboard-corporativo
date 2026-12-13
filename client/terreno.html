@@ -22,10 +22,16 @@
         <section class="work-hero" aria-labelledby="terreno-title">
           <div>
             <p class="eyebrow">Operación en terreno</p>
-            <h2 id="terreno-title">Visitas asignadas a Equipo A</h2>
+            <h2 id="terreno-title" data-terreno-heading>Visitas asignadas a Equipo A</h2>
             <p>Registra la visita, carga las evidencias de terreno (fotografías, croquis e informe) o reporta una visita fallida directamente en el expediente.</p>
           </div>
-          <span class="role-badge">Terreno</span>
+          <div class="team-switcher" role="group" aria-label="Seleccionar cuadrilla de terreno">
+            <span class="team-switcher__label">Cuadrilla activa</span>
+            <div class="team-switcher__buttons">
+              <button type="button" class="team-switcher__btn" data-select-team="Equipo A" aria-pressed="true">Equipo A</button>
+              <button type="button" class="team-switcher__btn" data-select-team="Equipo B" aria-pressed="false">Equipo B</button>
+            </div>
+          </div>
         </section>
 
         <div class="card work-guidance">

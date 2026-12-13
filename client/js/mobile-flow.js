@@ -1,5 +1,8 @@
 // Vistas móviles de Terreno y Dibujante: tarjetas por sitio propio con la acción que su rol puede ejecutar.
-import { ESTADOS, ACTORES, listarSitios, obtenerEstado, accionSiguiente, motivoBloqueo, aplicarAccion } from './store.js';
+import {
+  ESTADOS, ACTORES, listarSitios, obtenerEstado, accionSiguiente, motivoBloqueo, aplicarAccion,
+  obtenerEquipoTerrenoActivo, fijarEquipoTerrenoActivo,
+} from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo } from './ui.js';
 
@@ -33,11 +36,11 @@ function tarjeta(s, rol) {
 
 function iniciar(rol, filtro, vacio) {
   const lista = document.querySelector('[data-lista]');
-  if (!lista) return;
+  if (!lista) return () => {};
 
   const pintar = idDestacado => {
     const sitios = listarSitios().filter(filtro);
-    lista.innerHTML = sitios.length ? sitios.map(s => tarjeta(s, rol)).join('') : `<div class="card"><p class="text-sm text-muted">${vacio}</p></div>`;
+    lista.innerHTML = sitios.length ? sitios.map(s => tarjeta(s, rol)).join('') : `<div class="card"><p class="text-sm text-muted">${typeof vacio === 'function' ? vacio() : vacio}</p></div>`;
     if (idDestacado) lista.querySelector(`[data-sitio="${CSS.escape(idDestacado)}"] .chip`)?.classList.add('chip-nuevo');
   };
 
@@ -52,15 +55,39 @@ function iniciar(rol, filtro, vacio) {
     avisoTransicion(r, ROLES[rol].etiqueta);
   });
   pintar();
+  return pintar;
 }
 
 const estadoPersonalizadoAsignado = (sitio, rol) => Boolean(obtenerEstado(Number(sitio.estado))?.personalizado && accionSiguiente(sitio)?.roles.includes(rol));
 
-export const initTerrenoFlow = rol => iniciar(
-  rol,
-  s => s.equipo === ACTORES.terreno && (((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno')) || estadoPersonalizadoAsignado(s, rol)),
-  'No tienes visitas programadas esta semana.'
-);
+export function initTerrenoFlow(rol) {
+  const actualizarCabeceraEquipo = equipo => {
+    const heading = document.querySelector('[data-terreno-heading]');
+    if (heading) heading.textContent = `Visitas asignadas a ${equipo}`;
+    const emailEl = document.querySelector('.top .user-email');
+    if (emailEl) emailEl.textContent = equipo === 'Equipo B' ? 'terreno.b@empresa.cl' : 'terreno.a@empresa.cl';
+    document.querySelectorAll('[data-select-team]').forEach(btn => {
+      const activo = btn.dataset.selectTeam === equipo;
+      btn.setAttribute('aria-pressed', String(activo));
+      btn.classList.toggle('is-active', activo);
+    });
+  };
+
+  const pintar = iniciar(
+    rol,
+    s => s.equipo === obtenerEquipoTerrenoActivo() && (((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno')) || estadoPersonalizadoAsignado(s, rol)),
+    () => `No hay visitas pendientes asignadas a ${obtenerEquipoTerrenoActivo()} en este momento.`,
+  );
+
+  actualizarCabeceraEquipo(obtenerEquipoTerrenoActivo());
+  document.querySelectorAll('[data-select-team]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const equipo = fijarEquipoTerrenoActivo(btn.dataset.selectTeam);
+      actualizarCabeceraEquipo(equipo);
+      pintar();
+    });
+  });
+}
 
 export const initDibujanteFlow = rol => iniciar(
   rol,

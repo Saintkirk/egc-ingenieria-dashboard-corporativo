@@ -4,6 +4,8 @@ import {
   crearEstadoPersonalizado, accionSiguiente, accionesAlternativas, motivoBloqueo, aplicarAccion,
   registrarEvidencia, revisarInforme, reiniciarDemo, hidratarDesdeApi,
   buscarExistente, registrarSitio,
+  coordenadasPorComuna, resolverCoordenadas,
+  esPropio, obtenerEquipoTerrenoActivo, fijarEquipoTerrenoActivo,
 } from './store.js';
 
 const storage = new Map();
@@ -239,5 +241,36 @@ describe('estados operativos configurables', () => {
     local.setItem('egc-demo-v3', JSON.stringify({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) }));
 
     expect(listarSitios().find(sitio => sitio.id === '0431').cliente).toBe('Entel');
+  });
+
+  it('asigna coordenadas válidas al crear un sitio nuevo para mostrarlo en el mapa', () => {
+    expect(coordenadasPorComuna('Concepción · Biobío')).toEqual({ latitud: -36.8201, longitud: -73.0444, elevacion: 15 });
+    expect(resolverCoordenadas({ comuna: 'Comuna Nueva' })).toEqual({ latitud: -33.4489, longitud: -70.6693, elevacion: 570 });
+
+    const creado = registrarSitio({
+      id: '0499', nombre: 'Cerro Caracol', cliente: 'WOM', nemonico: 'CARACOL',
+      alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'Concepción · Biobío',
+      equipo: 'Equipo B', plazo: '2026-12-22',
+    });
+    expect(creado).toMatchObject({ latitud: -36.8201, longitud: -73.0444, elevacion: 15 });
+  });
+
+  it('permite cambiar la cuadrilla activa de Terreno a Equipo B manteniendo aislamiento por equipo', () => {
+    const nuevoB = registrarSitio({
+      id: '0488', nombre: 'Lomas B', cliente: 'Entel', nemonico: 'LOMAS-B',
+      alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Santiago · Metropolitana',
+      equipo: 'Equipo B', plazo: '2026-12-22',
+    });
+    aplicarAccion(nuevoB.id, 'programar', 'jefe');
+    expect(obtenerEquipoTerrenoActivo()).toBe('Equipo A');
+    expect(esPropio('terreno', listarSitios().find(s => s.id === nuevoB.id))).toBe(false);
+
+    fijarEquipoTerrenoActivo('Equipo B');
+    expect(obtenerEquipoTerrenoActivo()).toBe('Equipo B');
+    expect(esPropio('terreno', listarSitios().find(s => s.id === nuevoB.id))).toBe(true);
+    expect(esPropio('terreno', listarSitios().find(s => s.id === '0412'))).toBe(false);
+    expect(aplicarAccion(nuevoB.id, 'visita', 'terreno')).toMatchObject({ ok: true, sitio: { estado: 2 } });
+    expect(registrarEvidencia(nuevoB.id, 'fotografias', 'fotos-b.zip', 'terreno')).toMatchObject({ ok: true });
+    expect(aplicarAccion('0412', 'visita', 'terreno')).toMatchObject({ ok: false });
   });
 });

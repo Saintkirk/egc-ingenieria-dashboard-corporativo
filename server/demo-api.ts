@@ -252,6 +252,9 @@ export type ValidatedDemoSitePayload = {
   equipo: "Equipo A" | "Equipo B";
   plazoIso: string;
   plazoDisplay: string;
+  latitud: number;
+  longitud: number;
+  elevacion: number;
 };
 
 export function validateCreateDemoSitePayload(
@@ -297,6 +300,12 @@ export function validateCreateDemoSitePayload(
   }
   const tipo = normalizeVisitType(rawTipo as VisitType | VisitTypeKey);
   const comuna = String(raw.comuna ?? "Puente Alto · Metropolitana").trim() || "Puente Alto · Metropolitana";
+  const rawLat = raw.latitud == null || raw.latitud === "" ? -33.6117 : Number(raw.latitud);
+  const rawLng = raw.longitud == null || raw.longitud === "" ? -70.5758 : Number(raw.longitud);
+  const rawElev = raw.elevacion == null || raw.elevacion === "" ? 570 : Number(raw.elevacion);
+  if (!Number.isFinite(rawLat) || rawLat < -90 || rawLat > 90 || !Number.isFinite(rawLng) || rawLng < -180 || rawLng > 180) {
+    return { ok: false, error: "Las coordenadas deben estar dentro de rangos geográficos válidos." };
+  }
 
   return {
     ok: true,
@@ -312,6 +321,9 @@ export function validateCreateDemoSitePayload(
       equipo,
       plazoIso,
       plazoDisplay: `${dd}-${mm}-${yyyy}`,
+      latitud: Number(rawLat.toFixed(5)),
+      longitud: Number(rawLng.toFixed(5)),
+      elevacion: Number.isFinite(rawElev) && rawElev >= 0 ? Math.round(rawElev) : 570,
     },
   };
 }
@@ -322,7 +334,7 @@ demoRouter.post("/sites", async (req, res) => {
   try {
     const validated = validateCreateDemoSitePayload(req.body);
     if (!validated.ok) return res.status(400).json(validated);
-    const { id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazoIso, plazoDisplay } = validated.data;
+    const { id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazoIso, plazoDisplay, latitud, longitud, elevacion } = validated.data;
     const db = await ensureSeed();
     const duplicate = await db
       .select({ id: sites.id })
@@ -339,6 +351,9 @@ demoRouter.post("/sites", async (req, res) => {
       intento,
       tipo,
       comuna,
+      latitud,
+      longitud,
+      elevacion,
       plazo: plazoDisplay,
       visitaProgramada: plazoIso,
       estado: "recibido",
