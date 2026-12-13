@@ -1,7 +1,7 @@
 import {
   FASES_ESTADO, listarEstados, listarSitios, contarPorEstado,
   accionSiguiente, motivoBloqueo, requisitosSitio, indicesPorFase,
-  reiniciarDemo, EQUIPOS, DIBUJANTES,
+  reiniciarDemo, EQUIPOS, DIBUJANTES, formatearMonto,
 } from './store.js';
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
@@ -66,6 +66,7 @@ function renderizarPanel(rol) {
         <td data-label="Responsable">${esc(s.responsable)}</td>
         <td data-label="Control de avance" class="advance-cell"><div class="advance-count"><strong>${completos}/7</strong><span>Requisitos completos</span></div>${avance}</td>
         <td data-label="Plazo">${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
+        <td data-label="Monto a facturar">${Number(s.montoFacturar) > 0 ? esc(formatearMonto(s.montoFacturar)) : '<span class="text-muted">Sin monto</span>'}</td>
       </tr>`;
   }).join('');
   const conteo = contarPorEstado();

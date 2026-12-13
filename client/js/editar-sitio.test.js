@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aplicarAccion, editarSitio, esPropio, listarSitios, puedeEditarCampo, registrarSitio, reiniciarDemo } from './store.js';
+import { readFileSync } from 'node:fs';
+import { aplicarAccion, editarSitio, esPropio, formatearMonto, listarSitios, montoValido, puedeEditarCampo, registrarSitio, reiniciarDemo } from './store.js';
 
 const storage = new Map();
 beforeEach(() => {
@@ -79,5 +80,47 @@ describe('el jefe edita un sitio', () => {
     aplicarAccion('0420', 'anular', 'jefe', { motivo: 'Duplicado.' });
     expect(puedeEditarCampo(sitio('0420'), 'nombre')).toBe(false);
     expect(editarSitio('0420', { nombre: 'Otro' }, 'jefe')).toMatchObject({ ok: false, error: expect.stringContaining('Anulado') });
+  });
+});
+
+describe('monto a facturar en la asignación', () => {
+  const asignar = (id, montoFacturar) => registrarSitio({ id, nombre: `Sitio ${id}`, cliente: 'Entel', nemonico: id, alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', equipo: 'Equipo A', plazo: '2026-12-20', montoFacturar });
+
+  it('se guarda al crear la asignación y queda en el historial', () => {
+    asignar('0901', '245000');
+    expect(sitio('0901')).toMatchObject({ montoFacturar: 245000, estado: 0 });
+    expect(sitio('0901').historial[0].texto).toBe('Jefe registró la asignación con monto $245.000');
+  });
+
+  it('es opcional: sin monto el sitio queda sin monto y se puede cargar después', () => {
+    asignar('0902', '');
+    expect(sitio('0902').montoFacturar).toBeNull();
+    expect(sitio('0902').historial[0].texto).toBe('Jefe registró la asignación');
+    expect(editarSitio('0902', { montoFacturar: 120000 }, 'jefe')).toMatchObject({ ok: true, sitio: { montoFacturar: 120000 } });
+  });
+
+  it('rechaza montos inválidos', () => {
+    for (const monto of ['0', '-5', '10.5', 'abc']) {
+      expect(montoValido(monto)).toBe(false);
+      expect(() => asignar('0903', monto)).toThrow('Monto no válido');
+    }
+    expect(montoValido('')).toBe(true);
+    expect(montoValido(null)).toBe(true);
+    expect(montoValido('1500')).toBe(true);
+  });
+
+  it('el monto cargado en la asignación permite facturar sin volver a escribirlo', () => {
+    // 0388 llega a «Aprobado por el cliente» y factura con el monto ya guardado.
+    editarSitio('0388', { montoFacturar: 310000 }, 'jefe');
+    expect(formatearMonto(sitio('0388').montoFacturar)).toBe('$310.000');
+    expect(formatearMonto(null)).toBe('Sin monto');
+  });
+
+  it('el formulario de asignación y el panel muestran el monto', () => {
+    const asignacion = readFileSync(new URL('../asignacion.html', import.meta.url), 'utf8');
+    const panel = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+    expect(asignacion).toMatch(/<input[^>]*id="monto"[^>]*type="number"/);
+    expect(asignacion).not.toMatch(/<input[^>]*id="monto"[^>]*required/);
+    expect(panel).toContain('<th>Monto a facturar</th>');
   });
 });

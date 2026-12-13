@@ -252,7 +252,7 @@ export const reagendarVisita = (id, { fecha, equipo } = {}, actor = 'jefe') => {
 const ESTADOS_CERRADOS = [12, 13];
 export const CAMPOS_EDITABLES = { nombre: 'Nombre', comuna: 'Comuna / región', tipo: 'Tipo de visita', equipo: 'Equipo', montoFacturar: 'Monto a facturar' };
 const normalizarMonto = valor => (valor === null || valor === '' ? null : Number(valor));
-const textoValor = (campo, valor) => campo === 'montoFacturar' ? (valor == null ? 'sin monto' : `$${Number(valor).toLocaleString('es-CL')}`) : String(valor ?? '');
+const textoValor = (campo, valor) => campo === 'montoFacturar' ? (Number(valor) > 0 ? formatearMonto(valor) : 'sin monto') : String(valor ?? '');
 const persistirEdicion = (id, usuario, cambios) => fetch(`/api/demo/sites/${encodeURIComponent(id)}`, {
   method: 'PATCH', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ ...cambios, user: usuario.id, role: usuario.rol }),
@@ -346,12 +346,18 @@ export const buscarExistente = identidad => {
   return fuera ? { nombre: fuera.nombre, estado: ESTADOS[fuera.estado] } : null;
 };
 const plazoLegible = fecha => { const [yyyy, mm, dd] = String(fecha || '').split('-'); return yyyy && mm && dd ? `${dd}-${mm}-${yyyy}` : '05-12-2026'; };
-export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo }) => {
+// Monto a facturar: vacío = sin monto; si no, un entero positivo en CLP.
+export const montoValido = valor => valor === null || valor === undefined || valor === '' || (Number.isInteger(Number(valor)) && Number(valor) > 0);
+export const formatearMonto = valor => Number(valor) > 0 ? `$${Number(valor).toLocaleString('es-CL')}` : 'Sin monto';
+
+export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo, montoFacturar = null }) => {
   if (!EQUIPOS.includes(equipo)) throw new Error(`Equipo no válido: ${equipo}`);
+  if (!montoValido(montoFacturar)) throw new Error(`Monto no válido: ${montoFacturar}`);
+  const monto = montoFacturar === null || montoFacturar === '' ? null : Number(montoFacturar);
   const d = datos(); const fechaObjetivo = plazo || '2026-12-05';
-  const sitio = { id, nombre, cliente, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
+  const sitio = { id, nombre, cliente, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, montoFacturar: monto, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: monto ? `Jefe registró la asignación con monto ${formatearMonto(monto)}` : 'Jefe registró la asignación', estado: 0 }] };
   d.sitios.push(sitio); guardar(d);
-  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo: fechaObjetivo }) });
+  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo: fechaObjetivo, montoFacturar: monto }) });
   return sitio;
 };
 export const registrarEvidencia = (id, tipo, nombre, actor = 'jefe') => {
