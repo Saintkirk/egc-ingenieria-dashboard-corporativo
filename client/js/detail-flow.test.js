@@ -70,13 +70,17 @@ describe('progreso del detalle', () => {
     expect(googleMapsUrl(sitio)).toContain('google.com/maps?q=-33.36620%2C-70.73510');
 
     const htmlJefe = datosHtml('jefe', sitio);
-    expect(htmlJefe).toContain('Facturación cerrada:');
+    expect(htmlJefe).toContain('Facturación cerrada (por visita fallida):');
     expect(htmlJefe).toContain('520.000');
     expect(htmlJefe).toContain('Ronda #2');
     expect(htmlJefe).toContain('Entrega #2');
     expect(htmlJefe).toContain('Correo electrónico');
     expect(htmlJefe).toContain('Acceso cerrado por propietario');
     expect(htmlJefe).toContain('Abrir en Google Maps');
+
+    const htmlNormal = datosHtml('jefe', { ...sitio, motivoVisitaFallida: undefined });
+    expect(htmlNormal).toContain('Facturación cerrada:');
+    expect(htmlNormal).not.toContain('por visita fallida');
 
     const htmlRevisor = datosHtml('revisor', sitio);
     expect(htmlRevisor).not.toContain('Facturación cerrada');

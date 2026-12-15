@@ -2116,3 +2116,37 @@ table.res tbody tr:hover td {
   background: #15223a;
   border-color: #364d73;
 }
+
+/* Distintivo visual cuando un sitio fue facturado por visita fallida (no verde de éxito normal) */
+.status-chip.status-chip--failed-visit {
+  --status-accent: #b45309;
+  --status-surface: #fff4e5;
+  border-color: #e6a855;
+  color: #7c2d12;
+}
+
+.status-chip__failed {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+:root[data-theme="dark"] .status-chip.status-chip--failed-visit {
+  --status-accent: #f59e0b;
+  --status-surface: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+
+:root[data-theme="dark"] .status-chip__failed {
+  background: rgba(225, 29, 72, 0.28);
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #ffe4e6;
+}

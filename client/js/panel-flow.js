@@ -1,7 +1,7 @@
 import {
   FASES_ESTADO, listarEstados, listarSitios, contarPorEstado,
   accionSiguiente, motivoBloqueo, requisitosSitio, indicesPorFase,
-  reiniciarDemo,
+  reiniciarDemo, esVisitaFallida,
 } from './store.js';
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
@@ -159,9 +159,15 @@ function renderizarPanel(rol) {
     const completos = Object.values(requisitos).filter(Boolean).length;
     const siguiente = accionSiguiente(s);
     const bloqueo = siguiente ? motivoBloqueo(rol, s, siguiente) : null;
+    const fallida = esVisitaFallida(s);
+    const cierreLabel = Number(s.estado) === 13
+      ? 'Ciclo anulado'
+      : fallida && Number(s.estado) === 12
+        ? 'Facturado por visita fallida'
+        : 'Ciclo completo';
     const avance = siguiente
       ? `<div class="advance-next"><span class="advance-label">Próxima acción</span><strong>${esc(siguiente.etiqueta)}</strong><small class="table-gate ${bloqueo ? 'is-blocked' : 'is-ready'}">${bloqueo ? esc(bloqueo) : 'Listo para avanzar'}</small></div>`
-      : '<div class="advance-next"><span class="advance-label">Estado</span><strong>Ciclo completo</strong></div>';
+      : `<div class="advance-next"><span class="advance-label">Estado</span><strong>${cierreLabel}</strong></div>`;
     const responsableHtml = s.equipo && s.responsable !== s.equipo
       ? `<strong>${esc(s.responsable)}</strong><small class="row-team-meta">Cuadrilla: ${esc(s.equipo)}</small>`
       : `<strong>${esc(s.responsable)}</strong>`;
@@ -170,7 +176,7 @@ function renderizarPanel(rol) {
         <td data-label="Sitio">${siteDetailLinkHtml(s, rol)}</td>
         <td data-label="Cliente">${esc(s.cliente)}</td>
         <td data-label="Tipo de visita">${esc(s.tipo)}</td>
-        <td data-label="Estado">${chip(s.estado, { atraso: s.atraso })}</td>
+        <td data-label="Estado">${chip(s.estado, { atraso: s.atraso, visitaFallida: fallida })}</td>
         <td data-label="Responsable" class="responsible-cell">${responsableHtml}</td>
         <td data-label="Control de avance" class="advance-cell"><div class="advance-count"><strong>${completos}/7</strong><span>Requisitos completos</span></div>${avance}</td>
         <td data-label="Plazo" title="Plazo: ${esc(s.plazo)}">${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>

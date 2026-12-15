@@ -1,6 +1,6 @@
 import {
   ESTADOS, ACTORES, listarEstados, listarSitios, obtenerSitio, obtenerEstadoOperativo, obtenerEquipoTerrenoActivo,
-  accionSiguiente, accionesAlternativas, motivoBloqueo, esPropio, aplicarAccion, registrarEvidencia, requisitosSitio,
+  accionSiguiente, accionesAlternativas, motivoBloqueo, esPropio, aplicarAccion, registrarEvidencia, requisitosSitio, esVisitaFallida,
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso, mostrarAccesoDenegado } from './ui.js';
@@ -78,9 +78,10 @@ export const datosHtml = (rol, sitio) => {
   const rfHtml = sitio.validacionRf
     ? `<p class="mt-1"><b>Validación RF (WOM):</b> ${esc(sitio.validacionRf.factibilidad)} · ${esc(sitio.validacionRf.tecnologia)} · Azimut ${esc(sitio.validacionRf.orientacion)}${sitio.validacionRf.observacion ? ` (${esc(sitio.validacionRf.observacion)})` : ''}</p>`
     : '';
+  const esFallida = esVisitaFallida(sitio);
   const facturacionHtml = rol === 'jefe'
     ? sitio.facturacion?.monto > 0
-      ? `<div class="detail-highlight detail-highlight--ok mt-2"><b>Facturación cerrada:</b> ${esc(formatoCLP(sitio.facturacion.monto))} (${esc(sitio.facturacion.moneda || 'CLP')})</div>`
+      ? `<div class="detail-highlight ${esFallida ? 'detail-highlight--warn' : 'detail-highlight--ok'} mt-2"><b>${esFallida ? 'Facturación cerrada (por visita fallida):' : 'Facturación cerrada:'}</b> ${esc(formatoCLP(sitio.facturacion.monto))} (${esc(sitio.facturacion.moneda || 'CLP')})</div>`
       : Number(sitio.montoAdjudicado) > 0 && Number(sitio.estado) !== 13
         ? `<p class="mt-1"><b>Monto adjudicado (solo Jefe):</b> ${esc(formatoCLP(sitio.montoAdjudicado))}</p>`
         : ''
@@ -132,7 +133,7 @@ export function initDetalleFlow(rol) {
     const estadoActual = listarEstados().find(estado => estado.index === Number(sitio.estado));
     document.title = `Detalle del sitio ${sitio.id} · EGC Ingeniería`;
     document.querySelector('.top h1').textContent = `Sitio ${sitio.id} · ${sitio.nombre}`;
-    document.getElementById('detalle-estado').innerHTML = chip(sitio.estado, { atraso: sitio.atraso });
+    document.getElementById('detalle-estado').innerHTML = chip(sitio.estado, { atraso: sitio.atraso, visitaFallida: esVisitaFallida(sitio) });
     const progreso = document.getElementById('detalle-pasos');
     progreso.setAttribute('aria-label', `Progreso del sitio: etapa ${String(estadoActual?.posicion ?? 1).padStart(2, '0')} de ${listarEstados().length}, ${estadoActual?.nombre ?? 'Estado desconocido'}.`);
     progreso.innerHTML = pasosHtml(sitio);

@@ -205,6 +205,12 @@ function sincronizarCatalogo(d) {
 }
 
 export const ESTADOS_SIN_ATRASO = new Set([9, 11, 12, 13, 14]);
+export const esVisitaFallida = sitio => Boolean(
+  Number(sitio?.estado) === 14
+  || sitio?.motivoVisitaFallida
+  || sitio?.facturacion?.tipo === 'visita_fallida'
+  || (Array.isArray(sitio?.historial) && sitio.historial.some(item => Number(item.estado) === 14))
+);
 
 function parsearPlazoLocal(valor) {
   const texto = String(valor ?? '').trim();
@@ -563,7 +569,13 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
       fecha: hoy(),
     };
   }
-  if (requiereMonto) sitio.facturacion = { monto: sitio.montoFacturar, moneda: 'CLP' };
+  if (requiereMonto) {
+    sitio.facturacion = {
+      monto: sitio.montoFacturar,
+      moneda: 'CLP',
+      tipo: accion.id === 'facturar_fallida' ? 'visita_fallida' : 'normal',
+    };
+  }
 
   const destinoBase = Number.isInteger(accion.estadoFinal) ? accion.estadoFinal : accion.hacia;
   const path = accion.workflowPath;
