@@ -2646,3 +2646,135 @@ table.res tbody tr:hover td {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   13. EDICIÓN Y ELIMINACIÓN DE ESTADOS PERSONALIZADOS
+   ========================================================================== */
+.configured-state-list li.configured-state-item--custom {
+  border-color: #c7d7fe;
+  border-left: 4px solid #7c3aed;
+  background: #f8f5ff;
+}
+
+.configured-state-title-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.configured-state-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ede9fe;
+  border: 1px solid #c4b5fd;
+  color: #5b21b6;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.configured-state-sites {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #075985;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.configured-state-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.configured-state-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.configured-state-btn {
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid #bfd4fe;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.configured-state-btn:hover {
+  background: #eff6ff;
+  border-color: #1d4ed8;
+}
+
+.configured-state-btn--danger {
+  border-color: #f5a3a3;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.configured-state-btn--danger:hover {
+  background: #ef4444;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .configured-state-list li.configured-state-item--custom {
+  background: #1a2140;
+  border-color: #4c3a7a;
+  border-left-color: #a78bfa;
+}
+
+:root[data-theme="dark"] .configured-state-badge {
+  background: rgba(139, 92, 246, 0.24);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: #ddd6fe;
+}
+
+:root[data-theme="dark"] .configured-state-sites {
+  background: rgba(14, 165, 233, 0.22);
+  color: #bae6fd;
+}
+
+:root[data-theme="dark"] .configured-state-btn {
+  background: #16243d;
+  border-color: #36507a;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .configured-state-btn:hover {
+  background: #1f3357;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .configured-state-btn--danger {
+  background: #5c1626;
+  border-color: #9e2a43;
+  color: #ffe4e6;
+}
+
+:root[data-theme="dark"] .configured-state-btn--danger:hover {
+  background: #7f1d32;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+@media (max-width: 639px) {
+  .configured-state-side {
+    grid-column: 2;
+    align-items: flex-start;
+  }
+}

@@ -706,6 +706,107 @@ export const crearEstadoPersonalizado = (entrada, rol = 'jefe') => {
   return { ok: true, estado };
 };
 
+export const editarEstadoPersonalizado = (id, cambios, rol = 'jefe') => {
+  if (rol !== 'jefe') return { ok: false, error: 'Solo el Jefe de área puede editar estados.' };
+  const d = datos();
+  const idx = d.estados.findIndex(item => item.id === id);
+  if (idx < 0) return { ok: false, error: 'El estado indicado no existe.' };
+  if (!esPersonalizado(d.estados[idx])) return { ok: false, error: 'Los 15 estados canónicos del flujo no se pueden editar.' };
+
+  const nombre = String(cambios?.nombre ?? d.estados[idx].nombre).trim();
+  const fase = String(cambios?.fase ?? d.estados[idx].fase);
+  const responsableRol = String(cambios?.responsableRol ?? d.estados[idx].responsableRol);
+  const subtitulo = String(cambios?.subtitulo ?? d.estados[idx].subtitulo ?? '').trim();
+
+  if (!nombre) return { ok: false, error: 'Escribe el nombre del estado.' };
+  if (nombre.length > 64) return { ok: false, error: 'El nombre no puede superar los 64 caracteres.' };
+  if (listarEstados().some(estado => estado.id !== id && estado.nombre.trim().toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'))) {
+    return { ok: false, error: 'Ya existe otro estado con ese nombre.' };
+  }
+  if (!FASES_ESTADO.some(item => item.id === fase)) return { ok: false, error: 'Selecciona una fase válida.' };
+  if (!Object.hasOwn(ROLES_ESTADO, responsableRol)) return { ok: false, error: 'Selecciona un rol responsable válido.' };
+  if (subtitulo.length > 120) return { ok: false, error: 'La descripción no puede superar los 120 caracteres.' };
+
+  let order = [...d.ordenEstados];
+  if (cambios?.despuesDe !== undefined && String(cambios.despuesDe).trim() !== '') {
+    const entradaDespues = String(cambios.despuesDe).trim();
+    const destino = d.estados.find(e => e.id === entradaDespues) ?? (Number.isInteger(Number(entradaDespues)) ? catalogoPorIndice[Number(entradaDespues)] : null);
+    if (!destino || destino.id === id) return { ok: false, error: 'Selecciona una etapa válida para definir la posición.' };
+    if (destino.id === 'base-14') return { ok: false, error: 'Visita fallida es una etapa terminal; no se puede ubicar una etapa después.' };
+    order = order.filter(item => item !== id);
+    const pos = order.indexOf(destino.id);
+    order.splice(pos >= 0 ? pos + 1 : order.length, 0, id);
+  }
+
+  d.estados[idx] = { ...d.estados[idx], nombre, fase, responsableRol, subtitulo, personalizado: true };
+  d.ordenEstados = order;
+  d.sitios.forEach(sitio => {
+    if (Number(sitio.estado) === idx) {
+      sitio.responsable = ROLES_ESTADO[responsableRol];
+    }
+  });
+  guardar(d);
+  const estado = listarEstados().find(item => item.id === id);
+  return { ok: true, estado };
+};
+
+export const eliminarEstadoPersonalizado = (id, rol = 'jefe') => {
+  if (rol !== 'jefe') return { ok: false, error: 'Solo el Jefe de área puede eliminar estados.' };
+  const d = datos();
+  const removedIndex = d.estados.findIndex(item => item.id === id);
+  if (removedIndex < 0) return { ok: false, error: 'El estado indicado no existe.' };
+  if (!esPersonalizado(d.estados[removedIndex])) return { ok: false, error: 'Los 15 estados canónicos del flujo no se pueden eliminar.' };
+
+  const eliminado = { id, nombre: d.estados[removedIndex].nombre };
+  const sitiosReubicados = [];
+
+  d.sitios.forEach(sitio => {
+    if (Array.isArray(sitio.pendingStatePath)) {
+      sitio.pendingStatePath = sitio.pendingStatePath.filter(stepId => stepId !== id);
+    }
+    const estadoActual = Number(sitio.estado);
+    if (estadoActual === removedIndex) {
+      const destinoBase = Number.isInteger(sitio.estadoBase) && sitio.estadoBase >= 0 && sitio.estadoBase < ESTADOS_BASE.length
+        ? sitio.estadoBase
+        : 0;
+      sitio.estado = destinoBase;
+      delete sitio.estadoBase;
+      delete sitio.pendingStateBase;
+      delete sitio.pendingStatePath;
+      sitio.responsable = responsableTras(destinoBase, sitio);
+      sitio.atraso = calcularAtrasoSitio(sitio);
+      if (Array.isArray(sitio.historial)) {
+        sitio.historial.push({
+          fecha: hoy(),
+          texto: `Jefe eliminó la etapa «${eliminado.nombre}» y reubicó el sitio en «${ESTADOS_BASE[destinoBase].nombre}»`,
+          estado: destinoBase,
+        });
+      }
+      sitiosReubicados.push(sitio.id);
+    } else if (estadoActual > removedIndex) {
+      sitio.estado = estadoActual - 1;
+    }
+
+    if (Array.isArray(sitio.historial)) {
+      sitio.historial.forEach(item => {
+        const idxHist = Number(item.estado);
+        if (idxHist === removedIndex) {
+          item.estado = Number.isInteger(sitio.estadoBase)
+            ? sitio.estadoBase
+            : Math.min(Number(sitio.estado), ESTADOS_BASE.length - 1);
+        } else if (idxHist > removedIndex) {
+          item.estado = idxHist - 1;
+        }
+      });
+    }
+  });
+
+  d.estados.splice(removedIndex, 1);
+  d.ordenEstados = d.ordenEstados.filter(item => item !== id);
+  guardar(d);
+  return { ok: true, eliminado, sitiosReubicados };
+};
+
 export const revertirVisitaFallida = (id, rol, { motivo = '', ahora = Date.now() } = {}) => {
   const d = datos();
   const sitio = d.sitios.find(item => item.id === id);

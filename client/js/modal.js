@@ -298,3 +298,57 @@ export async function abrirModalArchivos({ sitio }) {
     soloLectura: true,
   });
 }
+
+export async function abrirModalEditarEstado({ estado, fases, roles, etapasPosicion, despuesDeActual }) {
+  const campos = [
+    {
+      nombre: 'nombre',
+      etiqueta: 'Nombre del estado',
+      tipo: 'text',
+      valor: estado.nombre ?? '',
+      requerido: true,
+      maxLength: 64,
+    },
+    {
+      nombre: 'fase',
+      etiqueta: 'Fase de agrupación',
+      tipo: 'select',
+      valor: estado.fase ?? '',
+      opciones: fases.map(f => ({ valor: f.id, etiqueta: f.etiqueta })),
+      requerido: true,
+    },
+    {
+      nombre: 'despuesDe',
+      etiqueta: 'Ubicar después de',
+      tipo: 'select',
+      valor: despuesDeActual ?? '',
+      opciones: etapasPosicion.map(e => ({
+        valor: e.id,
+        etiqueta: `${String(e.posicion).padStart(2, '0')} · ${e.nombre}`,
+      })),
+      requerido: true,
+    },
+    {
+      nombre: 'responsableRol',
+      etiqueta: 'Rol responsable de avanzar',
+      tipo: 'select',
+      valor: estado.responsableRol ?? '',
+      opciones: Object.entries(roles).map(([valor, etiqueta]) => ({ valor, etiqueta })),
+      requerido: true,
+    },
+    {
+      nombre: 'subtitulo',
+      etiqueta: 'Descripción corta / subtítulo (opcional)',
+      tipo: 'text',
+      valor: estado.subtitulo ?? '',
+      placeholder: 'Texto breve que aparecerá bajo la etapa',
+      maxLength: 120,
+    },
+  ];
+  return montarDialogo({
+    titulo: `Editar etapa «${estado.nombre}»`,
+    subtitulo: 'Los cambios se reflejan inmediatamente en el flujo, filtros y responsables activos.',
+    cuerpoHtml: campos.map(renderCampoHtml).join(''),
+    textoConfirmar: 'Guardar cambios',
+  });
+}

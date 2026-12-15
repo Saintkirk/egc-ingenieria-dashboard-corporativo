@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ACCIONES, ESTADOS, ESTADOS_BASE, listarEstados, listarSitios, contarPorEstado,
-  crearEstadoPersonalizado, accionSiguiente, accionesAlternativas, motivoBloqueo, aplicarAccion,
+  crearEstadoPersonalizado,
+  editarEstadoPersonalizado,
+  eliminarEstadoPersonalizado, accionSiguiente, accionesAlternativas, motivoBloqueo, aplicarAccion,
   registrarEvidencia, revisarInforme, reiniciarDemo, hidratarDesdeApi,
   buscarExistente, registrarSitio, calcularAtrasoSitio,
   coordenadasPorComuna, resolverCoordenadas,
@@ -354,5 +356,47 @@ describe('estados operativos configurables', () => {
     expect(esVisitaFallida(revertido.sitio)).toBe(false);
     expect(revertido.sitio.historial.at(-1).texto).toContain('revirtió la visita fallida');
     expect(aplicarAccion('0412', 'visita', 'terreno').ok).toBe(true);
+  });
+
+  it('permite editar y eliminar estados personalizados protegiendo los 15 canónicos y reubicando sitios', () => {
+    const c1 = crearEstadoPersonalizado({ nombre: 'Validación HSE', fase: 'terreno', despuesDe: 0, responsableRol: 'terreno', subtitulo: 'Checklist previo' }, 'jefe');
+    const c2 = crearEstadoPersonalizado({ nombre: 'VoBo Municipal', fase: 'revision', despuesDe: 6, responsableRol: 'revisor', subtitulo: 'Permiso comunal' }, 'jefe');
+    expect(c1.ok && c2.ok).toBe(true);
+
+    // Avanzamos un sitio (0420 en estado 0) a c1
+    const paso = aplicarAccion('0420', 'programar', 'jefe');
+    expect(paso.ok).toBe(true);
+    expect(paso.sitio.estado).toBe(c1.estado.index);
+
+    // Editar c1: cambiar nombre, responsable y mover después de base-1
+    expect(editarEstadoPersonalizado('base-0', { nombre: 'Hack' }, 'jefe')).toMatchObject({ ok: false });
+    expect(editarEstadoPersonalizado(c1.estado.id, { nombre: 'Permiso HSE' }, 'revisor')).toMatchObject({ ok: false });
+    const editado = editarEstadoPersonalizado(c1.estado.id, {
+      nombre: 'Permiso HSE',
+      fase: 'planificacion',
+      responsableRol: 'jefe',
+      despuesDe: 'base-1',
+      subtitulo: 'Checklist actualizado',
+    }, 'jefe');
+    expect(editado.ok).toBe(true);
+    expect(editado.estado).toMatchObject({ nombre: 'Permiso HSE', fase: 'planificacion', responsableRol: 'jefe', subtitulo: 'Checklist actualizado' });
+    // El sitio 0420 en esa etapa actualiza su responsable
+    expect(listarSitios().find(s => s.id === '0420').responsable).toBe('Jefe de área');
+
+    // No permite eliminar estado canónico ni desde otro rol
+    expect(eliminarEstadoPersonalizado('base-2', 'jefe')).toMatchObject({ ok: false });
+    expect(eliminarEstadoPersonalizado(c1.estado.id, 'terreno')).toMatchObject({ ok: false });
+
+    // Eliminar c1 debe reubicar al sitio 0420 en su etapa base y reindexar c2 sin romperse
+    const borrado = eliminarEstadoPersonalizado(c1.estado.id, 'jefe');
+    expect(borrado.ok).toBe(true);
+    expect(borrado.sitiosReubicados).toContain('0420');
+    expect(listarEstados().some(e => e.id === c1.estado.id)).toBe(false);
+    const c2Actual = listarEstados().find(e => e.id === c2.estado.id);
+    expect(c2Actual).toBeTruthy();
+    expect(c2Actual.index).toBe(15);
+    const sitioReubicado = listarSitios().find(s => s.id === '0420');
+    expect(sitioReubicado.estado).toBeLessThan(15);
+    expect(sitioReubicado.historial.at(-1).texto).toContain('eliminó la etapa «Permiso HSE»');
   });
 });
