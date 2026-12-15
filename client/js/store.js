@@ -48,7 +48,75 @@ const catalogoPorIndice = [...ESTADOS_BASE];
 // Identidades por defecto de la demo (datos antiguos y semillas). La propiedad de cada sitio
 // se decide con el usuario de la sesión: ver esSitioDe en shared/demo-users.ts.
 export const ACTORES = { terreno: 'Equipo A', dibujante: 'Dibujante 2' };
+export const EQUIPOS_TERRENO = ['Equipo A', 'Equipo B'];
+export const CLAVE_EQUIPO_TERRENO = 'egc-demo-equipo-terreno';
 export { DIBUJANTES, EQUIPOS };
+
+export const COMUNAS_COORDENADAS = {
+  'Puente Alto · Metropolitana': [-33.6117, -70.5758, 680],
+  'Santiago · Metropolitana': [-33.4489, -70.6693, 570],
+  'Maipú · Metropolitana': [-33.5104, -70.7528, 486],
+  'Quilicura · Metropolitana': [-33.3662, -70.7351, 612],
+  'La Granja · Metropolitana': [-33.5319, -70.6287, 570],
+  'Las Condes · Metropolitana': [-33.4167, -70.5833, 745],
+  'Providencia · Metropolitana': [-33.4314, -70.6093, 610],
+  'Valparaíso · Valparaíso': [-33.0458, -71.6197, 118],
+  'Viña del Mar · Valparaíso': [-33.0245, -71.5518, 22],
+  'Calama · Antofagasta': [-22.4544, -68.9294, 2260],
+  'Antofagasta · Antofagasta': [-23.6509, -70.3975, 40],
+  'La Serena · Coquimbo': [-29.9027, -71.2519, 28],
+  "Rancagua · O'Higgins": [-34.1708, -70.7444, 517],
+  'Concepción · Biobío': [-36.8201, -73.0444, 15],
+  'Temuco · La Araucanía': [-38.7359, -72.5904, 114],
+  'Puerto Montt · Los Lagos': [-41.4693, -72.9424, 14],
+};
+
+const normalizarBusqueda = valor => String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+export function coordenadasPorComuna(comuna) {
+  const buscado = normalizarBusqueda(comuna);
+  if (!buscado) return null;
+  for (const [clave, coords] of Object.entries(COMUNAS_COORDENADAS)) {
+    const [nombreComuna] = clave.split('·');
+    if (normalizarBusqueda(clave) === buscado || buscado.includes(normalizarBusqueda(nombreComuna))) {
+      return { latitud: coords[0], longitud: coords[1], elevacion: coords[2] };
+    }
+  }
+  return null;
+}
+
+export function resolverCoordenadas({ comuna, latitud, longitud, elevacion } = {}) {
+  const lat = Number(latitud);
+  const lng = Number(longitud);
+  const base = coordenadasPorComuna(comuna) ?? { latitud: -33.4489, longitud: -70.6693, elevacion: 570 };
+  const latValida = Number.isFinite(lat) && lat !== 0 && lat >= -90 && lat <= 90;
+  const lngValida = Number.isFinite(lng) && lng !== 0 && lng >= -180 && lng <= 180;
+  const elev = Number(elevacion);
+  return {
+    latitud: latValida ? Number(lat.toFixed(5)) : base.latitud,
+    longitud: lngValida ? Number(lng.toFixed(5)) : base.longitud,
+    elevacion: Number.isFinite(elev) && elev >= 0 ? Math.round(elev) : base.elevacion,
+  };
+}
+
+let equipoTerrenoMemoria = 'Equipo A';
+export function obtenerEquipoTerrenoActivo() {
+  try {
+    const guardado = localStorage.getItem(CLAVE_EQUIPO_TERRENO);
+    if (EQUIPOS_TERRENO.includes(guardado)) {
+      equipoTerrenoMemoria = guardado;
+      return guardado;
+    }
+  } catch { /* respaldo en memoria */ }
+  return equipoTerrenoMemoria;
+}
+
+export function fijarEquipoTerrenoActivo(equipo) {
+  if (!EQUIPOS_TERRENO.includes(equipo)) return obtenerEquipoTerrenoActivo();
+  equipoTerrenoMemoria = equipo;
+  try { localStorage.setItem(CLAVE_EQUIPO_TERRENO, equipo); } catch { /* respaldo en memoria */ }
+  return equipo;
+}
 export const REQUISITOS = [
   { id: 'fotografias', etiqueta: 'Fotografías de terreno' }, { id: 'croquis', etiqueta: 'Croquis de terreno' },
   { id: 'informe', etiqueta: 'Informe de visita (Excel)' }, { id: 'dibujante', etiqueta: 'Dibujante asignado' },
@@ -84,6 +152,13 @@ const textoHistorial = (estado, s) => ['Jefe registró la asignación', 'Jefe pr
 const indicePorId = (d, id) => catalogoPorIndice.findIndex(estado => estado.id === id);
 const esPersonalizado = estado => Boolean(estado?.personalizado || String(estado?.id).startsWith('custom-'));
 const customStates = d => (Array.isArray(d?.estados) ? d.estados : []).filter(esPersonalizado);
+const canonTexto = valor => String(valor ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+export const normalizarCliente = valor => {
+  const clave = canonTexto(valor);
+  if (clave === 'ENTEL') return 'Entel';
+  if (clave === 'WOM') return 'WOM';
+  return String(valor ?? '').trim();
+};
 
 // Plazo = visita realizada + 7 días (proyectado desde la programada mientras no hay visita).
 // El atraso se calcula, no se guarda a mano: ver isOverdue en shared/workflow.ts.
@@ -105,6 +180,7 @@ function normalizarDatos(d) {
     if (estado.responsableRol === 'contratista') estado.responsableRol = 'terreno';
   });
   datos.sitios.forEach(sitio => {
+    if (typeof sitio.cliente === 'string' && sitio.cliente.trim()) sitio.cliente = normalizarCliente(sitio.cliente);
     if (sitio.equipo === 'Contratista 1') sitio.equipo = ACTORES.terreno;
     if (sitio.responsable === 'Contratista 1') sitio.responsable = sitio.equipo || ACTORES.terreno;
     (Array.isArray(sitio.historial) ? sitio.historial : []).forEach(item => {
@@ -133,7 +209,16 @@ function normalizarDatos(d) {
     if (Number(sitio.estado) === 10 && sitio.responsable === 'Cliente') sitio.responsable = 'Revisor';
     calcularPlazoYAtraso(sitio);
   });
-  datos.estados = [...ESTADOS_BASE, ...personalizados];
+  const guardadosPorId = new Map((Array.isArray(datos.estados) ? datos.estados : []).map(e => [e.id, e]));
+  const baseNormalizados = ESTADOS_BASE.map(base => {
+    const guardado = guardadosPorId.get(base.id);
+    if (!guardado) return { ...base };
+    const nombre = typeof guardado.nombre === 'string' && guardado.nombre.trim() ? guardado.nombre.trim().slice(0, 64) : base.nombre;
+    const fase = FASES_ESTADO.some(f => f.id === guardado.fase) ? guardado.fase : base.fase;
+    const subtitulo = typeof guardado.subtitulo === 'string' ? guardado.subtitulo.trim().slice(0, 120) : base.subtitulo;
+    return { ...base, nombre, fase, subtitulo };
+  });
+  datos.estados = [...baseNormalizados, ...personalizados];
   const ids = datos.estados.map(estado => estado.id);
   const ordenGuardado = Array.isArray(datos.ordenEstados) ? datos.ordenEstados : [];
   const orden = ordenGuardado.filter((id, index) => ids.includes(id) && ordenGuardado.indexOf(id) === index);
@@ -148,19 +233,88 @@ function sincronizarCatalogo(d) {
   ESTADOS.splice(0, ESTADOS.length, ...estados.map(estado => estado.nombre));
 }
 
-const KPI_BASE = [3, 2, 1, 2, 4, 1, 2, 1, 2, 5, 1, 2, 6, 0, 0];
+export const ESTADOS_SIN_ATRASO = new Set([9, 11, 12, 13, 14]);
+export const VENTANA_REVERSION_FALLIDA_MS = 60 * 60 * 1000;
+
+export const esVisitaFallida = sitio => Boolean(
+  Number(sitio?.estado) === 14
+  || sitio?.motivoVisitaFallida
+  || sitio?.facturacion?.tipo === 'visita_fallida'
+);
+
+export function tiempoRestanteReversionFallida(sitio, ahora = Date.now()) {
+  if (Number(sitio?.estado) !== 14) return 0;
+  const registradaEn = Number(sitio?.visitaFallidaRegistradaEn);
+  if (!Number.isFinite(registradaEn) || registradaEn <= 0) return 0;
+  const restante = (registradaEn + VENTANA_REVERSION_FALLIDA_MS) - ahora;
+  return restante > 0 ? restante : 0;
+}
+
+export function puedeRevertirVisitaFallida(actor, sitio, ahora = Date.now()) {
+  const usuario = resolverActorConEquipo(actor);
+  if (!usuario || !['terreno', 'jefe'].includes(usuario.rol)) return false;
+  if (!sitio || !esPropio(actor, sitio)) return false;
+  return tiempoRestanteReversionFallida(sitio, ahora) > 0;
+}
+
+function parsearPlazoLocal(valor) {
+  const texto = String(valor ?? '').trim();
+  if (!texto) return null;
+  let year; let month; let day;
+  const iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dmy = texto.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (iso) [, year, month, day] = iso.map(Number);
+  else if (dmy) [, day, month, year] = dmy.map(Number);
+  else return null;
+  const fecha = new Date(year, month - 1, day);
+  if (fecha.getFullYear() !== year || fecha.getMonth() !== month - 1 || fecha.getDate() !== day) return null;
+  return fecha;
+}
+
+export function calcularAtrasoSitio(sitio, referencia = new Date()) {
+  const estadoBase = Number.isInteger(sitio?.estadoBase)
+    ? sitio.estadoBase
+    : Number(sitio?.estado) < ESTADOS_BASE.length ? Number(sitio.estado) : null;
+  if (estadoBase !== null && ESTADOS_SIN_ATRASO.has(estadoBase)) return false;
+  const fechaPlazo = parsearPlazoLocal(sitio?.plazo);
+  if (!fechaPlazo) return Boolean(sitio?.atraso);
+  const hoyLocal = new Date(referencia.getFullYear(), referencia.getMonth(), referencia.getDate());
+  return fechaPlazo < hoyLocal;
+}
+
+function fechaRelativa(dias, referencia = new Date()) {
+  const fecha = new Date(referencia.getFullYear(), referencia.getMonth(), referencia.getDate() + dias);
+  const yyyy = String(fecha.getFullYear()).padStart(4, '0');
+  const mm = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dd = String(fecha.getDate()).padStart(2, '0');
+  return { iso: `${yyyy}-${mm}-${dd}`, dmy: `${dd}-${mm}-${yyyy}` };
+}
 const conHistorial = s => { s.historial = Array.from({ length: s.estado + 1 }, (_, i) => ({ fecha: FECHAS_SEMILLA[i], texto: textoHistorial(i, s), estado: i })); return s; };
-const crearSemilla = () => {
+const crearSemilla = (referencia = new Date()) => {
+  const v0412 = fechaRelativa(-10, referencia);
+  const v0388 = fechaRelativa(-9, referencia);
+  const v0431 = fechaRelativa(-2, referencia);
+  const v0377 = fechaRelativa(-10, referencia);
+  const v0420 = fechaRelativa(2, referencia);
   const sitios = [
-    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: '28-11-2026', estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, atraso: false },
-    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: '25-11-2026', estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, atraso: true },
-    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: '30-11-2026', estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: false },
-    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: '24-11-2026', estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, atraso: true },
-    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: '02-12-2026', estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false }
+    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: v0412.dmy, estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 480000, montoFacturar: 480000, atraso: true },
+    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: v0388.dmy, estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, montoAdjudicado: 520000, montoFacturar: 520000, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, atraso: true },
+    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: v0431.dmy, estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, montoAdjudicado: 360000, montoFacturar: 360000, evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: false },
+    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: v0377.dmy, estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 290000, montoFacturar: 290000, atraso: true },
+    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: v0420.dmy, estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, montoAdjudicado: 240000, montoFacturar: 240000, atraso: false }
   ].map(conHistorial);
   const valle = sitios.find(s => s.id === '0431'); valle.historial.splice(4, 0, { fecha: '21-11', texto: 'Revisor aprobó el informe', estado: null });
-  const geodata = { '0412': [-33.0458, -71.6197, 118, '2026-11-28'], '0388': [-33.3662, -70.7351, 612, '2026-11-27'], '0431': [-33.5104, -70.7528, 486, '2026-11-30'], '0377': [-22.4544, -68.9294, 2260, '2026-11-26'], '0420': [-33.5319, -70.6287, 570, '2026-12-02'] };
-  sitios.forEach(s => { const [latitud, longitud, elevacion, visitaProgramada] = geodata[s.id] ?? []; Object.assign(s, { latitud, longitud, elevacion, visitaProgramada }); });
+  const geodata = {
+    '0412': [-33.0458, -71.6197, 118, v0412.iso, null],
+    '0388': [-33.3662, -70.7351, 612, v0388.iso, v0388.iso],
+    '0431': [-33.5104, -70.7528, 486, v0431.iso, v0431.iso],
+    '0377': [-22.4544, -68.9294, 2260, v0377.iso, v0377.iso],
+    '0420': [-33.5319, -70.6287, 570, v0420.iso, null],
+  };
+  sitios.forEach(s => {
+    const [latitud, longitud, elevacion, visitaProgramada, visitaRealizada] = geodata[s.id] ?? [];
+    Object.assign(s, { latitud, longitud, elevacion, visitaProgramada, visitaRealizada });
+  });
   return normalizarDatos({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) });
 };
 
@@ -287,6 +441,7 @@ export const editarSitio = (id, entrada = {}, actor = 'jefe') => {
   if (bloqueado) return { ok: false, error: `${CAMPOS_EDITABLES[bloqueado]} solo se puede cambiar antes de registrar la visita.` };
   const detalle = cambios.map(campo => `${CAMPOS_EDITABLES[campo].toLowerCase()}: ${textoValor(campo, sitio[campo])} → ${textoValor(campo, propuesta[campo])}`).join('; ');
   cambios.forEach(campo => { sitio[campo] = propuesta[campo]; });
+  if (cambios.includes('montoFacturar')) sitio.montoAdjudicado = propuesta.montoFacturar;
   if (cambios.includes('equipo') && Number(sitio.estado) === 1) sitio.responsable = sitio.equipo;
   sitio.historial.push({ fecha: hoy(), texto: `Jefe editó el sitio (${detalle})`, estado: null });
   guardar(d);
@@ -317,7 +472,12 @@ export const persistirRevision = async (id, resultado, comentario, destino) => {
 export const reiniciarDemo = () => {
   memoria = null;
   apiActiva = false;
-  try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+  equipoTerrenoMemoria = 'Equipo A';
+  try {
+    localStorage.removeItem(CLAVE);
+    localStorage.removeItem(CLAVE_EQUIPO_TERRENO);
+    localStorage.removeItem('egc-notif-leidas');
+  } catch { /* sin almacenamiento */ }
   sincronizarCatalogo(crearSemilla());
 };
 
@@ -340,7 +500,14 @@ export const listarSitios = () => datos().sitios;
 export const obtenerSitio = id => listarSitios().find(s => s.id === id) ?? null;
 export const buscarExistente = identidad => {
   const key = typeof identidad === 'string' ? { id: identidad } : identidad;
-  const s = listarSitios().find(item => key.id ? item.id === key.id : item.cliente === key.cliente && item.nemonico === key.nemonico && item.alternativa === key.alternativa && Number(item.intento) === Number(key.intento));
+  const s = listarSitios().find(item => (
+    key.id
+      ? canonTexto(item.id) === canonTexto(key.id)
+      : canonTexto(item.cliente) === canonTexto(key.cliente)
+        && canonTexto(item.nemonico) === canonTexto(key.nemonico)
+        && canonTexto(item.alternativa) === canonTexto(key.alternativa)
+        && Number(item.intento) === Number(key.intento)
+  ));
   if (s) return { nombre: s.nombre, estado: ESTADOS[s.estado], id: s.id };
   const fuera = typeof identidad === 'string' ? SITIOS_FUERA_DE_VISTA[identidad] : null;
   return fuera ? { nombre: fuera.nombre, estado: ESTADOS[fuera.estado] } : null;
@@ -350,18 +517,22 @@ const plazoLegible = fecha => { const [yyyy, mm, dd] = String(fecha || '').split
 export const montoValido = valor => valor === null || valor === undefined || valor === '' || (Number.isInteger(Number(valor)) && Number(valor) > 0);
 export const formatearMonto = valor => Number(valor) > 0 ? `$${Number(valor).toLocaleString('es-CL')}` : 'Sin monto';
 
-export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo, montoFacturar = null }) => {
+export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo, montoFacturar = null, latitud, longitud, elevacion }) => {
   if (!EQUIPOS.includes(equipo)) throw new Error(`Equipo no válido: ${equipo}`);
   if (!montoValido(montoFacturar)) throw new Error(`Monto no válido: ${montoFacturar}`);
   const monto = montoFacturar === null || montoFacturar === '' ? null : Number(montoFacturar);
   const d = datos(); const fechaObjetivo = plazo || '2026-12-05';
-  const sitio = { id, nombre, cliente, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, montoFacturar: monto, evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: monto ? `Jefe registró la asignación con monto ${formatearMonto(monto)}` : 'Jefe registró la asignación', estado: 0 }] };
+  const clienteCanonico = normalizarCliente(cliente);
+  const nemonicoCanonico = canonTexto(nemonico);
+  const alternativaCanonica = canonTexto(alternativa);
+  const coords = resolverCoordenadas({ comuna, latitud, longitud, elevacion });
+  const sitio = { id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento: Number(intento), tipo, comuna, ...coords, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, montoFacturar: monto, ...(monto ? { montoAdjudicado: monto } : {}), evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: monto ? `Jefe registró la asignación con monto ${formatearMonto(monto)}` : 'Jefe registró la asignación', estado: 0 }] };
   d.sitios.push(sitio); guardar(d);
-  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo: fechaObjetivo, montoFacturar: monto }) });
+  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento, tipo, comuna, equipo, plazo: fechaObjetivo, montoFacturar: monto, ...coords }) });
   return sitio;
 };
-export const registrarEvidencia = (id, tipo, nombre, actor = 'jefe') => {
-  const usuario = resolverUsuario(actor);
+export const registrarEvidencia = (id, tipo, nombre, actor = 'jefe', extras = {}) => {
+  const usuario = resolverActorConEquipo(actor);
   if (!usuario) return { ok: false, error: 'Usuario de la sesión no reconocido.' };
   const rol = usuario.rol;
   const permitidos = ['fotografias', 'croquis', 'informe', 'plano', 'fotomontaje'];
@@ -379,10 +550,16 @@ export const registrarEvidencia = (id, tipo, nombre, actor = 'jefe') => {
     : tipo === 'fotomontaje' ? ['jefe', 'revisor'].includes(rol)
       : ['jefe', 'terreno'].includes(rol);
   if (!rolAutorizado || !asignado || !enEtapa) return { ok: false, error: 'Tu rol no puede registrar esta evidencia en el estado actual o el sitio no está asignado a ti.' };
+  const nombreSeguro = String(nombre || '').trim() || `${tipo}-${id}-v1`;
+  const urlSegura = String(extras?.url || '').trim() || `demo://egc/${id}/${tipo}/v1`;
+  const notaSegura = String(extras?.nota || '').trim();
   s.evidencias = { ...(s.evidencias ?? {}), [tipo]: true };
-  s.archivos = [...(s.archivos ?? []).filter(a => a.tipo !== tipo), { tipo, nombre: nombre || `${tipo}-${id}-v1`, url: `demo://egc/${id}/${tipo}/v1`, registradoPor: usuario.nombre }];
+  s.archivos = [
+    ...(s.archivos ?? []).filter(a => a.tipo !== tipo),
+    { tipo, nombre: nombreSeguro, url: urlSegura, ...(notaSegura ? { nota: notaSegura } : {}), registradoPor: usuario.nombre },
+  ];
   guardar(d);
-  if (apiActiva && !customStates(d).length) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombre || `${tipo}-${id}-v1`, role: rol, user: usuario.id }) });
+  if (apiActiva && !customStates(d).length) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombreSeguro, url: urlSegura, role: rol, user: usuario.id }) });
   return { ok: true, sitio: s };
 };
 
@@ -428,8 +605,16 @@ export const accionesAlternativas = (rol, sitio) => {
     ['anular', 'anular_programado', 'visita_fallida', 'visita_fallida_visitado'].includes(accion.id));
 };
 
-// actor: el usuario de la sesión, su id o, por compatibilidad, un rol (usa el usuario por defecto del rol).
-export const esPropio = (actor, sitio) => esSitioDe(actor, sitio);
+// Resuelve actor (usuario, id o rol). Si solo llega 'terreno', respeta el equipo activo del selector.
+const resolverActorConEquipo = actor => {
+  if (actor === 'terreno') {
+    return resolverUsuario(obtenerEquipoTerrenoActivo() === 'Equipo B' ? 'terreno-b' : 'terreno-a');
+  }
+  return resolverUsuario(actor);
+};
+
+// actor: el usuario de la sesión, su id o, por compatibilidad, un rol.
+export const esPropio = (actor, sitio) => esSitioDe(resolverActorConEquipo(actor), sitio);
 const requisitosPorAccion = { informe: ['fotografias', 'croquis', 'informe'], dibujante: ['fotografias', 'croquis', 'informe'], plano: ['dibujante'], enviar_revision: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano'], enviar_revision_directa: ['fotografias', 'croquis', 'informe'], entregar: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano', 'revision', 'fotomontaje'], facturar: ['revision'] };
 export const requisitosSitio = sitio => {
   const e = sitio.evidencias ?? {};
@@ -442,7 +627,7 @@ export const requisitosSitio = sitio => {
 };
 export const requisitosFaltantes = (sitio, ids = Object.keys(requisitosSitio(sitio))) => { const c = requisitosSitio(sitio); return REQUISITOS.filter(r => ids.includes(r.id) && !c[r.id]).map(r => r.etiqueta); };
 export const motivoBloqueo = (actor, sitio, accion) => {
-  const usuario = resolverUsuario(actor);
+  const usuario = resolverActorConEquipo(actor);
   const rol = usuario?.rol;
   if (!accion?.roles?.includes(rol)) return 'Tu rol no puede ejecutar esta acción.';
   if (accion.desde !== sitio.estado) return `La acción requiere el estado «${estadoNombre(accion.desde)}».`;
@@ -475,7 +660,7 @@ const fijarEstadoDestino = (d, sitio, target, remainingPath = []) => {
 };
 
 export const aplicarAccion = (id, accionId, actor, detalles = {}) => {
-  const usuario = resolverUsuario(actor);
+  const usuario = resolverActorConEquipo(actor);
   if (!usuario) return { ok: false, error: 'Usuario de la sesión no reconocido.' };
   const rol = usuario.rol;
   const d = datos(); const sitio = d.sitios.find(s => s.id === id);
@@ -532,9 +717,36 @@ export const aplicarAccion = (id, accionId, actor, detalles = {}) => {
   if (accion.id === 'aprobar_cliente') delete sitio.observacion;
   if (accion.id === 'derivar_observacion_cliente') sitio.observacionDestino = detalles.destino;
   if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; sitio.revision = null; }
-  if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id)) sitio.motivoVisitaFallida = motivo;
+  if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id)) {
+    sitio.motivoVisitaFallida = motivo;
+    sitio.visitaFallidaRegistradaEn = Number.isFinite(Number(detalles.ahora)) ? Number(detalles.ahora) : Date.now();
+    sitio.estadoPrevioFallida = accion.desde;
+  }
   if (['anular', 'anular_programado'].includes(accion.id)) sitio.motivoAnulacion = motivo;
-  if (requiereMonto) sitio.facturacion = { monto: sitio.montoFacturar, moneda: 'CLP' };
+  if (accion.id === 'entregar') {
+    const canal = detalles.canalEntrega === 'correo' ? 'correo' : 'plataforma';
+    sitio.entregaNumero = (Number(sitio.entregaNumero) || 0) + 1;
+    sitio.canalEntrega = canal;
+  }
+  if (accion.id === 'visita' && detalles.validacionRf) {
+    const rf = detalles.validacionRf;
+    sitio.validacionRf = {
+      factibilidad: String(rf.factibilidad || '').trim(),
+      tecnologia: String(rf.tecnologia || '').trim(),
+      orientacion: String(rf.orientacion || '').trim(),
+      ...(String(rf.observacion || '').trim() ? { observacion: String(rf.observacion).trim() } : {}),
+      fecha: hoy(),
+    };
+  }
+  if (requiereMonto) {
+    sitio.facturacion = {
+      monto: sitio.montoFacturar,
+      moneda: 'CLP',
+      tipo: accion.id === 'facturar_fallida' ? 'visita_fallida' : 'normal',
+    };
+    delete sitio.visitaFallidaRegistradaEn;
+    delete sitio.estadoPrevioFallida;
+  }
 
   const destinoBase = Number.isInteger(accion.estadoFinal) ? accion.estadoFinal : accion.hacia;
   const path = accion.workflowPath;
@@ -554,7 +766,12 @@ export const aplicarAccion = (id, accionId, actor, detalles = {}) => {
     sitio.responsable = responsableTras(sitio.estado, sitio);
   }
   if (accion.id === 'informe') { delete sitio.observacion; sitio.revision = null; }
-  registrarEstadoActual(sitio, verboHistorial(accion, usuario, sitio));
+  const textoEvento = accion.id === 'visita' && sitio.validacionRf
+    ? `${verboHistorial(accion, usuario, sitio)} · RF ${sitio.validacionRf.factibilidad} (${sitio.validacionRf.tecnologia})`
+    : accion.id === 'entregar'
+      ? `${verboHistorial(accion, usuario, sitio)} #${sitio.entregaNumero} por ${sitio.canalEntrega === 'correo' ? 'correo' : 'plataforma'}`
+      : verboHistorial(accion, usuario, sitio);
+  registrarEstadoActual(sitio, textoEvento);
   guardar(d);
   const soloLocal = Boolean(path?.length > 1 || customStates(d).length);
   if (apiActiva && !soloLocal) void persistirAccion(id, accionId, usuario, detalles);
@@ -594,15 +811,17 @@ export const revisarInforme = (id, resultado, comentario = '', destino = 'terren
   if (faltantes.length) return { ok: false, error: `No se puede revisar: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` };
   if (sitio.revision?.resultado === 'aprobado') return { ok: false, error: `El informe ya fue aprobado el ${sitio.revision.fecha}.` };
   if (resultado === 'aprobar') {
-    sitio.revision = { resultado: 'aprobado', fecha: hoy() };
-    aplicarResultadoRevision(d, sitio, 8, 'Revisor aprobó internamente', 'Jefe de área');
+    sitio.rondaRevision = (Number(sitio.rondaRevision) || 0) + 1;
+    sitio.revision = { resultado: 'aprobado', fecha: hoy(), ronda: sitio.rondaRevision };
+    aplicarResultadoRevision(d, sitio, 8, `Revisor aprobó internamente (ronda #${sitio.rondaRevision})`, 'Jefe de área');
     return { ok: true, sitio, desde: ESTADOS[6], hacia: estadoNombre(sitio.estado) };
   }
-  sitio.revision = { resultado: 'observado', fecha: hoy() };
+  sitio.rondaRevision = (Number(sitio.rondaRevision) || 0) + 1;
+  sitio.revision = { resultado: 'observado', fecha: hoy(), ronda: sitio.rondaRevision };
   sitio.observacion = comentarioSeguro;
   sitio.observacionDestino = destino;
   const responsable = sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.observacionDestino === 'revisor' ? 'Revisor' : sitio.equipo;
-  aplicarResultadoRevision(d, sitio, 7, 'Revisor registró correcciones', responsable);
+  aplicarResultadoRevision(d, sitio, 7, `Revisor registró correcciones (ronda #${sitio.rondaRevision})`, responsable);
   return { ok: true, sitio, desde: ESTADOS[6], hacia: estadoNombre(sitio.estado) };
 };
 
@@ -633,6 +852,142 @@ export const crearEstadoPersonalizado = (entrada, rol = 'jefe') => {
   guardar(d);
   const estado = listarEstados().find(item => item.id === id);
   return { ok: true, estado };
+};
+
+export const editarEstadoPersonalizado = (id, cambios, rol = 'jefe') => {
+  if (rol !== 'jefe') return { ok: false, error: 'Solo el Jefe de área puede editar estados.' };
+  const d = datos();
+  const idx = d.estados.findIndex(item => item.id === id);
+  if (idx < 0) return { ok: false, error: 'El estado indicado no existe.' };
+  const personalizado = esPersonalizado(d.estados[idx]);
+
+  const nombre = String(cambios?.nombre ?? d.estados[idx].nombre).trim();
+  const fase = String(cambios?.fase ?? d.estados[idx].fase);
+  const responsableRol = personalizado
+    ? String(cambios?.responsableRol ?? d.estados[idx].responsableRol)
+    : d.estados[idx].responsableRol;
+  const subtitulo = String(cambios?.subtitulo ?? d.estados[idx].subtitulo ?? '').trim();
+
+  if (!nombre) return { ok: false, error: 'Escribe el nombre del estado.' };
+  if (nombre.length > 64) return { ok: false, error: 'El nombre no puede superar los 64 caracteres.' };
+  if (listarEstados().some(estado => estado.id !== id && estado.nombre.trim().toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'))) {
+    return { ok: false, error: 'Ya existe otro estado con ese nombre.' };
+  }
+  if (!FASES_ESTADO.some(item => item.id === fase)) return { ok: false, error: 'Selecciona una fase válida.' };
+  if (personalizado && !Object.hasOwn(ROLES_ESTADO, responsableRol)) return { ok: false, error: 'Selecciona un rol responsable válido.' };
+  if (subtitulo.length > 120) return { ok: false, error: 'La descripción no puede superar los 120 caracteres.' };
+
+  let order = [...d.ordenEstados];
+  if (personalizado && cambios?.despuesDe !== undefined && String(cambios.despuesDe).trim() !== '') {
+    const entradaDespues = String(cambios.despuesDe).trim();
+    const destino = d.estados.find(e => e.id === entradaDespues) ?? (Number.isInteger(Number(entradaDespues)) ? catalogoPorIndice[Number(entradaDespues)] : null);
+    if (!destino || destino.id === id) return { ok: false, error: 'Selecciona una etapa válida para definir la posición.' };
+    if (destino.id === 'base-14') return { ok: false, error: 'Visita fallida es una etapa terminal; no se puede ubicar una etapa después.' };
+    order = order.filter(item => item !== id);
+    const pos = order.indexOf(destino.id);
+    order.splice(pos >= 0 ? pos + 1 : order.length, 0, id);
+  }
+
+  d.estados[idx] = personalizado
+    ? { ...d.estados[idx], nombre, fase, responsableRol, subtitulo, personalizado: true }
+    : { ...d.estados[idx], nombre, fase, subtitulo };
+  d.ordenEstados = order;
+  if (personalizado) {
+    d.sitios.forEach(sitio => {
+      if (Number(sitio.estado) === idx) {
+        sitio.responsable = ROLES_ESTADO[responsableRol];
+      }
+    });
+  }
+  guardar(d);
+  const estado = listarEstados().find(item => item.id === id);
+  return { ok: true, estado };
+};
+
+export const eliminarEstadoPersonalizado = (id, rol = 'jefe') => {
+  if (rol !== 'jefe') return { ok: false, error: 'Solo el Jefe de área puede eliminar estados.' };
+  const d = datos();
+  const removedIndex = d.estados.findIndex(item => item.id === id);
+  if (removedIndex < 0) return { ok: false, error: 'El estado indicado no existe.' };
+  if (!esPersonalizado(d.estados[removedIndex])) return { ok: false, error: 'Los 15 estados canónicos del flujo no se pueden eliminar.' };
+
+  const eliminado = { id, nombre: d.estados[removedIndex].nombre };
+  const sitiosReubicados = [];
+
+  d.sitios.forEach(sitio => {
+    if (Array.isArray(sitio.pendingStatePath)) {
+      sitio.pendingStatePath = sitio.pendingStatePath.filter(stepId => stepId !== id);
+    }
+    const estadoActual = Number(sitio.estado);
+    if (estadoActual === removedIndex) {
+      const destinoBase = Number.isInteger(sitio.estadoBase) && sitio.estadoBase >= 0 && sitio.estadoBase < ESTADOS_BASE.length
+        ? sitio.estadoBase
+        : 0;
+      sitio.estado = destinoBase;
+      delete sitio.estadoBase;
+      delete sitio.pendingStateBase;
+      delete sitio.pendingStatePath;
+      sitio.responsable = responsableTras(destinoBase, sitio);
+      sitio.atraso = calcularAtrasoSitio(sitio);
+      if (Array.isArray(sitio.historial)) {
+        sitio.historial.push({
+          fecha: hoy(),
+          texto: `Jefe eliminó la etapa «${eliminado.nombre}» y reubicó el sitio en «${ESTADOS_BASE[destinoBase].nombre}»`,
+          estado: destinoBase,
+        });
+      }
+      sitiosReubicados.push(sitio.id);
+    } else if (estadoActual > removedIndex) {
+      sitio.estado = estadoActual - 1;
+    }
+
+    if (Array.isArray(sitio.historial)) {
+      sitio.historial.forEach(item => {
+        const idxHist = Number(item.estado);
+        if (idxHist === removedIndex) {
+          item.estado = Number.isInteger(sitio.estadoBase)
+            ? sitio.estadoBase
+            : Math.min(Number(sitio.estado), ESTADOS_BASE.length - 1);
+        } else if (idxHist > removedIndex) {
+          item.estado = idxHist - 1;
+        }
+      });
+    }
+  });
+
+  d.estados.splice(removedIndex, 1);
+  d.ordenEstados = d.ordenEstados.filter(item => item !== id);
+  guardar(d);
+  return { ok: true, eliminado, sitiosReubicados };
+};
+
+export const revertirVisitaFallida = (id, actor, { motivo = '', ahora = Date.now() } = {}) => {
+  const usuario = resolverActorConEquipo(actor);
+  if (!usuario) return { ok: false, error: 'Usuario de la sesión no reconocido.' };
+  const rol = usuario.rol;
+  const d = datos();
+  const sitio = d.sitios.find(item => item.id === id);
+  if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
+  if (Number(sitio.estado) !== 14) return { ok: false, error: 'Solo se puede revertir un sitio que esté en estado «Visita fallida».' };
+  if (!['terreno', 'jefe'].includes(rol)) return { ok: false, error: 'Tu rol no puede revertir una visita fallida.' };
+  if (!esPropio(usuario, sitio)) return { ok: false, error: `El sitio pertenece a ${sitio.equipo}, no a tu equipo.` };
+  if (tiempoRestanteReversionFallida(sitio, ahora) <= 0) {
+    return { ok: false, error: 'El plazo hábil de 60 minutos para revertir la visita fallida ya expiró.' };
+  }
+  const estadoDestino = [1, 2].includes(Number(sitio.estadoPrevioFallida)) ? Number(sitio.estadoPrevioFallida) : 1;
+  const desdeNombre = estadoNombre(sitio.estado);
+  const motivoLimpio = String(motivo ?? '').trim();
+  sitio.estado = estadoDestino;
+  sitio.responsable = sitio.equipo;
+  delete sitio.motivoVisitaFallida;
+  delete sitio.visitaFallidaRegistradaEn;
+  delete sitio.estadoPrevioFallida;
+  registrarEstadoActual(
+    sitio,
+    `${quienEjecuta(usuario)} revirtió la visita fallida dentro del plazo de 1 hora${motivoLimpio ? ` (${motivoLimpio})` : ''}`,
+  );
+  guardar(d);
+  return { ok: true, sitio, desde: desdeNombre, hacia: estadoNombre(sitio.estado), remote: false };
 };
 
 export const contarPorEstado = () => {

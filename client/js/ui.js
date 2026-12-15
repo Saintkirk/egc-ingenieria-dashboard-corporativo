@@ -5,14 +5,16 @@ export const esc = texto => String(texto).replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 
-export const chip = (estado, { atraso = false } = {}) => {
+export const chip = (estado, { atraso = false, visitaFallida = false } = {}) => {
   if (!Number.isInteger(estado) || estado < 0 || estado >= ESTADOS.length) return '<span class="chip status-chip status-chip--invalid">Estado desconocido</span>';
   const meta = listarEstados().find(item => item.index === estado);
   if (!meta) return '<span class="chip status-chip status-chip--invalid">Estado desconocido</span>';
   const nombre = meta.nombre;
   const posicion = String(meta.posicion).padStart(2, '0');
   const atrasoHtml = atraso ? '<span class="status-chip__late">Atraso</span>' : '';
-  return `<span class="chip status-chip status-chip--phase-${meta.fase} s${Math.min(meta.posicion, 15)}${atraso ? ' status-chip--late' : ''}" data-estado="${estado}" aria-label="Estado ${posicion} de ${listarEstados().length}: ${esc(nombre)}${atraso ? ' · Con atraso' : ''}"><span class="status-chip__step" aria-hidden="true">${posicion}<span> / ${listarEstados().length}</span></span><span class="status-chip__name">${esc(nombre)}</span>${atrasoHtml}</span>`;
+  const fallidaExtra = Boolean(visitaFallida && Number(estado) !== 14);
+  const fallidaHtml = fallidaExtra ? '<span class="status-chip__failed">Visita fallida</span>' : '';
+  return `<span class="chip status-chip status-chip--phase-${meta.fase} s${Math.min(meta.posicion, 15)}${atraso ? ' status-chip--late' : ''}${fallidaExtra ? ' status-chip--failed-visit' : ''}" data-estado="${estado}" aria-label="Estado ${posicion} de ${listarEstados().length}: ${esc(nombre)}${fallidaExtra ? ' · Por visita fallida' : ''}${atraso ? ' · Con atraso' : ''}"><span class="status-chip__step" aria-hidden="true">${posicion}<span> / ${listarEstados().length}</span></span><span class="status-chip__name">${esc(nombre)}</span>${fallidaHtml}${atrasoHtml}</span>`;
 };
 
 export const checklistHtml = (sitio, titulo = 'Requisitos de avance') => {

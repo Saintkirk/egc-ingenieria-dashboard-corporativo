@@ -2,8 +2,10 @@ import {
   ESTADOS, listarSitios, obtenerSitio, obtenerEstado, accionSiguiente, motivoBloqueo,
   revisarInforme, persistirRevision, aplicarAccion, registrarEvidencia, requisitosFaltantes,
 } from './store.js';
-import { ROLES } from './roles.js';
+import { ROLES, urlPara } from './roles.js';
 import { avisoTransicion, avisoRechazo, checklistHtml, esc } from './ui.js';
+import { abrirModalEvidencia } from './modal.js';
+import { actualizarNotificaciones } from './notifications.js';
 
 const ESTADOS_EN_COLA = new Set([6, 7, 8, 9, 10]);
 const requiereDibujante = sitio => ['TSS Nuevo', 'Survey'].includes(sitio.tipo);
@@ -43,16 +45,17 @@ function accionFila(sitio) {
     : '<span class="waiting">Etapa a cargo de otro rol</span>';
 }
 
-function filasHtml(sitios) {
+function filasHtml(sitios, rol = 'revisor') {
   return sitios.map(sitio => {
     const estado = Number(sitio.estado);
     const meta = obtenerEstado(estado);
+    const detalleHref = esc(urlPara('detalle.html', rol, { sitio: sitio.id }));
     return `<tr data-sitio="${esc(sitio.id)}">
-      <td><b>${esc(sitio.id)}</b> · ${esc(sitio.nombre)}</td>
+      <td><a class="tracking-site-link" href="${detalleHref}"><b>${esc(sitio.id)}</b> · ${esc(sitio.nombre)}</a></td>
       <td class="hm">${esc(sitio.cliente)}</td>
       <td>${esc(resumenEntregables(sitio))}</td>
       <td>${esc(meta?.nombre ?? ESTADOS[estado] ?? 'Estado desconocido')}</td>
-      <td>${accionFila(sitio)}</td>
+      <td><div class="review-row-actions">${accionFila(sitio)}<a class="btn g review-detail-link" href="${detalleHref}">Ver detalle</a></div></td>
     </tr>`;
   }).join('');
 }
@@ -83,7 +86,15 @@ function controlesHtml(sitio) {
   if (estado === 8) {
     const siguiente = accionSiguiente(sitio);
     const bloqueo = motivoBloqueo('revisor', sitio, siguiente);
-    return `<p>La aprobación interna está registrada. Al confirmar la entrega, la respuesta del cliente quedará pendiente aquí.</p>${bloqueo ? `<p class="flow-blocked">No disponible: ${esc(bloqueo)}</p>` : ''}<button class="btn" type="button" data-review-workflow="entregar" ${bloqueo ? 'disabled' : ''}>Registrar entrega</button>${fmHtml}`;
+    return `<p>La aprobación interna está registrada. Selecciona el canal y confirma la entrega para esperar respuesta del cliente.</p>
+      <label class="text-sm mt-2" style="display:block">Canal de entrega
+        <select class="in" data-delivery-channel>
+          <option value="plataforma">Plataforma del cliente</option>
+          <option value="correo">Correo electrónico</option>
+        </select>
+      </label>
+      ${bloqueo ? `<p class="flow-blocked">No disponible: ${esc(bloqueo)}</p>` : ''}
+      <button class="btn mt-2" type="button" data-review-workflow="entregar" ${bloqueo ? 'disabled' : ''}>Registrar entrega</button>${fmHtml}`;
   }
   if (estado === 9) {
     return `<p>Registra la respuesta recibida del cliente. Si observa el expediente, incluye su comentario para poder derivarlo a corrección.</p>
@@ -125,7 +136,7 @@ export function initReviewFlow(rol = 'revisor') {
   });
   const renderQueue = () => {
     const sitios = candidates();
-    queue.innerHTML = sitios.length ? filasHtml(sitios) : '<tr><td colspan="5" class="waiting">No hay expedientes pendientes para el Revisor.</td></tr>';
+    queue.innerHTML = sitios.length ? filasHtml(sitios, rol) : '<tr><td colspan="5" class="waiting">No hay expedientes pendientes para el Revisor.</td></tr>';
     const reviewCount = document.querySelector('[data-review-count]');
     const followupCount = document.querySelector('[data-review-followup-count]');
     if (reviewCount) reviewCount.textContent = String(sitios.filter(sitio => Number(sitio.estado) === 6).length);
@@ -142,10 +153,12 @@ export function initReviewFlow(rol = 'revisor') {
     selectedId = sitio.id;
     heading.textContent = `Sitio ${sitio.id} · ${sitio.nombre}`;
     const meta = obtenerEstado(Number(sitio.estado));
-    summary.innerHTML = `<b>Estado:</b> ${esc(meta?.nombre ?? 'Personalizado')} · ${esc(sitio.cliente)} · ${esc(resumenEntregables(sitio))}${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio, 'Requisitos del expediente')}`;
+    const rondaInfo = sitio.rondaRevision ? ` · Ronda #${sitio.rondaRevision}` : '';
+    const entregaInfo = sitio.entregaNumero ? ` · Entrega #${sitio.entregaNumero} (${sitio.canalEntrega === 'correo' ? 'Correo' : 'Plataforma'})` : '';
+    summary.innerHTML = `<b>Estado:</b> ${esc(meta?.nombre ?? 'Personalizado')} · ${esc(sitio.cliente)} · ${esc(resumenEntregables(sitio))}${esc(rondaInfo)}${esc(entregaInfo)}${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio, 'Requisitos del expediente')}`;
     controls.innerHTML = controlesHtml(sitio);
   };
-  const refresh = () => { renderQueue(); renderPanel(); };
+  const refresh = () => { renderQueue(); renderPanel(); actualizarNotificaciones(rol); };
   const selectSite = id => {
     if (!obtenerSitio(id)) return;
     selectedId = id;
@@ -176,13 +189,16 @@ export function initReviewFlow(rol = 'revisor') {
   reviewCard.addEventListener('click', async event => {
     const fmButton = event.target.closest('[data-review-register-fm]');
     if (fmButton && selectedId) {
-      const result = registrarEvidencia(selectedId, 'fotomontaje', `fotomontaje-${selectedId}-v1`, rol);
+      const sitio = obtenerSitio(selectedId);
+      const carga = await abrirModalEvidencia({ tipo: 'fotomontaje', etiquetaTipo: 'Fotomontaje FM', sitio: sitio ?? { id: selectedId, nombre: selectedId, cliente: 'WOM', tipo: 'TSS Nuevo' } });
+      if (!carga) return;
+      const result = registrarEvidencia(selectedId, 'fotomontaje', carga.nombre, rol, { url: carga.url, nota: carga.nota });
       if (!result.ok) {
         setFeedback(result.error);
         avisoRechazo(result.error, ROLES[rol].etiqueta);
         return;
       }
-      setFeedback('Fotomontaje FM registrado en el expediente.');
+      setFeedback(`Fotomontaje FM (${carga.nombre}) registrado en el expediente.`);
       renderQueue();
       renderPanel();
       return;
@@ -216,6 +232,7 @@ export function initReviewFlow(rol = 'revisor') {
     if (workflowButton && selectedId) {
       const action = workflowButton.dataset.reviewWorkflow;
       const destination = controls.querySelector('[data-review-destination]')?.value;
+      const canalEntrega = controls.querySelector('[data-delivery-channel]')?.value;
       const comment = controls.querySelector('[data-client-comment]')?.value.trim() ?? '';
       if (action === 'observacion_cliente' && !comment) {
         const message = 'La observación del cliente requiere un comentario.';
@@ -223,7 +240,7 @@ export function initReviewFlow(rol = 'revisor') {
         avisoRechazo(message, ROLES[rol].etiqueta);
         return;
       }
-      runAction(selectedId, action, { destino: destination, comentario: comment });
+      runAction(selectedId, action, { destino: destination, comentario: comment, canalEntrega });
     }
   });
 

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "./db";
 import { billing, deliveries, fileTypes, reviews, siteFiles, siteHistory, sites, visitFailureTariffs, visitTypeRequirements, visits } from "../drizzle/schema";
-import { ESTADO_KEYS, ESTADO_LABELS, STATE_INDEX, VISIT_TYPES, isIsoDate, isOverdue, projectedDeadline, siteDeadline, stateKey, todayIso, type VisitType, type WorkflowAction, type WorkflowRole } from "../shared/workflow";
+import { ESTADO_KEYS, ESTADO_LABELS, STATE_INDEX, VISIT_TYPES, VISIT_TYPE_KEYS, isIsoDate, isOverdue, normalizeVisitType, projectedDeadline, siteDeadline, stateKey, todayIso, type VisitType, type VisitTypeKey, type WorkflowAction, type WorkflowRole } from "../shared/workflow";
 import { actionsFor, evaluateTransition, normalizeFiles } from "./workflow-service";
 import { DIBUJANTES, EQUIPOS, esSitioDe, resolverUsuario, type DemoUser } from "../shared/demo-users";
 
@@ -269,9 +269,157 @@ async function transition(code: string, action: string, user: DemoUser, comment 
   return { ok: true, sitio: await siteDto(db, (await siteByCode(db, code))!) };
 }
 
+const normalizeUpper = (value: unknown) => String(value ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+
+function isValidIsoDate(value: string): boolean {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const [, year, month, day] = match.map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
+export type ValidatedDemoSitePayload = {
+  id: string;
+  nombre: string;
+  cliente: "Entel" | "WOM";
+  nemonico: string;
+  alternativa: string;
+  intento: number;
+  tipo: VisitType;
+  comuna: string;
+  equipo: "Equipo A" | "Equipo B";
+  plazoIso: string;
+  plazoDisplay: string;
+  latitud: number;
+  longitud: number;
+  elevacion: number;
+  montoFacturar: number | null;
+};
+
+export function validateCreateDemoSitePayload(
+  body: Record<string, unknown> | null | undefined,
+): { ok: true; data: ValidatedDemoSitePayload } | { ok: false; error: string } {
+  const raw = body ?? {};
+  const id = String(raw.id ?? "").trim();
+  const nombre = String(raw.nombre ?? "").trim();
+  const clienteNorm = normalizeUpper(raw.cliente ?? "Entel");
+  if (!["ENTEL", "WOM"].includes(clienteNorm)) {
+    return { ok: false, error: "El cliente debe ser Entel o WOM." };
+  }
+  const cliente: "Entel" | "WOM" = clienteNorm === "ENTEL" ? "Entel" : "WOM";
+
+  const equipoNorm = normalizeUpper(raw.equipo ?? "Equipo A");
+  if (!["EQUIPO A", "EQUIPO B"].includes(equipoNorm)) {
+    return { ok: false, error: "El equipo debe ser Equipo A o Equipo B." };
+  }
+  const equipo: "Equipo A" | "Equipo B" = equipoNorm === "EQUIPO A" ? "Equipo A" : "Equipo B";
+
+  if (!/^\d{4}$/.test(id) || !nombre) {
+    return { ok: false, error: "Código de cuatro dígitos y nombre son obligatorios." };
+  }
+
+  const plazoIso = String(raw.plazo || "2026-12-05").trim();
+  if (!isValidIsoDate(plazoIso)) {
+    return { ok: false, error: "El plazo debe tener formato AAAA-MM-DD válido." };
+  }
+  const [yyyy, mm, dd] = plazoIso.split("-");
+
+  const nemonico = normalizeUpper(raw.nemonico ?? id);
+  const alternativa = normalizeUpper(raw.alternativa ?? "A");
+  const intento = Number(raw.intento ?? 1);
+  if (!nemonico || !alternativa || !Number.isInteger(intento) || intento < 1) {
+    return { ok: false, error: "Nemónico, alternativa e intento positivo son obligatorios." };
+  }
+
+  const rawTipo = String(raw.tipo ?? "TSS Nuevo").trim();
+  const isValidTipo = (VISIT_TYPES as readonly string[]).includes(rawTipo)
+    || (VISIT_TYPE_KEYS as readonly string[]).includes(rawTipo);
+  if (!isValidTipo) {
+    return { ok: false, error: "El tipo de visita debe ser TSS Nuevo, Survey, LVES o Drone." };
+  }
+  const tipo = normalizeVisitType(rawTipo as VisitType | VisitTypeKey);
+  const comuna = String(raw.comuna ?? "Puente Alto · Metropolitana").trim() || "Puente Alto · Metropolitana";
+  const rawLat = raw.latitud == null || raw.latitud === "" ? -33.6117 : Number(raw.latitud);
+  const rawLng = raw.longitud == null || raw.longitud === "" ? -70.5758 : Number(raw.longitud);
+  const rawElev = raw.elevacion == null || raw.elevacion === "" ? 570 : Number(raw.elevacion);
+  if (!Number.isFinite(rawLat) || rawLat < -90 || rawLat > 90 || !Number.isFinite(rawLng) || rawLng < -180 || rawLng > 180) {
+    return { ok: false, error: "Las coordenadas deben estar dentro de rangos geográficos válidos." };
+  }
+  const montoBruto = raw.montoFacturar;
+  const montoFacturar = montoBruto == null || montoBruto === "" ? null : Number(montoBruto);
+  if (montoFacturar !== null && !(Number.isInteger(montoFacturar) && montoFacturar > 0)) {
+    return { ok: false, error: "El monto a facturar debe ser un entero positivo o vacío." };
+  }
+
+  return {
+    ok: true,
+    data: {
+      id,
+      nombre,
+      cliente,
+      nemonico,
+      alternativa,
+      intento,
+      tipo,
+      comuna,
+      equipo,
+      plazoIso,
+      plazoDisplay: `${dd}-${mm}-${yyyy}`,
+      latitud: Number(rawLat.toFixed(5)),
+      longitud: Number(rawLng.toFixed(5)),
+      elevacion: Number.isFinite(rawElev) && rawElev >= 0 ? Math.round(rawElev) : 570,
+      montoFacturar,
+    },
+  };
+}
+
 export const demoRouter = Router();
 demoRouter.get("/snapshot", async (_req, res) => { try { const db = await ensureSeed(); const rows = await db.select().from(sites); res.json({ ok: true, sitios: await Promise.all(rows.map(site => siteDto(db, site))), source: "database" }); } catch (error) { res.status(503).json({ ok: false, error: String(error) }); } });
-demoRouter.post("/sites", async (req, res) => { try { const db = await ensureSeed(); const { id, nombre, cliente = "Entel", nemonico = id, alternativa = "A", intento = 1, tipo = "Levantamiento estructural", comuna = "Puente Alto · Metropolitana", equipo = "Equipo A" } = req.body; const plazo = String(req.body.plazo || "2026-12-05"); const [yyyy, mm, dd] = plazo.split("-"); const clienteNormalizado = String(cliente).trim().toUpperCase(); const clienteCanonico = clienteNormalizado === "ENTEL" ? "Entel" : "WOM"; const equipoCanonico = EQUIPOS.find(nombreEquipo => nombreEquipo.toUpperCase() === String(equipo).trim().toUpperCase()); if (!["ENTEL", "WOM"].includes(clienteNormalizado)) return res.status(400).json({ ok: false, error: "El cliente debe ser Entel o WOM." }); if (!equipoCanonico) return res.status(400).json({ ok: false, error: `El equipo debe ser uno de: ${EQUIPOS.join(", ")}.` }); if (!/^\\d{4}$/.test(id) || !nombre) return res.status(400).json({ ok: false, error: "Código de cuatro dígitos y nombre son obligatorios." }); if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(plazo) || !yyyy || !mm || !dd) return res.status(400).json({ ok: false, error: "El plazo debe tener formato AAAA-MM-DD." }); const montoBruto = req.body.montoFacturar; const montoFacturar = montoBruto == null || montoBruto === "" ? null : Number(montoBruto); if (montoFacturar !== null && !(Number.isInteger(montoFacturar) && montoFacturar > 0)) return res.status(400).json({ ok: false, error: "El monto a facturar debe ser un entero positivo o vacío." }); const duplicate = await db.select({ id: sites.id }).from(sites).where(and(eq(sites.cliente, clienteCanonico), eq(sites.nemonico, nemonico), eq(sites.alternativa, alternativa), eq(sites.intento, Number(intento)))).limit(1); if (duplicate.length) return res.status(409).json({ ok: false, error: "Ya existe esa identidad lógica (cliente, nemónico, alternativa e intento)." }); const [created] = await db.insert(sites).values({ codigoSubtel: id, nombre, cliente: clienteCanonico, nemonico, alternativa, intento: Number(intento), tipo, comuna, plazo: `${dd}-${mm}-${yyyy}`, visitaProgramada: plazo, estado: "recibido", equipo: equipoCanonico, responsable: "Jefe de área", montoAdjudicado: montoFacturar }).$returningId(); await db.insert(siteHistory).values({ siteId: Number(created.id), estadoNuevo: "recibido", accion: "crear", rol: "jefe", actor: ACTORES.jefe, comentario: "Jefe registró la asignación" }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, id))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
+demoRouter.post("/sites", async (req, res) => {
+  try {
+    const validated = validateCreateDemoSitePayload(req.body);
+    if (!validated.ok) return res.status(400).json(validated);
+    const { id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazoIso, plazoDisplay, latitud, longitud, elevacion, montoFacturar } = validated.data;
+    const db = await ensureSeed();
+    const duplicate = await db
+      .select({ id: sites.id })
+      .from(sites)
+      .where(and(eq(sites.cliente, cliente), eq(sites.nemonico, nemonico), eq(sites.alternativa, alternativa), eq(sites.intento, intento)))
+      .limit(1);
+    if (duplicate.length) return res.status(409).json({ ok: false, error: "Ya existe esa identidad lógica (cliente, nemónico, alternativa e intento)." });
+    const [created] = await db.insert(sites).values({
+      codigoSubtel: id,
+      nombre,
+      cliente,
+      nemonico,
+      alternativa,
+      intento,
+      tipo,
+      comuna,
+      latitud,
+      longitud,
+      elevacion,
+      plazo: plazoDisplay,
+      visitaProgramada: plazoIso,
+      estado: "recibido",
+      equipo,
+      responsable: "Jefe de área",
+      montoAdjudicado: montoFacturar,
+    }).$returningId();
+    await db.insert(siteHistory).values({
+      siteId: Number(created.id),
+      estadoNuevo: "recibido",
+      accion: "crear",
+      rol: "jefe",
+      actor: ACTORES.jefe,
+      comentario: "Jefe registró la asignación",
+    });
+    res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, id))!) });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: String(error) });
+  }
+});
 demoRouter.post("/sites/:code/files", async (req, res) => { try { const db = await ensureSeed(); const site = await siteByCode(db, req.params.code); const tipo = String(req.body.tipo || ""); if (!site || !fileKinds.includes(tipo as any)) return res.status(400).json({ ok: false, error: "Sitio o tipo de archivo inválido." }); const user = demoUser(req.body) ?? resolverUsuario("jefe")!; if (!own(user, site)) return res.status(403).json({ ok: false, error: "El sitio no está asignado a ti." }); const nombre = String(req.body.nombre || `${tipo}-${req.params.code}-v1`); await db.insert(siteFiles).values({ siteId: site.id, tipo, nombre, url: `demo://egc/${req.params.code}/${tipo}/v1`, version: 1, registradoPor: user.nombre }); res.status(201).json({ ok: true, sitio: await siteDto(db, (await siteByCode(db, req.params.code))!) }); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 demoRouter.post("/sites/:code/actions", async (req, res) => { try { const amount = req.body.amount == null ? undefined : Number(req.body.amount); const user = demoUser(req.body); if (!user) return res.status(400).json({ ok: false, error: "Usuario de la demo no reconocido o rol inconsistente." }); const result = await transition(req.params.code, req.body.action, user, String(req.body.comment || ""), req.body.destination, amount, { drafter: optionalString(req.body.drafter), visitDate: optionalString(req.body.visitDate), scheduledDate: optionalString(req.body.scheduledDate), team: optionalString(req.body.team) }); res.status(result.ok ? 200 : 409).json(result); } catch (error) { res.status(500).json({ ok: false, error: String(error) }); } });
 // Editar sitio: solo el jefe. La identidad no se edita; tipo y equipo solo antes

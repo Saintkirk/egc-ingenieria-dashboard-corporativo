@@ -36,6 +36,19 @@
           <div class="summary-metric summary-alert"><strong id="metric-late">—</strong><span>atrasos</span><small>Asignaciones vencidas</small></div>
         </section>
 
+        <section class="exec-overview" aria-labelledby="exec-title" data-exec-overview>
+          <div class="exec-head">
+            <div>
+              <span class="eyebrow">Vista gerencial · Solo Jefe de área</span>
+              <h2 id="exec-title">Resumen ejecutivo y analítica operativa</h2>
+              <p>Facturación en CLP, cumplimiento de plazos, distribución por cliente y carga por cuadrilla en tiempo real.</p>
+            </div>
+          </div>
+          <div class="exec-content" data-exec-content>
+            <p class="review-muted-note">Calculando indicadores ejecutivos…</p>
+          </div>
+        </section>
+
         <section class="geo-overview" aria-labelledby="geo-title">
           <div class="geo-head">
             <div><span class="eyebrow">Control territorial</span><h2 id="geo-title">Mapa de sitios y condiciones de visita</h2><p>Selecciona una antena para revisar ubicación, elevación y los próximos diez días de pronóstico.</p></div>
@@ -54,18 +67,29 @@
         </section>
 
         <div class="card filtros">
+          <div class="filter-search">
+            <label for="filtro-busqueda">Buscar sitio</label>
+            <input id="filtro-busqueda" class="in" type="search" placeholder="Código, nemónico, nombre o comuna…" autocomplete="off" aria-label="Buscar sitio por código, nemónico, nombre, comuna o responsable">
+          </div>
           <div>
             <label for="filtro-estado">Estado</label>
             <select id="filtro-estado" class="in"><option value="">Todos</option></select>
           </div>
           <div>
-            <label for="filtro-equipo">Equipo</label>
+            <label for="filtro-equipo">Equipo / Responsable</label>
             <select id="filtro-equipo" class="in">
-              <option>Todos</option>
-              <option>Equipo A</option>
-              <option>Equipo B</option>
-              <option>Dibujante 2</option>
-              <option>Revisor</option>
+              <option value="">Todos</option>
+              <optgroup label="Cuadrilla asignada">
+                <option value="equipo:Equipo A">Equipo A (todos sus sitios)</option>
+                <option value="equipo:Equipo B">Equipo B (todos sus sitios)</option>
+              </optgroup>
+              <optgroup label="Responsable actual">
+                <option value="responsable:Jefe de área">Jefe de área</option>
+                <option value="responsable:Equipo A">Equipo A (en turno ahora)</option>
+                <option value="responsable:Equipo B">Equipo B (en turno ahora)</option>
+                <option value="responsable:Dibujante 2">Dibujante 2</option>
+                <option value="responsable:Revisor">Revisor</option>
+              </optgroup>
             </select>
           </div>
           <div>
@@ -79,13 +103,19 @@
           <div>
             <label for="filtro-plazo">Plazo</label>
             <select id="filtro-plazo" class="in">
-              <option>Este mes</option>
-              <option>Esta semana</option>
-              <option>Todos</option>
+              <option value="todos">Todos</option>
+              <option value="semana">Esta semana</option>
+              <option value="mes">Este mes</option>
+              <option value="proximos7">Próximos 7 días</option>
+              <option value="vencidos">Vencidos</option>
             </select>
           </div>
           <div><button class="warn" type="button" data-filter-late aria-label="Alternar filtro de sitios con atraso" aria-pressed="false">Calculando atrasos…</button></div>
-          <a class="btn" href="asignacion.html">+ Nueva asignación</a>
+          <div class="panel-actions-group">
+            <a class="btn" href="asignacion.html">+ Nueva asignación</a>
+            <button class="btn g" type="button" data-export-csv aria-label="Exportar sitios visibles a CSV compatible con Excel">Exportar CSV</button>
+            <button class="btn g" type="button" data-export-print aria-label="Imprimir o guardar reporte operativo en PDF">Imprimir / PDF</button>
+          </div>
         </div>
 
         <table class="res tracking-table">

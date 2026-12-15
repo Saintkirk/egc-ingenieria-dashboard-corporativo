@@ -24,4 +24,15 @@ describe('chip del estado operativo', () => {
   it('degrada un índice inválido a una etiqueta comprensible', () => {
     expect(chip(99)).toContain('Estado desconocido');
   });
+
+  it('marca explícitamente en el chip cuando un sitio facturado proviene de una visita fallida', () => {
+    const html = chip(12, { visitaFallida: true });
+    expect(html).toContain('status-chip--failed-visit');
+    expect(html).toContain('>Facturado</span>');
+    expect(html).toContain('>Visita fallida</span>');
+    expect(html).toContain('· Por visita fallida');
+
+    const htmlYaFallida = chip(14, { visitaFallida: true });
+    expect(htmlYaFallida).not.toContain('status-chip__failed');
+  });
 });

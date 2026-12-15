@@ -1,12 +1,17 @@
 import { svgIcon, ICONS } from './icons.js';
 import { ROLES, MENU_PUBLICO, urlPara, etiquetaUsuario } from './roles.js';
+import { obtenerTemaActual, sincronizarBotonesTema, themeToggleButtonHtml } from './theme.js';
+import { initNotificaciones } from './notifications.js';
 
 const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const buildNavLink = (archivo, label, icon, rol) => {
   const href = rol ? urlPara(archivo, rol) : archivo;
-  return `<a class="nav-link" href="${href}" data-route="${archivo}">${svgIcon(ICONS[icon])}<span>${label}</span></a>`;
+  return `<a class="nav-link" href="${href}" data-route="${archivo}"><span class="nav-link-icon">${svgIcon(ICONS[icon])}</span><span class="nav-link-text">${label}</span>${svgIcon(ICONS.arrowRight, 'nav-link-arrow')}</a>`;
 };
+
+const logoutButtonHtml = (label = 'Salir', extraClass = '') =>
+  `<a class="logout-btn${extraClass ? ` ${extraClass}` : ''}" href="login.html">${svgIcon(ICONS.logout, 'logout-btn__icon')}<span>${label}</span></a>`;
 
 const logoUrl = () => new URL(
   location.pathname.includes('/client/') ? '../brand/logo-egc-azul.png' : 'brand/logo-egc-azul.png',
@@ -36,13 +41,26 @@ export function initDesktopNav(currentRoute, rol = null, usuario = null) {
         <div class="nav-label">${rol ? 'Plataforma' : 'Demostración'}</div>${buildNavGroups(rol)}
       </div>
     </nav>
-    <div class="side-bottom"><strong>${rol ? esc(usuario ? etiquetaUsuario(usuario) : ROLES[rol].etiqueta) : 'Vista pública'}</strong></div>`;
+    <div class="side-bottom">
+      <div class="side-bottom-row">
+        <div class="side-role-info">
+          <span class="side-role-caption">${rol ? 'Perfil activo' : 'Modo'}</span>
+          <strong>${rol ? esc(usuario ? etiquetaUsuario(usuario) : ROLES[rol].etiqueta) : 'Vista pública'}</strong>
+        </div>
+        ${rol ? logoutButtonHtml('Cerrar sesión', 'logout-btn--sidebar') : ''}
+      </div>
+    </div>`;
 
-  // El encabezado muestra al usuario del rol activo (antes quedaba fijo en jefe@empresa.cl)
+  // El encabezado muestra notificaciones, selector de tema y usuario del rol activo
   const cabeceraUsuario = document.querySelector('.top .u');
+  const toggleHtml = themeToggleButtonHtml(obtenerTemaActual());
   if (rol && cabeceraUsuario) {
-    cabeceraUsuario.innerHTML = `<span class="user-email">${esc(usuario?.correo ?? ROLES[rol].correo)}</span><span class="user-divider" aria-hidden="true">|</span><a class="user-exit" href="login.html">Salir</a>`;
+    cabeceraUsuario.innerHTML = `<span class="notif-slot" data-notif-slot></span>${toggleHtml}<span class="user-email">${esc(usuario?.correo ?? ROLES[rol].correo)}</span><span class="user-divider" aria-hidden="true">|</span>${logoutButtonHtml('Salir', 'user-exit')}`;
+    initNotificaciones(rol, document, usuario);
+  } else if (cabeceraUsuario) {
+    cabeceraUsuario.insertAdjacentHTML('afterbegin', toggleHtml);
   }
+  sincronizarBotonesTema(obtenerTemaActual());
 
   desktopSide.querySelectorAll('.nav-link[data-route]').forEach(a => {
     if (a.dataset.route === currentRoute) {
@@ -119,7 +137,7 @@ export function initMobileNav(currentRoute, rol = null, usuario = null) {
   const links = grupos.flatMap(g => g.links).filter(([archivo]) => archivo).map(([archivo, label]) => [archivo, label]);
   const role = esc(usuario ? etiquetaUsuario(usuario) : `${etiqueta} · ${identidad}`);
 
-  mobileBar.innerHTML = `<div class="mobile-brand"><span class="brand-mark"><img src="${logoUrl()}" alt="EGC Ingeniería"></span><span>EGC <em>Ingeniería</em><small>${role} · <a href="login.html">Salir</a></small></span></div><button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">${svgIcon(ICONS.menu, '')}<span>Secciones</span></button>`;
+  mobileBar.innerHTML = `<div class="mobile-brand"><span class="brand-mark"><img src="${logoUrl()}" alt="EGC Ingeniería"></span><span>EGC <em>Ingeniería</em><small>${role} · ${logoutButtonHtml('Salir', 'logout-btn--inline')}</small></span></div><div class="mobile-bar-actions">${themeToggleButtonHtml(obtenerTemaActual())}<button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">${svgIcon(ICONS.menu, '')}<span>Secciones</span></button></div>`;
 
   const menu = document.createElement('nav');
   menu.className = 'mobile-menu';

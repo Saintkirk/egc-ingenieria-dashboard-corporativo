@@ -45,9 +45,12 @@ describe('regla compartida de plazo y atraso', () => {
 
 describe('plazo y atraso en los sitios de la demo', () => {
   it('se calculan desde las fechas, no desde un valor fijo', () => {
-    // 0431 venía marcado «sin atraso» a mano; visitado el 30-11, su plazo venció el 07-12.
-    expect(sitio('0431')).toMatchObject({ visitaRealizada: '2026-11-30', plazo: '07-12-2026', atraso: true });
-    expect(plazoDelSitio(sitio('0431'))).toBe('2026-12-07');
+    // Reloj fijo al 12-12-2026: 0388 visitado hace 9 días (03-12) venció el 10-12;
+    // 0431 visitado hace 2 días (10-12) vence el 17-12 y está en plazo.
+    expect(sitio('0388')).toMatchObject({ visitaRealizada: '2026-12-03', plazo: '10-12-2026', atraso: true });
+    expect(plazoDelSitio(sitio('0388'))).toBe('2026-12-10');
+    expect(sitio('0431')).toMatchObject({ visitaRealizada: '2026-12-10', plazo: '17-12-2026', atraso: false });
+    expect(plazoDelSitio(sitio('0431'))).toBe('2026-12-17');
   });
 
   it('un sitio con visita futura está a tiempo y se atrasa cuando pasa el plazo', () => {

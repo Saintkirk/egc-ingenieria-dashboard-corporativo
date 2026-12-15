@@ -1,14 +1,120 @@
 import {
   FASES_ESTADO, listarEstados, listarSitios, contarPorEstado,
   accionSiguiente, motivoBloqueo, requisitosSitio, indicesPorFase,
-  reiniciarDemo, EQUIPOS, DIBUJANTES, formatearMonto,
+  reiniciarDemo, esVisitaFallida, EQUIPOS, DIBUJANTES, formatearMonto,
 } from './store.js';
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
+import { renderAnaliticaEjecutivaHtml } from './analytics.js';
+import { descargarCsvReporte } from './export-report.js';
+import { abrirModalConfirmacion } from './modal.js';
+import { actualizarNotificaciones } from './notifications.js';
 
 const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etiqueta ?? 'Sin fase';
 const contarIndices = (conteo, indices) => indices.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
 const mismoGrupo = (a, b) => Boolean(a) && a.length === b.length && b.every(index => a.includes(index));
+
+export const normalizarTextoBusqueda = valor => String(valor ?? '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/\s+/g, ' ')
+  .trim();
+
+export const indiceBusquedaSitio = sitio => normalizarTextoBusqueda([
+  sitio?.id,
+  sitio?.nemonico,
+  sitio?.nombre,
+  sitio?.comuna,
+  sitio?.cliente,
+  sitio?.tipo,
+  sitio?.equipo,
+  sitio?.responsable,
+  sitio?.dibujante,
+  sitio?.alternativa ? `alt ${sitio.alternativa}` : '',
+].filter(Boolean).join(' '));
+
+export function coincideBusquedaSitio(textoIndexado, consulta) {
+  const limpio = normalizarTextoBusqueda(consulta);
+  if (!limpio) return true;
+  const base = typeof textoIndexado === 'string'
+    ? normalizarTextoBusqueda(textoIndexado)
+    : indiceBusquedaSitio(textoIndexado);
+  return limpio.split(' ').every(termino => base.includes(termino));
+}
+
+export function coincideFiltroEquipo({ equipo = '', responsable = '' } = {}, filtro = '') {
+  const raw = String(filtro ?? '').trim();
+  const normalizado = normalizarTextoBusqueda(raw);
+  if (!normalizado || normalizado === 'todos') return true;
+  if (raw.startsWith('equipo:')) {
+    return normalizarTextoBusqueda(equipo) === normalizarTextoBusqueda(raw.slice('equipo:'.length));
+  }
+  if (raw.startsWith('responsable:')) {
+    return normalizarTextoBusqueda(responsable) === normalizarTextoBusqueda(raw.slice('responsable:'.length));
+  }
+  return normalizarTextoBusqueda(responsable) === normalizado || normalizarTextoBusqueda(equipo) === normalizado;
+}
+
+export function coincideFiltroCliente(cliente = '', filtro = '') {
+  const normalizado = normalizarTextoBusqueda(filtro);
+  if (!normalizado || normalizado === 'todos' || normalizado === 'entel y wom') return true;
+  return normalizarTextoBusqueda(cliente) === normalizado;
+}
+
+export function parsearFechaPlazo(valor) {
+  const texto = String(valor ?? '').trim();
+  if (!texto) return null;
+  let year; let month; let day;
+  const iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dmy = texto.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (iso) {
+    [, year, month, day] = iso.map(Number);
+  } else if (dmy) {
+    [, day, month, year] = dmy.map(Number);
+  } else {
+    return null;
+  }
+  const fecha = new Date(year, month - 1, day);
+  if (fecha.getFullYear() !== year || fecha.getMonth() !== month - 1 || fecha.getDate() !== day) return null;
+  return fecha;
+}
+
+export function fechaPlazoISO(valor) {
+  const fecha = parsearFechaPlazo(valor);
+  if (!fecha) return '';
+  return [
+    String(fecha.getFullYear()).padStart(4, '0'),
+    String(fecha.getMonth() + 1).padStart(2, '0'),
+    String(fecha.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+export function coincideFiltroPlazo(valorPlazo, filtro, referencia = new Date(), { atraso = false } = {}) {
+  const modo = String(filtro ?? 'todos').trim().toLocaleLowerCase('es');
+  if (!modo || modo === 'todos') return true;
+  const fecha = parsearFechaPlazo(valorPlazo);
+  if (!fecha) return modo === 'vencidos' ? Boolean(atraso) : false;
+
+  const hoy = new Date(referencia.getFullYear(), referencia.getMonth(), referencia.getDate());
+  if (modo === 'semana' || modo === 'esta semana') {
+    const offsetLunes = (hoy.getDay() + 6) % 7;
+    const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - offsetLunes);
+    const fin = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 6);
+    return fecha >= inicio && fecha <= fin;
+  }
+  if (modo === 'mes' || modo === 'este mes') {
+    return fecha.getFullYear() === hoy.getFullYear() && fecha.getMonth() === hoy.getMonth();
+  }
+  if (modo === 'proximos7' || modo === 'próximos 7 días') {
+    const limite = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 7);
+    return fecha >= hoy && fecha <= limite;
+  }
+  if (modo === 'vencidos') {
+    return Boolean(atraso) || fecha < hoy;
+  }
+  return true;
+}
 
 export const siteDetailLinkHtml = (site, rol) => {
   const id = esc(site.id);
@@ -54,18 +160,27 @@ function renderizarPanel(rol) {
     const completos = Object.values(requisitos).filter(Boolean).length;
     const siguiente = accionSiguiente(s);
     const bloqueo = siguiente ? motivoBloqueo(rol, s, siguiente) : null;
+    const fallida = esVisitaFallida(s);
+    const cierreLabel = Number(s.estado) === 13
+      ? 'Ciclo anulado'
+      : fallida && Number(s.estado) === 12
+        ? 'Facturado por visita fallida'
+        : 'Ciclo completo';
     const avance = siguiente
       ? `<div class="advance-next"><span class="advance-label">Próxima acción</span><strong>${esc(siguiente.etiqueta)}</strong><small class="table-gate ${bloqueo ? 'is-blocked' : 'is-ready'}">${bloqueo ? esc(bloqueo) : 'Listo para avanzar'}</small></div>`
-      : '<div class="advance-next"><span class="advance-label">Estado</span><strong>Ciclo completo</strong></div>';
+      : `<div class="advance-next"><span class="advance-label">Estado</span><strong>${cierreLabel}</strong></div>`;
+    const responsableHtml = s.equipo && s.responsable !== s.equipo
+      ? `<strong>${esc(s.responsable)}</strong><small class="row-team-meta">Cuadrilla: ${esc(s.equipo)}</small>`
+      : `<strong>${esc(s.responsable)}</strong>`;
     return `
-      <tr class="tracking-row" data-sitio="${esc(s.id)}" data-estado="${s.estado}">
+      <tr class="tracking-row" data-sitio="${esc(s.id)}" data-estado="${s.estado}" data-plazo="${esc(fechaPlazoISO(s.plazo))}" data-equipo="${esc(s.equipo ?? '')}" data-responsable="${esc(s.responsable ?? '')}" data-cliente="${esc(s.cliente ?? '')}" data-search="${esc(indiceBusquedaSitio(s))}">
         <td data-label="Sitio">${siteDetailLinkHtml(s, rol)}</td>
         <td data-label="Cliente">${esc(s.cliente)}</td>
         <td data-label="Tipo de visita">${esc(s.tipo)}</td>
-        <td data-label="Estado">${chip(s.estado, { atraso: s.atraso })}</td>
-        <td data-label="Responsable">${esc(s.responsable)}</td>
+        <td data-label="Estado">${chip(s.estado, { atraso: s.atraso, visitaFallida: fallida })}</td>
+        <td data-label="Responsable" class="responsible-cell">${responsableHtml}</td>
         <td data-label="Control de avance" class="advance-cell"><div class="advance-count"><strong>${completos}/7</strong><span>Requisitos completos</span></div>${avance}</td>
-        <td data-label="Plazo">${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
+        <td data-label="Plazo" title="Plazo: ${esc(s.plazo)}">${s.atraso ? `<span class="late">Plazo ${s.plazo.slice(0, 5)} atraso</span>` : `Plazo ${s.plazo.slice(0, 5)}`}</td>
         <td data-label="Monto a facturar">${Number(s.montoFacturar) > 0 ? esc(formatearMonto(s.montoFacturar)) : '<span class="text-muted">Sin monto</span>'}</td>
       </tr>`;
   }).join('');
@@ -95,6 +210,11 @@ function renderizarPanel(rol) {
   const aviso = document.querySelector('[data-filter-late]');
   if (aviso) aviso.textContent = `${atrasados} ${atrasados === 1 ? 'sitio con atraso' : 'sitios con atraso'}`;
 
+  const execContainer = document.querySelector('[data-exec-content]');
+  if (execContainer) {
+    execContainer.innerHTML = renderAnaliticaEjecutivaHtml(sitios, rol);
+  }
+
   const nuevoId = new URLSearchParams(location.search).get('nuevo');
   const nuevo = nuevoId && sitios.find(s => s.id === nuevoId);
   if (nuevo) {
@@ -104,35 +224,77 @@ function renderizarPanel(rol) {
   }
   const status = document.querySelector('[data-panel-status]');
   if (status) status.textContent = `Panel actualizado: ${sitios.length} sitios, ${estados.length} estados y ${atrasados} atrasos.`;
+  actualizarNotificaciones(rol);
   document.querySelector('main.content')?.setAttribute('aria-busy', 'false');
 }
 
 export function initPanelFlow(rol = 'jefe') {
-  // El filtro de responsable sale del catálogo de equipos y dibujantes.
+  // El filtro separa cuadrilla asignada vs responsable actual usando el catálogo de equipos y dibujantes.
   const filtroEquipo = document.getElementById('filtro-equipo');
-  if (filtroEquipo) filtroEquipo.innerHTML = ['Todos', ...EQUIPOS, ...DIBUJANTES, 'Revisor'].map(nombre => `<option>${esc(nombre)}</option>`).join('');
+  if (filtroEquipo) {
+    const optEquipos = EQUIPOS.map(nombre => `<option value="equipo:${esc(nombre)}">${esc(nombre)} (todos sus sitios)</option>`).join('');
+    const optResponsables = [
+      '<option value="responsable:Jefe de área">Jefe de área</option>',
+      ...EQUIPOS.map(nombre => `<option value="responsable:${esc(nombre)}">${esc(nombre)} (en turno ahora)</option>`),
+      ...DIBUJANTES.map(nombre => `<option value="responsable:${esc(nombre)}">${esc(nombre)}</option>`),
+      '<option value="responsable:Revisor">Revisor</option>',
+    ].join('');
+    filtroEquipo.innerHTML = `<option value="todos">Todos</option><optgroup label="Cuadrilla asignada">${optEquipos}</optgroup><optgroup label="Responsable actual">${optResponsables}</optgroup>`;
+  }
   renderizarPanel(rol);
   const kpis = [...document.querySelectorAll('.kpis-operativos .kpi')];
-  const selects = [...document.querySelectorAll('.filtros .in')];
+  const selects = [...document.querySelectorAll('.filtros select.in')];
+  const searchInput = document.getElementById('filtro-busqueda');
   const timeline = document.querySelector('.workflow-timeline');
   const lateFilterButton = document.querySelector('[data-filter-late]');
   let activeGroupStates = null;
   let onlyLate = false;
 
   const applyPanelFilters = () => {
-    const [estadoSelect, equipoSelect, clienteSelect] = selects;
+    const estadoSelect = document.getElementById('filtro-estado') ?? selects[0];
+    const equipoSelect = document.getElementById('filtro-equipo') ?? selects[1];
+    const clienteSelect = document.getElementById('filtro-cliente') ?? selects[2];
+    const plazoSelect = document.getElementById('filtro-plazo') ?? selects[3];
+    const searchVal = searchInput?.value ?? '';
     const estadoVal = estadoSelect?.value ?? '';
-    const equipoVal = (equipoSelect?.value || '').toLowerCase();
-    const clienteVal = (clienteSelect?.value || '').toLowerCase();
-    document.querySelectorAll('table.res tbody tr').forEach(tr => {
+    const equipoVal = equipoSelect?.value ?? '';
+    const clienteVal = clienteSelect?.value ?? '';
+    const plazoVal = plazoSelect?.value ?? 'todos';
+    const tbody = document.querySelector('table.res tbody');
+    const filas = [...document.querySelectorAll('table.res tbody tr.tracking-row')];
+    let visibles = 0;
+
+    filas.forEach(tr => {
       const text = tr.textContent.toLowerCase();
       const isLateRow = Boolean(tr.querySelector('.late'));
+      const matchBusqueda = coincideBusquedaSitio(tr.dataset.search ?? text, searchVal);
       const groupMatch = !activeGroupStates || activeGroupStates.includes(Number(tr.dataset.estado));
       const statusMatch = !estadoVal || Number(tr.dataset.estado) === Number(estadoVal);
-      const matchEquipo = !equipoVal || equipoVal.includes('todos') || text.includes(equipoVal);
-      const matchCliente = !clienteVal || clienteVal.includes('todos') || clienteVal.includes('entel y wom') || text.includes(clienteVal);
-      tr.style.display = (groupMatch && statusMatch && matchEquipo && matchCliente && (!onlyLate || isLateRow)) ? '' : 'none';
+      const matchEquipo = coincideFiltroEquipo({ equipo: tr.dataset.equipo, responsable: tr.dataset.responsable }, equipoVal);
+      const matchCliente = coincideFiltroCliente(tr.dataset.cliente, clienteVal);
+      const matchPlazo = coincideFiltroPlazo(tr.dataset.plazo, plazoVal, new Date(), { atraso: isLateRow });
+      const mostrar = matchBusqueda && groupMatch && statusMatch && matchEquipo && matchCliente && matchPlazo && (!onlyLate || isLateRow);
+      tr.style.display = mostrar ? '' : 'none';
+      if (mostrar) visibles += 1;
     });
+
+    const emptyRow = tbody?.querySelector('[data-empty-filter]');
+    if (tbody) {
+      if (visibles === 0 && !emptyRow) {
+        tbody.insertAdjacentHTML(
+          'beforeend',
+          '<tr class="empty-filter-row" data-empty-filter><td colspan="8"><div class="empty-filter-content"><span>Ningún sitio coincide con los filtros seleccionados.</span><button class="btn g" type="button" data-clear-filters>Limpiar filtros</button></div></td></tr>',
+        );
+      } else if (visibles > 0 && emptyRow) {
+        emptyRow.remove();
+      }
+    }
+
+    const status = document.querySelector('[data-panel-status]');
+    if (status) {
+      status.textContent = `Mostrando ${visibles} de ${filas.length} sitios en seguimiento.`;
+    }
+
     kpis.forEach(kpi => {
       const selected = mismoGrupo(activeGroupStates, indicesPorFase(kpi.dataset.group));
       kpi.setAttribute('aria-pressed', String(selected));
@@ -144,6 +306,25 @@ export function initPanelFlow(rol = 'jefe') {
       button.closest('.workflow-stage')?.classList.toggle('is-filtered', seleccionado);
     });
   };
+
+  document.querySelector('table.res tbody')?.addEventListener('click', event => {
+    if (!event.target.closest('[data-clear-filters]')) return;
+    activeGroupStates = null;
+    onlyLate = false;
+    const estadoSelect = document.getElementById('filtro-estado');
+    const equipoSelect = document.getElementById('filtro-equipo');
+    const clienteSelect = document.getElementById('filtro-cliente');
+    const plazoSelect = document.getElementById('filtro-plazo');
+    if (searchInput) searchInput.value = '';
+    if (estadoSelect) estadoSelect.value = '';
+    if (equipoSelect) equipoSelect.selectedIndex = 0;
+    if (clienteSelect) clienteSelect.selectedIndex = 0;
+    if (plazoSelect) plazoSelect.value = 'todos';
+    applyPanelFilters();
+  });
+
+  searchInput?.addEventListener('input', applyPanelFilters);
+  searchInput?.addEventListener('search', applyPanelFilters);
 
   timeline?.addEventListener('click', event => {
     const button = event.target.closest('[data-workflow-filter]');
@@ -172,8 +353,46 @@ export function initPanelFlow(rol = 'jefe') {
 
   lateFilterButton?.addEventListener('click', () => { onlyLate = !onlyLate; applyPanelFilters(); });
 
-  document.querySelector('[data-reset-demo]')?.addEventListener('click', () => {
-    if (!window.confirm('¿Reiniciar los datos locales de la demo y restaurar los 15 estados originales?')) return;
+  const obtenerSitiosVisibles = () => {
+    const idsVisibles = new Set(
+      [...document.querySelectorAll('table.res tbody tr.tracking-row')]
+        .filter(tr => tr.style.display !== 'none')
+        .map(tr => tr.dataset.sitio),
+    );
+    return listarSitios().filter(sitio => idsVisibles.has(sitio.id));
+  };
+
+  document.querySelector('[data-export-csv]')?.addEventListener('click', () => {
+    const visibles = obtenerSitiosVisibles();
+    if (!visibles.length) {
+      mostrarAviso({
+        titulo: 'Sin sitios para exportar',
+        texto: 'Ajusta o limpia los filtros activos antes de descargar el reporte.',
+        tipo: 'error',
+      });
+      return;
+    }
+    const { archivo, cantidad } = descargarCsvReporte(visibles, { rol });
+    mostrarAviso({
+      titulo: 'Reporte CSV descargado',
+      texto: `Se exportaron <b>${cantidad}</b> ${cantidad === 1 ? 'sitio' : 'sitios'} en <b>${esc(archivo)}</b>.`,
+      detalle: 'Formato UTF-8 con separador «;» listo para abrir directamente en Excel.',
+    });
+  });
+
+  document.querySelector('[data-export-print]')?.addEventListener('click', () => {
+    window.print();
+  });
+
+  document.querySelector('[data-reset-demo]')?.addEventListener('click', async () => {
+    const confirmado = await abrirModalConfirmacion({
+      titulo: 'Reiniciar datos de la demo',
+      mensaje: '¿Deseas restablecer los sitios locales y restaurar los 15 estados originales del flujo?',
+      detalle: 'Se perderán los cambios y etapas personalizadas guardadas en este navegador.',
+      textoConfirmar: 'Sí, reiniciar demo',
+      textoCancelar: 'Mantener datos',
+    });
+    if (!confirmado) return;
     reiniciarDemo();
     location.href = urlPara('panel.html', rol);
   });

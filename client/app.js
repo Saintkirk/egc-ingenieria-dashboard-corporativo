@@ -7,6 +7,7 @@ import { initDetalleFlow } from './js/detalle-flow.js';
 import { initTerrenoFlow, initDibujanteFlow } from './js/mobile-flow.js';
 import { initLoginFlow } from './js/login-flow.js';
 import { initBrandMenu } from './js/brand-menu.js';
+import { initTheme } from './js/theme.js';
 import { resolverSesion, ROLES, urlPara } from './js/roles.js';
 import { mostrarAccesoDenegado } from './js/ui.js';
 import { hidratarDesdeApi } from './js/store.js';
@@ -15,6 +16,7 @@ import { initMapFlow } from './js/map-flow.js';
 
 const currentRoute = location.pathname.split('/').pop() || 'index.html';
 
+initTheme();
 initBrandMenu();
 
 // 0. Sesión simulada y control de acceso por pantalla (equivale al 403 del backend)

@@ -22,15 +22,24 @@
         <section class="work-hero" aria-labelledby="terreno-title">
           <div>
             <p class="eyebrow">Operación en terreno</p>
-            <h2 id="terreno-title">Visitas asignadas a Equipo A</h2>
-            <p>Registra la visita, validación RF y cada evidencia directamente en el expediente para entregar el sitio a revisión.</p>
+            <h2 id="terreno-title" data-terreno-heading>Visitas asignadas a Equipo A</h2>
+            <p>Registra la visita, carga las evidencias de terreno (fotografías, croquis e informe) o reporta una visita fallida directamente en el expediente.</p>
           </div>
-          <span class="role-badge">Terreno</span>
+          <div class="team-switcher" role="group" aria-label="Seleccionar cuadrilla de terreno">
+            <span class="team-switcher__label">Cuadrilla activa</span>
+            <div class="team-switcher__buttons">
+              <button type="button" class="team-switcher__btn" data-select-team="Equipo A" aria-pressed="true">Equipo A</button>
+              <button type="button" class="team-switcher__btn" data-select-team="Equipo B" aria-pressed="false">Equipo B</button>
+            </div>
+          </div>
         </section>
 
-        <div class="card work-guidance">
-          <b>Próximo paso operativo</b>
-          <p class="text-sm text-muted">Los sitios aparecen aquí mientras están programados, visitados, con evidencias completas o requieren atender una corrección del revisor.</p>
+        <div class="card work-guidance work-guidance--flex">
+          <div>
+            <b>Próximo paso operativo</b>
+            <p class="text-sm text-muted">Los sitios aparecen aquí mientras están programados, visitados, con evidencias completas, en corrección o dentro de la hora hábil tras visita fallida.</p>
+          </div>
+          <a class="btn g" data-all-sites-link href="detalle.html?rol=terreno">Ver todos los sitios</a>
         </div>
 
         <section class="work-list" data-lista aria-label="Visitas de la semana"></section>

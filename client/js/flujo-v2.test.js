@@ -90,4 +90,30 @@ describe('contrato del flujo v2', () => {
     expect(styles).toContain('.login-access:not([open]) > .login-menu { display: none; }');
     expect(styles).toContain('.login-brand-menu:not([open]) > .login-brand-links { display: none; }');
   });
+
+  it('mantiene coherencia entre documentación, roles, vistas y datasets semilla', () => {
+    const docs = readFileSync(resolve(process.cwd(), 'client/documentacion.html'), 'utf8');
+    const readme = readFileSync(resolve(process.cwd(), 'README.md'), 'utf8');
+    const dibujante = readFileSync(resolve(process.cwd(), 'client/dibujante.html'), 'utf8');
+    const terreno = readFileSync(resolve(process.cwd(), 'client/terreno.html'), 'utf8');
+    const publicSites = JSON.parse(readFileSync(resolve(process.cwd(), 'client/public/data/sites.json'), 'utf8'));
+    const rootSites = leerSitios();
+
+    expect(docs).toContain('<strong>4</strong><span>perfiles de trabajo</span>');
+    expect(docs).not.toContain('<strong>5</strong><span>perfiles de trabajo</span>');
+    expect(readme).not.toContain('cinco roles');
+    expect(ROLES.revisor.descripcion).not.toContain('antes de pasar a dibujo');
+    expect(dibujante).not.toContain('entrega del Jefe');
+    expect(terreno).not.toContain('validación RF');
+    expect(publicSites).toEqual(rootSites);
+    expect(publicSites.find(site => site.id === '0412')?.cliente).toBe('WOM');
+    expect(publicSites.find(site => site.id === '0388')?.estado).toBe(6);
+  });
+
+  it('ofrece acceso directo a Sitios / Mis sitios en la navegación lateral de todos los perfiles', () => {
+    for (const rolKey of ['jefe', 'revisor', 'terreno', 'dibujante']) {
+      const links = ROLES[rolKey].grupos.flatMap(g => g.links).map(([href]) => href);
+      expect(links).toContain('detalle.html');
+    }
+  });
 });

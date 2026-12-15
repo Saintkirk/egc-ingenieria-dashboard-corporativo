@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ACCIONES, ESTADOS, ESTADOS_BASE, listarEstados, listarSitios, contarPorEstado,
-  crearEstadoPersonalizado, accionSiguiente, accionesAlternativas, motivoBloqueo, aplicarAccion,
+  crearEstadoPersonalizado,
+  editarEstadoPersonalizado,
+  eliminarEstadoPersonalizado, accionSiguiente, accionesAlternativas, motivoBloqueo, aplicarAccion,
   registrarEvidencia, revisarInforme, reiniciarDemo, hidratarDesdeApi,
+  buscarExistente, registrarSitio, calcularAtrasoSitio,
+  coordenadasPorComuna, resolverCoordenadas,
+  esPropio, obtenerEquipoTerrenoActivo, fijarEquipoTerrenoActivo,
+  puedeRevertirVisitaFallida, revertirVisitaFallida, tiempoRestanteReversionFallida,
+  VENTANA_REVERSION_FALLIDA_MS, esVisitaFallida,
 } from './store.js';
 
 const storage = new Map();
@@ -212,5 +219,189 @@ describe('estados operativos configurables', () => {
       expect(accion.hacia).toBeGreaterThanOrEqual(0);
       expect(accion.hacia).toBeLessThan(ESTADOS_BASE.length);
     }
+  });
+
+  it('detecta duplicados de Entel sin depender de mayúsculas y guarda cliente canónico', () => {
+    expect(buscarExistente({ cliente: 'ENTEL', nemonico: '0431', alternativa: 'a', intento: 1 })).toMatchObject({
+      id: '0431', nombre: 'Valle Sur',
+    });
+    expect(buscarExistente({ cliente: 'Entel', nemonico: '0431', alternativa: 'B', intento: 1 })).toBeNull();
+    expect(buscarExistente({ cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 2 })).toBeNull();
+
+    const creado = registrarSitio({
+      id: '0445', nombre: 'Mirador Sur', cliente: 'ENTEL', nemonico: 'mirador-sur',
+      alternativa: 'a', intento: 1, tipo: 'Survey', comuna: 'Puente Alto · Metropolitana',
+      equipo: 'Equipo A', plazo: '2026-12-20',
+    });
+    expect(creado).toMatchObject({ cliente: 'Entel', nemonico: 'MIRADOR-SUR', alternativa: 'A' });
+    expect(buscarExistente({ cliente: 'entel', nemonico: 'MIRADOR-SUR', alternativa: 'A', intento: 1 })).toMatchObject({
+      id: '0445', nombre: 'Mirador Sur',
+    });
+  });
+
+  it('migra registros previos con cliente ENTEL en mayúsculas a Entel', () => {
+    const sitios = listarSitios().map(sitio => ({ ...sitio }));
+    sitios.find(sitio => sitio.id === '0431').cliente = 'ENTEL';
+    local.setItem('egc-demo-v3', JSON.stringify({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) }));
+
+    expect(listarSitios().find(sitio => sitio.id === '0431').cliente).toBe('Entel');
+  });
+
+  it('asigna coordenadas válidas al crear un sitio nuevo para mostrarlo en el mapa', () => {
+    expect(coordenadasPorComuna('Concepción · Biobío')).toEqual({ latitud: -36.8201, longitud: -73.0444, elevacion: 15 });
+    expect(resolverCoordenadas({ comuna: 'Comuna Nueva' })).toEqual({ latitud: -33.4489, longitud: -70.6693, elevacion: 570 });
+
+    const creado = registrarSitio({
+      id: '0499', nombre: 'Cerro Caracol', cliente: 'WOM', nemonico: 'CARACOL',
+      alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'Concepción · Biobío',
+      equipo: 'Equipo B', plazo: '2026-12-22',
+    });
+    expect(creado).toMatchObject({ latitud: -36.8201, longitud: -73.0444, elevacion: 15 });
+  });
+
+  it('permite cambiar la cuadrilla activa de Terreno a Equipo B manteniendo aislamiento por equipo', () => {
+    const nuevoB = registrarSitio({
+      id: '0488', nombre: 'Lomas B', cliente: 'Entel', nemonico: 'LOMAS-B',
+      alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Santiago · Metropolitana',
+      equipo: 'Equipo B', plazo: '2026-12-22',
+    });
+    aplicarAccion(nuevoB.id, 'programar', 'jefe');
+    expect(obtenerEquipoTerrenoActivo()).toBe('Equipo A');
+    expect(esPropio('terreno', listarSitios().find(s => s.id === nuevoB.id))).toBe(false);
+
+    fijarEquipoTerrenoActivo('Equipo B');
+    expect(obtenerEquipoTerrenoActivo()).toBe('Equipo B');
+    expect(esPropio('terreno', listarSitios().find(s => s.id === nuevoB.id))).toBe(true);
+    expect(esPropio('terreno', listarSitios().find(s => s.id === '0412'))).toBe(false);
+    expect(aplicarAccion(nuevoB.id, 'visita', 'terreno')).toMatchObject({ ok: true, sitio: { estado: 2 } });
+    expect(registrarEvidencia(nuevoB.id, 'fotografias', 'fotos-b.zip', 'terreno')).toMatchObject({ ok: true });
+    expect(aplicarAccion('0412', 'visita', 'terreno')).toMatchObject({ ok: false });
+  });
+
+  it('calcula atrasos dinámicamente contra la fecha actual y limpia atraso en estados entregados o cerrados', () => {
+    const hoy = new Date(2026, 11, 13);
+    expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 2 }, hoy)).toBe(true);
+    expect(calcularAtrasoSitio({ plazo: '15-12-2026', estado: 2 }, hoy)).toBe(false);
+    expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 9 }, hoy)).toBe(false);
+    expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 12 }, hoy)).toBe(false);
+    expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 13 }, hoy)).toBe(false);
+
+    const semilla = listarSitios();
+    expect(semilla.filter(s => s.atraso).map(s => s.id).sort()).toEqual(['0377', '0388', '0412']);
+    expect(semilla.filter(s => !s.atraso).map(s => s.id).sort()).toEqual(['0420', '0431']);
+  });
+
+  it('persiste validación RF en visitas WOM y metadatos Drive en evidencias', () => {
+    const rfRes = aplicarAccion('0412', 'visita', 'terreno', {
+      validacionRf: {
+        factibilidad: 'Factible',
+        tecnologia: '4G LTE / 5G NR',
+        orientacion: '0° / 120° / 240°',
+        observacion: 'Línea de vista despejada',
+      },
+    });
+    expect(rfRes.ok).toBe(true);
+    expect(rfRes.sitio.validacionRf).toMatchObject({
+      factibilidad: 'Factible',
+      tecnologia: '4G LTE / 5G NR',
+      orientacion: '0° / 120° / 240°',
+      observacion: 'Línea de vista despejada',
+    });
+    expect(rfRes.sitio.historial.at(-1).texto).toContain('RF Factible');
+
+    const evRes = registrarEvidencia('0412', 'informe', 'informe-cerro-alegre.xlsx', 'terreno', {
+      url: 'https://drive.google.com/drive/folders/egc-0412-informe',
+      nota: 'Revisado en terreno',
+    });
+    expect(evRes.ok).toBe(true);
+    expect(evRes.sitio.archivos.find(a => a.tipo === 'informe')).toMatchObject({
+      nombre: 'informe-cerro-alegre.xlsx',
+      url: 'https://drive.google.com/drive/folders/egc-0412-informe',
+      nota: 'Revisado en terreno',
+    });
+  });
+
+  it('incrementa rondas de revisión y registra número y canal de entrega', () => {
+    const r1 = revisarInforme('0388', 'observar', 'Corregir nota técnica', 'terreno');
+    expect(r1.ok).toBe(true);
+    expect(r1.sitio.rondaRevision).toBe(1);
+    expect(aplicarAccion('0388', 'corregir', 'terreno').ok).toBe(true);
+    const r2 = revisarInforme('0388', 'aprobar');
+    expect(r2.ok).toBe(true);
+    expect(r2.sitio.rondaRevision).toBe(2);
+    const entrega = aplicarAccion('0388', 'entregar', 'revisor', { canalEntrega: 'correo' });
+    expect(entrega.ok).toBe(true);
+    expect(entrega.sitio).toMatchObject({ entregaNumero: 1, canalEntrega: 'correo' });
+    expect(entrega.sitio.historial.at(-1).texto).toContain('por correo');
+  });
+
+  it('permite revertir una visita fallida dentro de 60 minutos y bloquea tras vencer el plazo', () => {
+    const t0 = 1_700_000_000_000;
+    const fallida = aplicarAccion('0412', 'visita_fallida', 'terreno', { motivo: 'Lluvia intensa', ahora: t0 });
+    expect(fallida.ok).toBe(true);
+    expect(fallida.sitio.estado).toBe(14);
+    expect(esVisitaFallida(fallida.sitio)).toBe(true);
+    expect(tiempoRestanteReversionFallida(fallida.sitio, t0 + 15 * 60 * 1000)).toBe(45 * 60 * 1000);
+    expect(puedeRevertirVisitaFallida('terreno', fallida.sitio, t0 + 30 * 60 * 1000)).toBe(true);
+    expect(puedeRevertirVisitaFallida('revisor', fallida.sitio, t0 + 30 * 60 * 1000)).toBe(false);
+    expect(puedeRevertirVisitaFallida('terreno', fallida.sitio, t0 + VENTANA_REVERSION_FALLIDA_MS + 1000)).toBe(false);
+
+    // Expirado -> bloquea
+    const vencido = revertirVisitaFallida('0412', 'terreno', { ahora: t0 + VENTANA_REVERSION_FALLIDA_MS + 1000 });
+    expect(vencido).toMatchObject({ ok: false, error: expect.stringContaining('60 minutos') });
+
+    // Dentro de la ventana -> revierte al estado previo (Visita programada = 1)
+    const revertido = revertirVisitaFallida('0412', 'terreno', { motivo: 'Despejó el clima', ahora: t0 + 20 * 60 * 1000 });
+    expect(revertido.ok).toBe(true);
+    expect(revertido.sitio.estado).toBe(1);
+    expect(esVisitaFallida(revertido.sitio)).toBe(false);
+    expect(revertido.sitio.historial.at(-1).texto).toContain('revirtió la visita fallida');
+    expect(aplicarAccion('0412', 'visita', 'terreno').ok).toBe(true);
+  });
+
+  it('permite editar y eliminar estados personalizados protegiendo los 15 canónicos y reubicando sitios', () => {
+    const c1 = crearEstadoPersonalizado({ nombre: 'Validación HSE', fase: 'terreno', despuesDe: 0, responsableRol: 'terreno', subtitulo: 'Checklist previo' }, 'jefe');
+    const c2 = crearEstadoPersonalizado({ nombre: 'VoBo Municipal', fase: 'revision', despuesDe: 6, responsableRol: 'revisor', subtitulo: 'Permiso comunal' }, 'jefe');
+    expect(c1.ok && c2.ok).toBe(true);
+
+    // Avanzamos un sitio (0420 en estado 0) a c1
+    const paso = aplicarAccion('0420', 'programar', 'jefe');
+    expect(paso.ok).toBe(true);
+    expect(paso.sitio.estado).toBe(c1.estado.index);
+
+    // Editar etiqueta/subtítulo de una etapa base está permitido para adaptar la plantilla a otra empresa,
+    // pero otros roles no pueden editar
+    expect(editarEstadoPersonalizado('base-0', { nombre: 'Ingreso de requerimiento', subtitulo: 'Recepción inicial' }, 'jefe')).toMatchObject({
+      ok: true,
+      estado: { id: 'base-0', nombre: 'Ingreso de requerimiento', subtitulo: 'Recepción inicial' },
+    });
+    expect(editarEstadoPersonalizado(c1.estado.id, { nombre: 'Permiso HSE' }, 'revisor')).toMatchObject({ ok: false });
+    const editado = editarEstadoPersonalizado(c1.estado.id, {
+      nombre: 'Permiso HSE',
+      fase: 'planificacion',
+      responsableRol: 'jefe',
+      despuesDe: 'base-1',
+      subtitulo: 'Checklist actualizado',
+    }, 'jefe');
+    expect(editado.ok).toBe(true);
+    expect(editado.estado).toMatchObject({ nombre: 'Permiso HSE', fase: 'planificacion', responsableRol: 'jefe', subtitulo: 'Checklist actualizado' });
+    // El sitio 0420 en esa etapa actualiza su responsable
+    expect(listarSitios().find(s => s.id === '0420').responsable).toBe('Jefe de área');
+
+    // No permite eliminar estado canónico ni desde otro rol
+    expect(eliminarEstadoPersonalizado('base-2', 'jefe')).toMatchObject({ ok: false });
+    expect(eliminarEstadoPersonalizado(c1.estado.id, 'terreno')).toMatchObject({ ok: false });
+
+    // Eliminar c1 debe reubicar al sitio 0420 en su etapa base y reindexar c2 sin romperse
+    const borrado = eliminarEstadoPersonalizado(c1.estado.id, 'jefe');
+    expect(borrado.ok).toBe(true);
+    expect(borrado.sitiosReubicados).toContain('0420');
+    expect(listarEstados().some(e => e.id === c1.estado.id)).toBe(false);
+    const c2Actual = listarEstados().find(e => e.id === c2.estado.id);
+    expect(c2Actual).toBeTruthy();
+    expect(c2Actual.index).toBe(15);
+    const sitioReubicado = listarSitios().find(s => s.id === '0420');
+    expect(sitioReubicado.estado).toBeLessThan(15);
+    expect(sitioReubicado.historial.at(-1).texto).toContain('eliminó la etapa «Permiso HSE»');
   });
 });
