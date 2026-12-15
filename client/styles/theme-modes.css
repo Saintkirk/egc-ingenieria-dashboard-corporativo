@@ -2677,6 +2677,12 @@ table.res tbody tr:hover td {
   text-transform: uppercase;
 }
 
+.configured-state-badge--base {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
 .configured-state-sites {
   display: inline-flex;
   align-items: center;
@@ -2741,6 +2747,12 @@ table.res tbody tr:hover td {
   background: rgba(139, 92, 246, 0.24);
   border-color: rgba(167, 139, 250, 0.45);
   color: #ddd6fe;
+}
+
+:root[data-theme="dark"] .configured-state-badge--base {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.32);
+  color: #cbd5e1;
 }
 
 :root[data-theme="dark"] .configured-state-sites {

@@ -189,7 +189,16 @@ function normalizarDatos(d) {
     if (Number(sitio.estado) === 10 && sitio.responsable === 'Cliente') sitio.responsable = 'Revisor';
     sitio.atraso = calcularAtrasoSitio(sitio);
   });
-  datos.estados = [...ESTADOS_BASE, ...personalizados];
+  const guardadosPorId = new Map((Array.isArray(datos.estados) ? datos.estados : []).map(e => [e.id, e]));
+  const baseNormalizados = ESTADOS_BASE.map(base => {
+    const guardado = guardadosPorId.get(base.id);
+    if (!guardado) return { ...base };
+    const nombre = typeof guardado.nombre === 'string' && guardado.nombre.trim() ? guardado.nombre.trim().slice(0, 64) : base.nombre;
+    const fase = FASES_ESTADO.some(f => f.id === guardado.fase) ? guardado.fase : base.fase;
+    const subtitulo = typeof guardado.subtitulo === 'string' ? guardado.subtitulo.trim().slice(0, 120) : base.subtitulo;
+    return { ...base, nombre, fase, subtitulo };
+  });
+  datos.estados = [...baseNormalizados, ...personalizados];
   const ids = datos.estados.map(estado => estado.id);
   const ordenGuardado = Array.isArray(datos.ordenEstados) ? datos.ordenEstados : [];
   const orden = ordenGuardado.filter((id, index) => ids.includes(id) && ordenGuardado.indexOf(id) === index);
@@ -711,11 +720,13 @@ export const editarEstadoPersonalizado = (id, cambios, rol = 'jefe') => {
   const d = datos();
   const idx = d.estados.findIndex(item => item.id === id);
   if (idx < 0) return { ok: false, error: 'El estado indicado no existe.' };
-  if (!esPersonalizado(d.estados[idx])) return { ok: false, error: 'Los 15 estados canónicos del flujo no se pueden editar.' };
+  const personalizado = esPersonalizado(d.estados[idx]);
 
   const nombre = String(cambios?.nombre ?? d.estados[idx].nombre).trim();
   const fase = String(cambios?.fase ?? d.estados[idx].fase);
-  const responsableRol = String(cambios?.responsableRol ?? d.estados[idx].responsableRol);
+  const responsableRol = personalizado
+    ? String(cambios?.responsableRol ?? d.estados[idx].responsableRol)
+    : d.estados[idx].responsableRol;
   const subtitulo = String(cambios?.subtitulo ?? d.estados[idx].subtitulo ?? '').trim();
 
   if (!nombre) return { ok: false, error: 'Escribe el nombre del estado.' };
@@ -724,11 +735,11 @@ export const editarEstadoPersonalizado = (id, cambios, rol = 'jefe') => {
     return { ok: false, error: 'Ya existe otro estado con ese nombre.' };
   }
   if (!FASES_ESTADO.some(item => item.id === fase)) return { ok: false, error: 'Selecciona una fase válida.' };
-  if (!Object.hasOwn(ROLES_ESTADO, responsableRol)) return { ok: false, error: 'Selecciona un rol responsable válido.' };
+  if (personalizado && !Object.hasOwn(ROLES_ESTADO, responsableRol)) return { ok: false, error: 'Selecciona un rol responsable válido.' };
   if (subtitulo.length > 120) return { ok: false, error: 'La descripción no puede superar los 120 caracteres.' };
 
   let order = [...d.ordenEstados];
-  if (cambios?.despuesDe !== undefined && String(cambios.despuesDe).trim() !== '') {
+  if (personalizado && cambios?.despuesDe !== undefined && String(cambios.despuesDe).trim() !== '') {
     const entradaDespues = String(cambios.despuesDe).trim();
     const destino = d.estados.find(e => e.id === entradaDespues) ?? (Number.isInteger(Number(entradaDespues)) ? catalogoPorIndice[Number(entradaDespues)] : null);
     if (!destino || destino.id === id) return { ok: false, error: 'Selecciona una etapa válida para definir la posición.' };
@@ -738,13 +749,17 @@ export const editarEstadoPersonalizado = (id, cambios, rol = 'jefe') => {
     order.splice(pos >= 0 ? pos + 1 : order.length, 0, id);
   }
 
-  d.estados[idx] = { ...d.estados[idx], nombre, fase, responsableRol, subtitulo, personalizado: true };
+  d.estados[idx] = personalizado
+    ? { ...d.estados[idx], nombre, fase, responsableRol, subtitulo, personalizado: true }
+    : { ...d.estados[idx], nombre, fase, subtitulo };
   d.ordenEstados = order;
-  d.sitios.forEach(sitio => {
-    if (Number(sitio.estado) === idx) {
-      sitio.responsable = ROLES_ESTADO[responsableRol];
-    }
-  });
+  if (personalizado) {
+    d.sitios.forEach(sitio => {
+      if (Number(sitio.estado) === idx) {
+        sitio.responsable = ROLES_ESTADO[responsableRol];
+      }
+    });
+  }
   guardar(d);
   const estado = listarEstados().find(item => item.id === id);
   return { ok: true, estado };

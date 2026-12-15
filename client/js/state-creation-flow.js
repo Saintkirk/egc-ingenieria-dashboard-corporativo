@@ -3,7 +3,7 @@ import {
   crearEstadoPersonalizado, editarEstadoPersonalizado, eliminarEstadoPersonalizado,
 } from './store.js';
 import { esc, mostrarAviso } from './ui.js';
-import { abrirModalConfirmacion, abrirModalEditarEstado } from './modal.js';
+import { abrirModalConfirmacion, abrirModalEditarEstado, abrirModalInfo } from './modal.js';
 import { actualizarNotificaciones } from './notifications.js';
 
 const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etiqueta ?? 'Sin fase';
@@ -27,14 +27,14 @@ function renderizarEstados() {
   if (!lista) return;
   lista.innerHTML = estados.map(estado => {
     const enEtapa = conteoPorIndice.get(estado.index) ?? 0;
-    const accionesHtml = estado.personalizado
-      ? `<div class="configured-state-actions">
-          <button type="button" class="configured-state-btn" data-edit-state="${esc(estado.id)}">Editar</button>
-          <button type="button" class="configured-state-btn configured-state-btn--danger" data-delete-state="${esc(estado.id)}">Eliminar</button>
-        </div>`
-      : '';
+    const accionesHtml = `<div class="configured-state-actions">
+      <button type="button" class="configured-state-btn" data-edit-state="${esc(estado.id)}">Editar</button>
+      <button type="button" class="configured-state-btn configured-state-btn--danger" data-delete-state="${esc(estado.id)}">Eliminar</button>
+    </div>`;
     const badges = [
-      estado.personalizado ? '<span class="configured-state-badge">Personalizado</span>' : '',
+      estado.personalizado
+        ? '<span class="configured-state-badge">Personalizado</span>'
+        : '<span class="configured-state-badge configured-state-badge--base">Plantilla base</span>',
       enEtapa > 0 ? `<span class="configured-state-sites">${enEtapa} ${enEtapa === 1 ? 'sitio' : 'sitios'}</span>` : '',
     ].filter(Boolean).join('');
 
@@ -93,7 +93,7 @@ export function initStateCreationFlow(rol = 'jefe') {
       const estados = listarEstados();
       const idxOrden = estados.findIndex(item => item.id === id);
       const estado = estados[idxOrden];
-      if (!estado || !estado.personalizado) return;
+      if (!estado) return;
       const etapasPosicion = estados.filter(item => item.id !== id && item.id !== 'base-14');
       const previo = idxOrden > 0 ? estados[idxOrden - 1] : etapasPosicion[0];
       const cambios = await abrirModalEditarEstado({
@@ -113,10 +113,16 @@ export function initStateCreationFlow(rol = 'jefe') {
       renderizarEstados();
       actualizarNotificaciones(rol);
       if (message) {
-        message.textContent = `Estado «${res.estado.nombre}» actualizado (etapa ${String(res.estado.posicion).padStart(2, '0')} · ${ROLES_ESTADO[res.estado.responsableRol]}).`;
+        message.textContent = `Estado «${res.estado.nombre}» actualizado (etapa ${String(res.estado.posicion).padStart(2, '0')}).`;
         message.dataset.type = 'success';
       }
-      mostrarAviso({ titulo: 'Estado actualizado', texto: `<b>${esc(res.estado.nombre)}</b> se actualizó en el flujo.`, detalle: `Fase ${esc(etiquetaFase(res.estado.fase))} · Responsable: ${ROLES_ESTADO[res.estado.responsableRol]}.` });
+      mostrarAviso({
+        titulo: 'Estado actualizado',
+        texto: `<b>${esc(res.estado.nombre)}</b> se actualizó en el flujo.`,
+        detalle: res.estado.personalizado
+          ? `Fase ${esc(etiquetaFase(res.estado.fase))} · Responsable: ${ROLES_ESTADO[res.estado.responsableRol]}.`
+          : `Fase ${esc(etiquetaFase(res.estado.fase))} · Plantilla operativa actualizada en esta demo.`,
+      });
       return;
     }
 
@@ -124,11 +130,20 @@ export function initStateCreationFlow(rol = 'jefe') {
     if (btnDelete) {
       const id = btnDelete.dataset.deleteState;
       const estado = listarEstados().find(item => item.id === id);
-      if (!estado || !estado.personalizado) return;
+      if (!estado) return;
+      if (!estado.personalizado) {
+        await abrirModalInfo({
+          titulo: `Etapa de plantilla base · «${estado.nombre}»`,
+          mensaje: 'Esta etapa pertenece al flujo operativo base configurado para la demo de EGC Ingeniería y mantiene transiciones activas en el sistema.',
+          detalle: 'En despliegues multi-empresa para otras compañías de telecomunicaciones, cada organización define su propio catálogo inicial de etapas (con más o menos pasos). En esta demo puedes editar su nombre/descripción o agregar, editar y eliminar etapas personalizadas.',
+          textoConfirmar: 'Entendido',
+        });
+        return;
+      }
       const sitiosAfectados = listarSitios().filter(s => Number(s.estado) === estado.index);
       const detalle = sitiosAfectados.length
         ? `Hay ${sitiosAfectados.length} ${sitiosAfectados.length === 1 ? 'sitio' : 'sitios'} actualmente en esta etapa (${sitiosAfectados.map(s => s.id).join(', ')}). Al eliminarla se reubicarán de forma segura en su etapa operativa base.`
-        : 'Ningún sitio se encuentra actualmente en esta etapa; los 15 estados canónicos permanecerán intactos.';
+        : 'Ningún sitio se encuentra actualmente en esta etapa; las etapas base permanecerán intactas.';
       const confirmado = await abrirModalConfirmacion({
         titulo: `Eliminar etapa «${estado.nombre}»`,
         mensaje: `¿Confirmas que deseas eliminar la etapa personalizada «${estado.nombre}» del flujo operativo?`,

@@ -299,7 +299,13 @@ export async function abrirModalArchivos({ sitio }) {
   });
 }
 
-export async function abrirModalEditarEstado({ estado, fases, roles, etapasPosicion, despuesDeActual }) {
+export async function abrirModalInfo({ titulo, mensaje, detalle = '', textoConfirmar = 'Entendido' }) {
+  const cuerpoHtml = `<p class="egc-modal-message">${esc(mensaje)}</p>${detalle ? `<p class="egc-modal-help">${esc(detalle)}</p>` : ''}`;
+  await montarDialogo({ titulo, cuerpoHtml, textoConfirmar, soloLectura: true });
+}
+
+export async function abrirModalEditarEstado({ estado, fases, roles, etapasPosicion = [], despuesDeActual = '' }) {
+  const esBase = !estado.personalizado;
   const campos = [
     {
       nombre: 'nombre',
@@ -317,25 +323,29 @@ export async function abrirModalEditarEstado({ estado, fases, roles, etapasPosic
       opciones: fases.map(f => ({ valor: f.id, etiqueta: f.etiqueta })),
       requerido: true,
     },
-    {
-      nombre: 'despuesDe',
-      etiqueta: 'Ubicar después de',
-      tipo: 'select',
-      valor: despuesDeActual ?? '',
-      opciones: etapasPosicion.map(e => ({
-        valor: e.id,
-        etiqueta: `${String(e.posicion).padStart(2, '0')} · ${e.nombre}`,
-      })),
-      requerido: true,
-    },
-    {
-      nombre: 'responsableRol',
-      etiqueta: 'Rol responsable de avanzar',
-      tipo: 'select',
-      valor: estado.responsableRol ?? '',
-      opciones: Object.entries(roles).map(([valor, etiqueta]) => ({ valor, etiqueta })),
-      requerido: true,
-    },
+    ...(esBase
+      ? []
+      : [
+        {
+          nombre: 'despuesDe',
+          etiqueta: 'Ubicar después de',
+          tipo: 'select',
+          valor: despuesDeActual ?? '',
+          opciones: etapasPosicion.map(e => ({
+            valor: e.id,
+            etiqueta: `${String(e.posicion).padStart(2, '0')} · ${e.nombre}`,
+          })),
+          requerido: true,
+        },
+        {
+          nombre: 'responsableRol',
+          etiqueta: 'Rol responsable de avanzar',
+          tipo: 'select',
+          valor: estado.responsableRol ?? '',
+          opciones: Object.entries(roles).map(([valor, etiqueta]) => ({ valor, etiqueta })),
+          requerido: true,
+        },
+      ]),
     {
       nombre: 'subtitulo',
       etiqueta: 'Descripción corta / subtítulo (opcional)',
@@ -347,7 +357,9 @@ export async function abrirModalEditarEstado({ estado, fases, roles, etapasPosic
   ];
   return montarDialogo({
     titulo: `Editar etapa «${estado.nombre}»`,
-    subtitulo: 'Los cambios se reflejan inmediatamente en el flujo, filtros y responsables activos.',
+    subtitulo: esBase
+      ? 'Etapa base de la plantilla EGC: puedes ajustar su nombre, fase o subtítulo para adaptarlo a tu operación manteniendo las transiciones activas.'
+      : 'Los cambios se reflejan inmediatamente en el flujo, filtros y responsables activos.',
     cuerpoHtml: campos.map(renderCampoHtml).join(''),
     textoConfirmar: 'Guardar cambios',
   });

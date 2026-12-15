@@ -368,8 +368,12 @@ describe('estados operativos configurables', () => {
     expect(paso.ok).toBe(true);
     expect(paso.sitio.estado).toBe(c1.estado.index);
 
-    // Editar c1: cambiar nombre, responsable y mover después de base-1
-    expect(editarEstadoPersonalizado('base-0', { nombre: 'Hack' }, 'jefe')).toMatchObject({ ok: false });
+    // Editar etiqueta/subtítulo de una etapa base está permitido para adaptar la plantilla a otra empresa,
+    // pero otros roles no pueden editar
+    expect(editarEstadoPersonalizado('base-0', { nombre: 'Ingreso de requerimiento', subtitulo: 'Recepción inicial' }, 'jefe')).toMatchObject({
+      ok: true,
+      estado: { id: 'base-0', nombre: 'Ingreso de requerimiento', subtitulo: 'Recepción inicial' },
+    });
     expect(editarEstadoPersonalizado(c1.estado.id, { nombre: 'Permiso HSE' }, 'revisor')).toMatchObject({ ok: false });
     const editado = editarEstadoPersonalizado(c1.estado.id, {
       nombre: 'Permiso HSE',
