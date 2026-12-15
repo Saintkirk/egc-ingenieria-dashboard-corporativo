@@ -4,6 +4,7 @@ import {
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { avisoTransicion, avisoRechazo, checklistHtml, esc } from './ui.js';
+import { actualizarNotificaciones } from './notifications.js';
 
 const ESTADOS_EN_COLA = new Set([6, 7, 8, 9, 10]);
 const requiereDibujante = sitio => ['TSS Nuevo', 'Survey'].includes(sitio.tipo);
@@ -156,7 +157,7 @@ export function initReviewFlow(rol = 'revisor') {
     summary.innerHTML = `<b>Estado:</b> ${esc(meta?.nombre ?? 'Personalizado')} · ${esc(sitio.cliente)} · ${esc(resumenEntregables(sitio))}${esc(rondaInfo)}${esc(entregaInfo)}${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio, 'Requisitos del expediente')}`;
     controls.innerHTML = controlesHtml(sitio);
   };
-  const refresh = () => { renderQueue(); renderPanel(); };
+  const refresh = () => { renderQueue(); renderPanel(); actualizarNotificaciones(rol); };
   const selectSite = id => {
     if (!obtenerSitio(id)) return;
     selectedId = id;

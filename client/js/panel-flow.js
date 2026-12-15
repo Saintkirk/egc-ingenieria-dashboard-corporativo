@@ -8,6 +8,7 @@ import { chip, esc, mostrarAviso } from './ui.js';
 import { renderAnaliticaEjecutivaHtml } from './analytics.js';
 import { descargarCsvReporte } from './export-report.js';
 import { abrirModalConfirmacion } from './modal.js';
+import { actualizarNotificaciones } from './notifications.js';
 
 const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etiqueta ?? 'Sin fase';
 const contarIndices = (conteo, indices) => indices.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
@@ -222,6 +223,7 @@ function renderizarPanel(rol) {
   }
   const status = document.querySelector('[data-panel-status]');
   if (status) status.textContent = `Panel actualizado: ${sitios.length} sitios, ${estados.length} estados y ${atrasados} atrasos.`;
+  actualizarNotificaciones(rol);
   document.querySelector('main.content')?.setAttribute('aria-busy', 'false');
 }
 

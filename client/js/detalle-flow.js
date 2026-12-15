@@ -7,6 +7,7 @@ import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso, mostrarAccesoDenegado } from './ui.js';
 import { abrirModalArchivos, abrirModalConfirmacion, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
 import { formatoCLP } from './analytics.js';
+import { actualizarNotificaciones } from './notifications.js';
 
 const sitioPorDefecto = rol => {
   const propios = listarSitios().filter(s => esPropio(rol, s));
@@ -201,6 +202,7 @@ export function initDetalleFlow(rol) {
     const sitio = obtenerSitio(activeId);
     if (!sitio) return;
     pintarSelector();
+    actualizarNotificaciones(rol);
     const estadoActual = listarEstados().find(estado => estado.index === Number(sitio.estado));
     document.title = `Detalle del sitio ${sitio.id} · EGC Ingeniería`;
     document.querySelector('.top h1').textContent = `Sitio ${sitio.id} · ${sitio.nombre}`;

@@ -1,6 +1,7 @@
 import { svgIcon, ICONS } from './icons.js';
 import { ROLES, MENU_PUBLICO, urlPara } from './roles.js';
 import { obtenerTemaActual, sincronizarBotonesTema, themeToggleButtonHtml } from './theme.js';
+import { initNotificaciones } from './notifications.js';
 
 const buildNavLink = (archivo, label, icon, rol) => {
   const href = rol ? urlPara(archivo, rol) : archivo;
@@ -48,11 +49,12 @@ export function initDesktopNav(currentRoute, rol = null) {
       </div>
     </div>`;
 
-  // El encabezado muestra el selector de tema y al usuario del rol activo
+  // El encabezado muestra notificaciones, selector de tema y usuario del rol activo
   const usuario = document.querySelector('.top .u');
   const toggleHtml = themeToggleButtonHtml(obtenerTemaActual());
   if (rol && usuario) {
-    usuario.innerHTML = `${toggleHtml}<span class="user-email">${ROLES[rol].correo}</span><span class="user-divider" aria-hidden="true">|</span>${logoutButtonHtml('Salir', 'user-exit')}`;
+    usuario.innerHTML = `<span class="notif-slot" data-notif-slot></span>${toggleHtml}<span class="user-email">${ROLES[rol].correo}</span><span class="user-divider" aria-hidden="true">|</span>${logoutButtonHtml('Salir', 'user-exit')}`;
+    initNotificaciones(rol);
   } else if (usuario) {
     usuario.insertAdjacentHTML('afterbegin', toggleHtml);
   }

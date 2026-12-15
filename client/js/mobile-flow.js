@@ -7,6 +7,7 @@ import {
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso } from './ui.js';
 import { abrirModalConfirmacion, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
+import { actualizarNotificaciones } from './notifications.js';
 
 const EVIDENCIAS_TERRENO = [['fotografias', 'Fotografías'], ['croquis', 'Croquis'], ['informe', 'Informe de visita']];
 const metaHtml = s => `${esc(s.cliente)} · ${esc(s.tipo)} · Plazo ${s.plazo.slice(0, 5)}`;
@@ -79,6 +80,7 @@ function iniciar(rol, filtro, vacio) {
     const sitios = listarSitios().filter(filtro);
     lista.innerHTML = sitios.length ? sitios.map(s => tarjeta(s, rol)).join('') : `<div class="card"><p class="text-sm text-muted">${typeof vacio === 'function' ? vacio() : vacio}</p></div>`;
     if (idDestacado) lista.querySelector(`[data-sitio="${CSS.escape(idDestacado)}"] .chip`)?.classList.add('chip-nuevo');
+    actualizarNotificaciones(rol);
   };
 
   lista.addEventListener('click', async e => {

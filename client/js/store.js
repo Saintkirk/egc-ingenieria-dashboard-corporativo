@@ -360,6 +360,7 @@ export const reiniciarDemo = () => {
   try {
     localStorage.removeItem(CLAVE);
     localStorage.removeItem(CLAVE_EQUIPO_TERRENO);
+    localStorage.removeItem('egc-notif-leidas');
   } catch { /* sin almacenamiento */ }
   sincronizarCatalogo(crearSemilla());
 };
