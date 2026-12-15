@@ -205,12 +205,27 @@ function sincronizarCatalogo(d) {
 }
 
 export const ESTADOS_SIN_ATRASO = new Set([9, 11, 12, 13, 14]);
+export const VENTANA_REVERSION_FALLIDA_MS = 60 * 60 * 1000;
+
 export const esVisitaFallida = sitio => Boolean(
   Number(sitio?.estado) === 14
   || sitio?.motivoVisitaFallida
   || sitio?.facturacion?.tipo === 'visita_fallida'
-  || (Array.isArray(sitio?.historial) && sitio.historial.some(item => Number(item.estado) === 14))
 );
+
+export function tiempoRestanteReversionFallida(sitio, ahora = Date.now()) {
+  if (Number(sitio?.estado) !== 14) return 0;
+  const registradaEn = Number(sitio?.visitaFallidaRegistradaEn);
+  if (!Number.isFinite(registradaEn) || registradaEn <= 0) return 0;
+  const restante = (registradaEn + VENTANA_REVERSION_FALLIDA_MS) - ahora;
+  return restante > 0 ? restante : 0;
+}
+
+export function puedeRevertirVisitaFallida(rol, sitio, ahora = Date.now()) {
+  if (!['terreno', 'jefe'].includes(rol)) return false;
+  if (!sitio || !esPropio(rol, sitio)) return false;
+  return tiempoRestanteReversionFallida(sitio, ahora) > 0;
+}
 
 function parsearPlazoLocal(valor) {
   const texto = String(valor ?? '').trim();
@@ -552,7 +567,11 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
   if (accion.id === 'aprobar_cliente') delete sitio.observacion;
   if (accion.id === 'derivar_observacion_cliente') sitio.observacionDestino = detalles.destino;
   if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; sitio.revision = null; }
-  if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id)) sitio.motivoVisitaFallida = motivo;
+  if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id)) {
+    sitio.motivoVisitaFallida = motivo;
+    sitio.visitaFallidaRegistradaEn = Number.isFinite(Number(detalles.ahora)) ? Number(detalles.ahora) : Date.now();
+    sitio.estadoPrevioFallida = accion.desde;
+  }
   if (['anular', 'anular_programado'].includes(accion.id)) sitio.motivoAnulacion = motivo;
   if (accion.id === 'entregar') {
     const canal = detalles.canalEntrega === 'correo' ? 'correo' : 'plataforma';
@@ -575,6 +594,8 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
       moneda: 'CLP',
       tipo: accion.id === 'facturar_fallida' ? 'visita_fallida' : 'normal',
     };
+    delete sitio.visitaFallidaRegistradaEn;
+    delete sitio.estadoPrevioFallida;
   }
 
   const destinoBase = Number.isInteger(accion.estadoFinal) ? accion.estadoFinal : accion.hacia;
@@ -682,6 +703,33 @@ export const crearEstadoPersonalizado = (entrada, rol = 'jefe') => {
   guardar(d);
   const estado = listarEstados().find(item => item.id === id);
   return { ok: true, estado };
+};
+
+export const revertirVisitaFallida = (id, rol, { motivo = '', ahora = Date.now() } = {}) => {
+  const d = datos();
+  const sitio = d.sitios.find(item => item.id === id);
+  if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
+  if (Number(sitio.estado) !== 14) return { ok: false, error: 'Solo se puede revertir un sitio que esté en estado «Visita fallida».' };
+  if (!['terreno', 'jefe'].includes(rol)) return { ok: false, error: 'Tu rol no puede revertir una visita fallida.' };
+  if (!esPropio(rol, sitio)) return { ok: false, error: `El sitio pertenece a ${sitio.equipo}, no a tu equipo.` };
+  if (tiempoRestanteReversionFallida(sitio, ahora) <= 0) {
+    return { ok: false, error: 'El plazo hábil de 60 minutos para revertir la visita fallida ya expiró.' };
+  }
+  const estadoDestino = [1, 2].includes(Number(sitio.estadoPrevioFallida)) ? Number(sitio.estadoPrevioFallida) : 1;
+  const desdeNombre = estadoNombre(sitio.estado);
+  const motivoLimpio = String(motivo ?? '').trim();
+  sitio.estado = estadoDestino;
+  sitio.responsable = sitio.equipo;
+  delete sitio.motivoVisitaFallida;
+  delete sitio.visitaFallidaRegistradaEn;
+  delete sitio.estadoPrevioFallida;
+  sitio.atraso = calcularAtrasoSitio(sitio);
+  registrarEstadoActual(
+    sitio,
+    `${quienEjecuta(rol, sitio)} revirtió la visita fallida dentro del plazo de 1 hora${motivoLimpio ? ` (${motivoLimpio})` : ''}`,
+  );
+  guardar(d);
+  return { ok: true, sitio, desde: desdeNombre, hacia: estadoNombre(sitio.estado), remote: false };
 };
 
 export const contarPorEstado = () => {

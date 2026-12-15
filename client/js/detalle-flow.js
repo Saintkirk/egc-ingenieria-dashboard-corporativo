@@ -1,10 +1,11 @@
 import {
   ESTADOS, ACTORES, listarEstados, listarSitios, obtenerSitio, obtenerEstadoOperativo, obtenerEquipoTerrenoActivo,
-  accionSiguiente, accionesAlternativas, motivoBloqueo, esPropio, aplicarAccion, registrarEvidencia, requisitosSitio, esVisitaFallida,
+  accionSiguiente, accionesAlternativas, motivoBloqueo, esPropio, aplicarAccion, registrarEvidencia, requisitosSitio,
+  esVisitaFallida, puedeRevertirVisitaFallida, revertirVisitaFallida, tiempoRestanteReversionFallida,
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso, mostrarAccesoDenegado } from './ui.js';
-import { abrirModalArchivos, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
+import { abrirModalArchivos, abrirModalConfirmacion, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
 import { formatoCLP } from './analytics.js';
 
 const sitioPorDefecto = rol => {
@@ -142,8 +143,13 @@ const accionesHtml = (rol, sitio) => {
   } else {
     principal = `<p class="text-sm text-muted mt-2">Sin acciones para tu rol en «${esc(ESTADOS[sitio.estado] ?? 'Estado personalizado')}».</p>`;
   }
-  const excepcionesHtml = alternativas.length ? `<div class="mt-3"><b>Acciones excepcionales del Jefe</b><div class="flex gap-2 mt-2 flex-wrap">${alternativas.map(accion => `<button class="btn g" type="button" data-accion="${esc(accion.id)}">${esc(accion.etiqueta)}</button>`).join('')}</div><small class="text-sm text-muted">Se solicitará un motivo antes de registrar una excepción.</small></div>` : '';
-  return `<b class="mt-3" style="display:block">Acciones disponibles para tu rol (${esc(etiqueta)})</b>${principal}${excepcionesHtml}<div class="flex gap-2 mt-2 flex-wrap"><button class="btn g" type="button" data-drive>Ver archivos registrados</button><a class="btn g" href="${urlPara(inicio, rol)}">${rol === 'jefe' ? 'Volver al panel' : 'Volver a mi inicio'}</a></div>`;
+  const excepcionesHtml = alternativas.length ? `<div class="mt-3"><b>Acciones excepcionales${rol === 'jefe' ? ' del Jefe' : ''}</b><div class="flex gap-2 mt-2 flex-wrap">${alternativas.map(accion => `<button class="btn g" type="button" data-accion="${esc(accion.id)}">${esc(accion.etiqueta)}</button>`).join('')}</div><small class="text-sm text-muted">Se solicitará un motivo y confirmación antes de registrar una excepción.</small></div>` : '';
+  const puedeRevertir = puedeRevertirVisitaFallida(rol, sitio);
+  const minutosRestantes = puedeRevertir ? Math.max(1, Math.ceil(tiempoRestanteReversionFallida(sitio) / 60000)) : 0;
+  const reversionHtml = puedeRevertir
+    ? `<div class="reversion-window-notice mt-3"><b>Ventana hábil de reversión (1 hora)</b><span>Quedan <strong>${minutosRestantes} min</strong> para cancelar esta visita fallida y retomar el trabajo si cambiaron las condiciones en terreno.</span><div class="mt-2"><button class="btn g" type="button" data-revertir-fallida>Revertir visita fallida</button></div></div>`
+    : '';
+  return `<b class="mt-3" style="display:block">Acciones disponibles para tu rol (${esc(etiqueta)})</b>${principal}${reversionHtml}${excepcionesHtml}<div class="flex gap-2 mt-2 flex-wrap"><button class="btn g" type="button" data-drive>Ver archivos registrados</button><a class="btn g" href="${urlPara(inicio, rol)}">${rol === 'jefe' ? 'Volver al panel' : 'Volver a mi inicio'}</a></div>`;
 };
 
 export function initDetalleFlow(rol) {
@@ -226,9 +232,22 @@ export function initDetalleFlow(rol) {
           subtitulo: `Sitio ${sitio.id} · ${sitio.nombre} (${sitio.cliente})`,
           etiqueta: esAnulacion ? 'Motivo de anulación' : 'Motivo de la visita fallida',
           placeholder: esAnulacion ? 'Ej.: Sitio cancelado por el cliente antes de la visita…' : 'Ej.: Acceso cerrado o permiso pendiente en terreno…',
-          textoConfirmar: esAnulacion ? 'Confirmar anulación' : 'Registrar visita fallida',
+          textoConfirmar: 'Continuar',
         });
         if (!motivo) return;
+        const confirmado = await abrirModalConfirmacion({
+          titulo: esAnulacion ? 'Confirmar anulación definitiva' : 'Confirmar visita fallida',
+          mensaje: esAnulacion
+            ? `¿Confirmas anular el sitio ${sitio.id} · ${sitio.nombre}?`
+            : `¿Confirmas marcar el sitio ${sitio.id} · ${sitio.nombre} como «Visita fallida»?`,
+          detalle: esAnulacion
+            ? `Motivo: «${motivo}». El estado Anulado es final y bloquea la facturación.`
+            : `Motivo: «${motivo}». El Jefe verá el cambio de inmediato; Terreno tendrá 60 minutos hábiles para revertirlo si cambian las condiciones.`,
+          textoConfirmar: esAnulacion ? 'Confirmar anulación' : 'Confirmar visita fallida',
+          textoCancelar: 'Volver atrás',
+          variante: 'peligro',
+        });
+        if (!confirmado) return;
         detalles = { motivo };
       } else if (accion === 'visita' && sitio.cliente === 'WOM') {
         const validacionRf = await abrirModalValidacionRf({ sitio });
@@ -241,6 +260,21 @@ export function initDetalleFlow(rol) {
       if (!result.ok) return avisoRechazo(result.error, etiqueta);
       Object.assign(sitio, result.sitio); pintar(); avisoTransicion(result, etiqueta, result.remote);
     }));
+    document.querySelector('[data-revertir-fallida]')?.addEventListener('click', async () => {
+      const minutos = Math.max(1, Math.ceil(tiempoRestanteReversionFallida(sitio) / 60000));
+      const confirmado = await abrirModalConfirmacion({
+        titulo: 'Revertir visita fallida',
+        mensaje: `¿Cancelar la visita fallida del sitio ${sitio.id} · ${sitio.nombre} y retomar el flujo de visita?`,
+        detalle: `Plazo hábil vigente (${minutos} min restantes). El movimiento quedará auditado en el historial del sitio.`,
+        textoConfirmar: 'Sí, revertir visita fallida',
+        textoCancelar: 'Mantener como fallida',
+        variante: 'primario',
+      });
+      if (!confirmado) return;
+      const result = revertirVisitaFallida(sitio.id, rol, { motivo: 'Condiciones favorables retomadas en terreno' });
+      if (!result.ok) return avisoRechazo(result.error, etiqueta);
+      Object.assign(sitio, result.sitio); pintar(); avisoTransicion(result, etiqueta, false);
+    });
     document.querySelector('[data-drive]')?.addEventListener('click', () => { void abrirModalArchivos({ sitio }); });
   };
   pintar();

@@ -2,10 +2,11 @@
 import {
   ESTADOS, ACTORES, listarSitios, obtenerSitio, obtenerEstado, accionSiguiente, motivoBloqueo, aplicarAccion,
   registrarEvidencia, obtenerEquipoTerrenoActivo, fijarEquipoTerrenoActivo,
+  puedeRevertirVisitaFallida, revertirVisitaFallida, tiempoRestanteReversionFallida,
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso } from './ui.js';
-import { abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
+import { abrirModalConfirmacion, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
 
 const EVIDENCIAS_TERRENO = [['fotografias', 'Fotografías'], ['croquis', 'Croquis'], ['informe', 'Informe de visita']];
 const metaHtml = s => `${esc(s.cliente)} · ${esc(s.tipo)} · Plazo ${s.plazo.slice(0, 5)}`;
@@ -49,7 +50,15 @@ function tarjeta(s, rol) {
   const visitaFallidaId = s.estado === 1 ? 'visita_fallida' : 'visita_fallida_visitado';
   const visitaFallida = rol === 'terreno' && [1, 2].includes(s.estado)
     ? `<button class="btn g" type="button" data-accion="${visitaFallidaId}">Registrar visita fallida</button>` : '';
-  const acciones = `<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
+  const puedeRevertir = rol === 'terreno' && puedeRevertirVisitaFallida(rol, s);
+  const minutosRestantes = puedeRevertir ? Math.max(1, Math.ceil(tiempoRestanteReversionFallida(s) / 60000)) : 0;
+  const avisoReversion = puedeRevertir
+    ? `<div class="reversion-window-notice"><b>Visita fallida notificada al Jefe · Ventana hábil activa</b><span>Quedan <strong>${minutosRestantes} min</strong> para cancelar esta visita fallida y retomar el sitio si cambiaron las condiciones en terreno.</span></div>`
+    : '';
+  const botonRevertir = puedeRevertir
+    ? '<button class="btn g" type="button" data-revertir-fallida>Revertir visita fallida</button>'
+    : '';
+  const acciones = `<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}${botonRevertir}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
   return `
       <article class="card" data-sitio="${esc(s.id)}">
         <div class="card-heading"><b>${esc(s.id)} · ${esc(s.nombre)}</b>${chip(s.estado, { atraso: s.atraso })}</div>
@@ -57,7 +66,7 @@ function tarjeta(s, rol) {
         ${rol === 'terreno' ? ubicacionTerrenoHtml(s) : ''}
         ${checklistHtml(s, rol === 'terreno' ? 'Evidencias para entregar a revisión' : 'Requisitos de producción')}
         ${evidenciasRapidasHtml(s, rol)}
-        ${nota}${sinAccion}
+        ${avisoReversion}${nota}${sinAccion}
         ${acciones}
       </article>`;
 }
@@ -89,6 +98,28 @@ function iniciar(rol, filtro, vacio) {
       return;
     }
 
+    const revertBtn = e.target.closest('[data-revertir-fallida]');
+    if (revertBtn) {
+      const id = revertBtn.closest('[data-sitio]').dataset.sitio;
+      const sitio = obtenerSitio(id);
+      if (!sitio) return;
+      const minutos = Math.max(1, Math.ceil(tiempoRestanteReversionFallida(sitio) / 60000));
+      const confirmado = await abrirModalConfirmacion({
+        titulo: 'Revertir visita fallida',
+        mensaje: `¿Cancelar la visita fallida del sitio ${sitio.id} · ${sitio.nombre} y volver a dejarlo habilitado para visitar?`,
+        detalle: `Aún estás dentro del plazo hábil (${minutos} min restantes). El cambio quedará registrado en el historial para el Jefe de área.`,
+        textoConfirmar: 'Sí, revertir visita fallida',
+        textoCancelar: 'Mantener como fallida',
+        variante: 'primario',
+      });
+      if (!confirmado) return;
+      const res = revertirVisitaFallida(id, rol, { motivo: 'Condiciones favorables retomadas en terreno' });
+      if (!res.ok) { avisoRechazo(res.error, ROLES[rol].etiqueta); return; }
+      pintar(id);
+      avisoTransicion(res, ROLES[rol].etiqueta);
+      return;
+    }
+
     const boton = e.target.closest('[data-accion]');
     if (!boton) return;
     const id = boton.closest('[data-sitio]').dataset.sitio;
@@ -101,9 +132,18 @@ function iniciar(rol, filtro, vacio) {
         subtitulo: sitio ? `Sitio ${sitio.id} · ${sitio.nombre} (${sitio.comuna})` : '',
         etiqueta: 'Motivo de la visita fallida',
         placeholder: 'Ej.: Acceso cerrado, cliente no disponible o condición climática adversa…',
-        textoConfirmar: 'Registrar visita fallida',
+        textoConfirmar: 'Continuar',
       });
       if (!motivo) return;
+      const confirmado = await abrirModalConfirmacion({
+        titulo: 'Confirmar visita fallida',
+        mensaje: `¿Confirmas marcar el sitio ${sitio?.id ?? id} · ${sitio?.nombre ?? ''} como «Visita fallida»?`,
+        detalle: `Motivo: «${motivo}». Se avisará de inmediato al Jefe de área; tendrás 60 minutos hábiles para revertir este estado si cambian las condiciones en terreno.`,
+        textoConfirmar: 'Confirmar visita fallida',
+        textoCancelar: 'Volver atrás',
+        variante: 'peligro',
+      });
+      if (!confirmado) return;
       datos = { motivo };
     } else if (accionId === 'visita' && sitio?.cliente === 'WOM') {
       const validacionRf = await abrirModalValidacionRf({ sitio });
@@ -136,7 +176,7 @@ export function initTerrenoFlow(rol) {
 
   const pintar = iniciar(
     rol,
-    s => s.equipo === obtenerEquipoTerrenoActivo() && (((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno')) || estadoPersonalizadoAsignado(s, rol)),
+    s => s.equipo === obtenerEquipoTerrenoActivo() && (((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno') || puedeRevertirVisitaFallida(rol, s)) || estadoPersonalizadoAsignado(s, rol)),
     () => `No hay visitas pendientes asignadas a ${obtenerEquipoTerrenoActivo()} en este momento.`,
   );
 

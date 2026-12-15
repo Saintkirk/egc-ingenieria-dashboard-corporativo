@@ -2278,3 +2278,34 @@ table.res tbody tr:hover td {
   background: rgba(59, 130, 246, 0.22);
   color: #93c5fd;
 }
+
+/* Aviso de ventana hábil de 60 min para revertir visita fallida */
+.reversion-window-notice {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid #f5c37a;
+  border-left: 4px solid #d97706;
+  border-radius: 8px;
+  background: #fff8eb;
+  color: #78350f;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.reversion-window-notice b {
+  color: #92400e;
+  font-size: 12px;
+}
+
+:root[data-theme="dark"] .reversion-window-notice {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.4);
+  border-left-color: #fbbf24;
+  color: #fef3c7;
+}
+
+:root[data-theme="dark"] .reversion-window-notice b {
+  color: #fde68a;
+}

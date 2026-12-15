@@ -6,6 +6,8 @@ import {
   buscarExistente, registrarSitio, calcularAtrasoSitio,
   coordenadasPorComuna, resolverCoordenadas,
   esPropio, obtenerEquipoTerrenoActivo, fijarEquipoTerrenoActivo,
+  puedeRevertirVisitaFallida, revertirVisitaFallida, tiempoRestanteReversionFallida,
+  VENTANA_REVERSION_FALLIDA_MS, esVisitaFallida,
 } from './store.js';
 
 const storage = new Map();
@@ -328,5 +330,29 @@ describe('estados operativos configurables', () => {
     expect(entrega.ok).toBe(true);
     expect(entrega.sitio).toMatchObject({ entregaNumero: 1, canalEntrega: 'correo' });
     expect(entrega.sitio.historial.at(-1).texto).toContain('por correo');
+  });
+
+  it('permite revertir una visita fallida dentro de 60 minutos y bloquea tras vencer el plazo', () => {
+    const t0 = 1_700_000_000_000;
+    const fallida = aplicarAccion('0412', 'visita_fallida', 'terreno', { motivo: 'Lluvia intensa', ahora: t0 });
+    expect(fallida.ok).toBe(true);
+    expect(fallida.sitio.estado).toBe(14);
+    expect(esVisitaFallida(fallida.sitio)).toBe(true);
+    expect(tiempoRestanteReversionFallida(fallida.sitio, t0 + 15 * 60 * 1000)).toBe(45 * 60 * 1000);
+    expect(puedeRevertirVisitaFallida('terreno', fallida.sitio, t0 + 30 * 60 * 1000)).toBe(true);
+    expect(puedeRevertirVisitaFallida('revisor', fallida.sitio, t0 + 30 * 60 * 1000)).toBe(false);
+    expect(puedeRevertirVisitaFallida('terreno', fallida.sitio, t0 + VENTANA_REVERSION_FALLIDA_MS + 1000)).toBe(false);
+
+    // Expirado -> bloquea
+    const vencido = revertirVisitaFallida('0412', 'terreno', { ahora: t0 + VENTANA_REVERSION_FALLIDA_MS + 1000 });
+    expect(vencido).toMatchObject({ ok: false, error: expect.stringContaining('60 minutos') });
+
+    // Dentro de la ventana -> revierte al estado previo (Visita programada = 1)
+    const revertido = revertirVisitaFallida('0412', 'terreno', { motivo: 'Despejó el clima', ahora: t0 + 20 * 60 * 1000 });
+    expect(revertido.ok).toBe(true);
+    expect(revertido.sitio.estado).toBe(1);
+    expect(esVisitaFallida(revertido.sitio)).toBe(false);
+    expect(revertido.sitio.historial.at(-1).texto).toContain('revirtió la visita fallida');
+    expect(aplicarAccion('0412', 'visita', 'terreno').ok).toBe(true);
   });
 });
