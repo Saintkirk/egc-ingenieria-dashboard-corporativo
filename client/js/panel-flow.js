@@ -232,9 +232,13 @@ export function initPanelFlow(rol = 'jefe') {
   // El filtro separa cuadrilla asignada vs responsable actual usando el catálogo de equipos y dibujantes.
   const filtroEquipo = document.getElementById('filtro-equipo');
   if (filtroEquipo) {
-    const optEquipos = EQUIPOS.map(nombre => `<option value="equipo:${esc(nombre)}">${esc(nombre)}</option>`).join('');
-    const optResponsables = ['Jefe de área', ...EQUIPOS, ...DIBUJANTES, 'Revisor']
-      .map(nombre => `<option value="responsable:${esc(nombre)}">${esc(nombre)}</option>`).join('');
+    const optEquipos = EQUIPOS.map(nombre => `<option value="equipo:${esc(nombre)}">${esc(nombre)} (todos sus sitios)</option>`).join('');
+    const optResponsables = [
+      '<option value="responsable:Jefe de área">Jefe de área</option>',
+      ...EQUIPOS.map(nombre => `<option value="responsable:${esc(nombre)}">${esc(nombre)} (en turno ahora)</option>`),
+      ...DIBUJANTES.map(nombre => `<option value="responsable:${esc(nombre)}">${esc(nombre)}</option>`),
+      '<option value="responsable:Revisor">Revisor</option>',
+    ].join('');
     filtroEquipo.innerHTML = `<option value="todos">Todos</option><optgroup label="Cuadrilla asignada">${optEquipos}</optgroup><optgroup label="Responsable actual">${optResponsables}</optgroup>`;
   }
   renderizarPanel(rol);

@@ -4,6 +4,7 @@ import {
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { avisoTransicion, avisoRechazo, checklistHtml, esc } from './ui.js';
+import { abrirModalEvidencia } from './modal.js';
 import { actualizarNotificaciones } from './notifications.js';
 
 const ESTADOS_EN_COLA = new Set([6, 7, 8, 9, 10]);
@@ -188,13 +189,16 @@ export function initReviewFlow(rol = 'revisor') {
   reviewCard.addEventListener('click', async event => {
     const fmButton = event.target.closest('[data-review-register-fm]');
     if (fmButton && selectedId) {
-      const result = registrarEvidencia(selectedId, 'fotomontaje', `fotomontaje-${selectedId}-v1`, rol);
+      const sitio = obtenerSitio(selectedId);
+      const carga = await abrirModalEvidencia({ tipo: 'fotomontaje', etiquetaTipo: 'Fotomontaje FM', sitio: sitio ?? { id: selectedId, nombre: selectedId, cliente: 'WOM', tipo: 'TSS Nuevo' } });
+      if (!carga) return;
+      const result = registrarEvidencia(selectedId, 'fotomontaje', carga.nombre, rol, { url: carga.url, nota: carga.nota });
       if (!result.ok) {
         setFeedback(result.error);
         avisoRechazo(result.error, ROLES[rol].etiqueta);
         return;
       }
-      setFeedback('Fotomontaje FM registrado en el expediente.');
+      setFeedback(`Fotomontaje FM (${carga.nombre}) registrado en el expediente.`);
       renderQueue();
       renderPanel();
       return;

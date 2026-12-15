@@ -290,25 +290,30 @@ function fechaRelativa(dias, referencia = new Date()) {
   return { iso: `${yyyy}-${mm}-${dd}`, dmy: `${dd}-${mm}-${yyyy}` };
 }
 const conHistorial = s => { s.historial = Array.from({ length: s.estado + 1 }, (_, i) => ({ fecha: FECHAS_SEMILLA[i], texto: textoHistorial(i, s), estado: i })); return s; };
-const crearSemilla = () => {
+const crearSemilla = (referencia = new Date()) => {
+  const v0412 = fechaRelativa(-10, referencia);
+  const v0388 = fechaRelativa(-9, referencia);
+  const v0431 = fechaRelativa(-2, referencia);
+  const v0377 = fechaRelativa(-10, referencia);
+  const v0420 = fechaRelativa(2, referencia);
   const sitios = [
-    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: '28-11-2026', estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 480000, montoFacturar: 480000, atraso: false },
-    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: '25-11-2026', estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, montoAdjudicado: 520000, montoFacturar: 520000, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, atraso: true },
-    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: '30-11-2026', estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, montoAdjudicado: 360000, montoFacturar: 360000, evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: false },
-    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: '24-11-2026', estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 290000, montoFacturar: 290000, atraso: true },
-    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: '02-12-2026', estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, montoAdjudicado: 240000, montoFacturar: 240000, atraso: false }
+    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: v0412.dmy, estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 480000, montoFacturar: 480000, atraso: true },
+    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: v0388.dmy, estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, montoAdjudicado: 520000, montoFacturar: 520000, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, atraso: true },
+    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: v0431.dmy, estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, montoAdjudicado: 360000, montoFacturar: 360000, evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: false },
+    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: v0377.dmy, estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 290000, montoFacturar: 290000, atraso: true },
+    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: v0420.dmy, estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, montoAdjudicado: 240000, montoFacturar: 240000, atraso: false }
   ].map(conHistorial);
   const valle = sitios.find(s => s.id === '0431'); valle.historial.splice(4, 0, { fecha: '21-11', texto: 'Revisor aprobó el informe', estado: null });
   const geodata = {
-    '0412': [-33.0458, -71.6197, 118, '2026-11-28'],
-    '0388': [-33.3662, -70.7351, 612, '2026-11-27'],
-    '0431': [-33.5104, -70.7528, 486, '2026-11-30'],
-    '0377': [-22.4544, -68.9294, 2260, '2026-11-26'],
-    '0420': [-33.5319, -70.6287, 570, '2026-12-02'],
+    '0412': [-33.0458, -71.6197, 118, v0412.iso, null],
+    '0388': [-33.3662, -70.7351, 612, v0388.iso, v0388.iso],
+    '0431': [-33.5104, -70.7528, 486, v0431.iso, v0431.iso],
+    '0377': [-22.4544, -68.9294, 2260, v0377.iso, v0377.iso],
+    '0420': [-33.5319, -70.6287, 570, v0420.iso, null],
   };
   sitios.forEach(s => {
-    const [latitud, longitud, elevacion, visitaProgramada] = geodata[s.id] ?? [];
-    Object.assign(s, { latitud, longitud, elevacion, visitaProgramada });
+    const [latitud, longitud, elevacion, visitaProgramada, visitaRealizada] = geodata[s.id] ?? [];
+    Object.assign(s, { latitud, longitud, elevacion, visitaProgramada, visitaRealizada });
   });
   return normalizarDatos({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) });
 };
@@ -436,6 +441,7 @@ export const editarSitio = (id, entrada = {}, actor = 'jefe') => {
   if (bloqueado) return { ok: false, error: `${CAMPOS_EDITABLES[bloqueado]} solo se puede cambiar antes de registrar la visita.` };
   const detalle = cambios.map(campo => `${CAMPOS_EDITABLES[campo].toLowerCase()}: ${textoValor(campo, sitio[campo])} → ${textoValor(campo, propuesta[campo])}`).join('; ');
   cambios.forEach(campo => { sitio[campo] = propuesta[campo]; });
+  if (cambios.includes('montoFacturar')) sitio.montoAdjudicado = propuesta.montoFacturar;
   if (cambios.includes('equipo') && Number(sitio.estado) === 1) sitio.responsable = sitio.equipo;
   sitio.historial.push({ fecha: hoy(), texto: `Jefe editó el sitio (${detalle})`, estado: null });
   guardar(d);

@@ -287,7 +287,8 @@ describe('estados operativos configurables', () => {
     expect(calcularAtrasoSitio({ plazo: '10-12-2026', estado: 13 }, hoy)).toBe(false);
 
     const semilla = listarSitios();
-    expect(semilla.every(s => typeof s.atraso === 'boolean')).toBe(true);
+    expect(semilla.filter(s => s.atraso).map(s => s.id).sort()).toEqual(['0377', '0388', '0412']);
+    expect(semilla.filter(s => !s.atraso).map(s => s.id).sort()).toEqual(['0420', '0431']);
   });
 
   it('persiste validación RF en visitas WOM y metadatos Drive en evidencias', () => {

@@ -2796,3 +2796,32 @@ table.res tbody tr:hover td {
   padding-top: 14px;
   border-top: 1px solid var(--egc-border-soft);
 }
+
+/* Panel desplegable de edición de sitio en detalle.html */
+[data-edicion] {
+  padding: 12px 14px;
+  border: 1px solid var(--egc-border-strong);
+  border-radius: 9px;
+  background: #f6f9fe;
+}
+
+[data-edicion] summary {
+  cursor: pointer;
+  color: var(--egc-navy);
+}
+
+[data-edicion] label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 170px;
+}
+
+:root[data-theme="dark"] [data-edicion] {
+  background: #152238;
+  border-color: #2f4569;
+}
+
+:root[data-theme="dark"] [data-edicion] summary {
+  color: #f8fafc;
+}
