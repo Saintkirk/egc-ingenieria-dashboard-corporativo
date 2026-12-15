@@ -1,10 +1,12 @@
 // Vistas móviles de Terreno y Dibujante: tarjetas por sitio propio con la acción que su rol puede ejecutar.
 import {
-  ESTADOS, ACTORES, listarSitios, obtenerSitio, obtenerEstado, accionSiguiente, motivoBloqueo, aplicarAccion,
+  ESTADOS, esPropio, listarSitios, obtenerSitio, obtenerEstado, accionSiguiente, motivoBloqueo, aplicarAccion,
   registrarEvidencia, obtenerEquipoTerrenoActivo, fijarEquipoTerrenoActivo,
   puedeRevertirVisitaFallida, revertirVisitaFallida, tiempoRestanteReversionFallida,
 } from './store.js';
-import { ROLES, urlPara } from './roles.js';
+import { ROLES, urlPara, iniciarSesionDemo } from './roles.js';
+import { resolverUsuario } from '../../shared/demo-users.ts';
+import { todayIso } from '../../shared/workflow.ts';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso } from './ui.js';
 import { abrirModalConfirmacion, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
 import { actualizarNotificaciones } from './notifications.js';
@@ -36,10 +38,10 @@ const evidenciasRapidasHtml = (s, rol) => {
   </div>`;
 };
 
-function tarjeta(s, rol) {
+function tarjeta(s, rol, actor = rol) {
   const siguiente = accionSiguiente(s);
   const autorizado = Boolean(siguiente?.roles.includes(rol));
-  const bloqueo = autorizado ? motivoBloqueo(rol, s, siguiente) : null;
+  const bloqueo = autorizado ? motivoBloqueo(actor, s, siguiente) : null;
   const puede = autorizado && !bloqueo;
   const nota = s.observacion
     ? `<p class="text-sm text-muted mt-1">Observación del revisor: ${esc(s.observacion)}</p>`
@@ -51,7 +53,7 @@ function tarjeta(s, rol) {
   const visitaFallidaId = s.estado === 1 ? 'visita_fallida' : 'visita_fallida_visitado';
   const visitaFallida = rol === 'terreno' && [1, 2].includes(s.estado)
     ? `<button class="btn g" type="button" data-accion="${visitaFallidaId}">Registrar visita fallida</button>` : '';
-  const puedeRevertir = rol === 'terreno' && puedeRevertirVisitaFallida(rol, s);
+  const puedeRevertir = rol === 'terreno' && puedeRevertirVisitaFallida(actor, s);
   const minutosRestantes = puedeRevertir ? Math.max(1, Math.ceil(tiempoRestanteReversionFallida(s) / 60000)) : 0;
   const avisoReversion = puedeRevertir
     ? `<div class="reversion-window-notice"><b>Visita fallida notificada al Jefe · Ventana hábil activa</b><span>Quedan <strong>${minutosRestantes} min</strong> para cancelar esta visita fallida y retomar el sitio si cambiaron las condiciones en terreno.</span></div>`
@@ -59,7 +61,11 @@ function tarjeta(s, rol) {
   const botonRevertir = puedeRevertir
     ? '<button class="btn g" type="button" data-revertir-fallida>Revertir visita fallida</button>'
     : '';
-  const acciones = `<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}${botonRevertir}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
+  // La fecha real de la visita define el plazo (visita + 7 días); por defecto, hoy.
+  const fechaVisita = puede && siguiente.id === 'visita'
+    ? `<label class="text-sm mt-2" style="display:block">Fecha de la visita<input class="in" type="date" data-fecha-visita value="${todayIso()}" max="${todayIso()}" required></label>`
+    : '';
+  const acciones = `${fechaVisita}<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}${botonRevertir}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
   return `
       <article class="card" data-sitio="${esc(s.id)}">
         <div class="card-heading"><b>${esc(s.id)} · ${esc(s.nombre)}</b>${chip(s.estado, { atraso: s.atraso })}</div>
@@ -72,18 +78,30 @@ function tarjeta(s, rol) {
       </article>`;
 }
 
-function iniciar(rol, filtro, vacio) {
+function iniciar(rol, obtenerActor, filtro, vacio) {
   const lista = document.querySelector('[data-lista]');
   if (!lista) return () => {};
 
+  const actualizarTitulo = () => {
+    const usuario = resolverUsuario(obtenerActor());
+    const titulo = document.getElementById(rol === 'terreno' ? 'terreno-title' : 'dibujante-title');
+    if (titulo && usuario) titulo.textContent = `${rol === 'terreno' ? 'Visitas asignadas a' : 'Sitios asignados a'} ${usuario.nombre}`;
+  };
+  actualizarTitulo();
+
   const pintar = idDestacado => {
-    const sitios = listarSitios().filter(filtro);
-    lista.innerHTML = sitios.length ? sitios.map(s => tarjeta(s, rol)).join('') : `<div class="card"><p class="text-sm text-muted">${typeof vacio === 'function' ? vacio() : vacio}</p></div>`;
+    const actor = obtenerActor();
+    actualizarTitulo();
+    const sitios = listarSitios().filter(s => filtro(s, actor));
+    lista.innerHTML = sitios.length
+      ? sitios.map(s => tarjeta(s, rol, actor)).join('')
+      : `<div class="card"><p class="text-sm text-muted">${typeof vacio === 'function' ? vacio(actor) : vacio}</p></div>`;
     if (idDestacado) lista.querySelector(`[data-sitio="${CSS.escape(idDestacado)}"] .chip`)?.classList.add('chip-nuevo');
-    actualizarNotificaciones(rol);
+    actualizarNotificaciones(rol, document, resolverUsuario(actor));
   };
 
   lista.addEventListener('click', async e => {
+    const actor = obtenerActor();
     const quickBtn = e.target.closest('[data-quick-evidence]');
     if (quickBtn) {
       const id = quickBtn.closest('[data-sitio]').dataset.sitio;
@@ -93,7 +111,7 @@ function iniciar(rol, filtro, vacio) {
       const etiquetaTipo = EVIDENCIAS_TERRENO.find(([clave]) => clave === tipo)?.[1] ?? tipo;
       const carga = await abrirModalEvidencia({ tipo, etiquetaTipo, sitio });
       if (!carga) return;
-      const res = registrarEvidencia(id, tipo, carga.nombre, rol, { url: carga.url, nota: carga.nota });
+      const res = registrarEvidencia(id, tipo, carga.nombre, actor, { url: carga.url, nota: carga.nota });
       if (!res.ok) { avisoRechazo(res.error, ROLES[rol].etiqueta); return; }
       pintar(id);
       mostrarAviso({ titulo: 'Evidencia registrada', texto: `<b>${esc(carga.nombre)}</b> quedó vinculada al sitio ${esc(id)}.`, detalle: 'Cuando completes las 3 evidencias se habilita «Completar evidencias».' });
@@ -115,7 +133,7 @@ function iniciar(rol, filtro, vacio) {
         variante: 'primario',
       });
       if (!confirmado) return;
-      const res = revertirVisitaFallida(id, rol, { motivo: 'Condiciones favorables retomadas en terreno' });
+      const res = revertirVisitaFallida(id, actor, { motivo: 'Condiciones favorables retomadas en terreno' });
       if (!res.ok) { avisoRechazo(res.error, ROLES[rol].etiqueta); return; }
       pintar(id);
       avisoTransicion(res, ROLES[rol].etiqueta);
@@ -124,7 +142,8 @@ function iniciar(rol, filtro, vacio) {
 
     const boton = e.target.closest('[data-accion]');
     if (!boton) return;
-    const id = boton.closest('[data-sitio]').dataset.sitio;
+    const tarjetaSitio = boton.closest('[data-sitio]');
+    const id = tarjetaSitio.dataset.sitio;
     const sitio = obtenerSitio(id);
     const accionId = boton.dataset.accion;
     let datos = {};
@@ -147,12 +166,17 @@ function iniciar(rol, filtro, vacio) {
       });
       if (!confirmado) return;
       datos = { motivo };
-    } else if (accionId === 'visita' && sitio?.cliente === 'WOM') {
-      const validacionRf = await abrirModalValidacionRf({ sitio });
-      if (!validacionRf) return;
-      datos = { validacionRf };
+    } else if (accionId === 'visita') {
+      const fechaVisita = tarjetaSitio.querySelector('[data-fecha-visita]')?.value;
+      if (sitio?.cliente === 'WOM') {
+        const validacionRf = await abrirModalValidacionRf({ sitio });
+        if (!validacionRf) return;
+        datos = { fechaVisita, validacionRf };
+      } else {
+        datos = { fechaVisita };
+      }
     }
-    const r = aplicarAccion(id, accionId, rol, datos);
+    const r = aplicarAccion(id, accionId, actor, datos);
     if (!r.ok) { avisoRechazo(r.error, ROLES[rol].etiqueta); return; }
     pintar(id);
     avisoTransicion(r, ROLES[rol].etiqueta);
@@ -163,12 +187,17 @@ function iniciar(rol, filtro, vacio) {
 
 const estadoPersonalizadoAsignado = (sitio, rol) => Boolean(obtenerEstado(Number(sitio.estado))?.personalizado && accionSiguiente(sitio)?.roles.includes(rol));
 
-export function initTerrenoFlow(rol) {
+export function initTerrenoFlow(rol, usuario = null) {
+  if (usuario?.equipo) fijarEquipoTerrenoActivo(usuario.equipo);
+  let actorActual = usuario ?? resolverUsuario(obtenerEquipoTerrenoActivo() === 'Equipo B' ? 'terreno-b' : 'terreno-a') ?? rol;
+
   const actualizarCabeceraEquipo = equipo => {
     const heading = document.querySelector('[data-terreno-heading]');
     if (heading) heading.textContent = `Visitas asignadas a ${equipo}`;
     const emailEl = document.querySelector('.top .user-email');
     if (emailEl) emailEl.textContent = equipo === 'Equipo B' ? 'terreno.b@empresa.cl' : 'terreno.a@empresa.cl';
+    const sideRole = document.querySelector('.side-role-info strong');
+    if (sideRole) sideRole.textContent = `Terreno · ${equipo}`;
     const totalEquipo = listarSitios().filter(s => s.equipo === equipo).length;
     const allLink = document.querySelector('[data-all-sites-link]');
     if (allLink) {
@@ -184,9 +213,11 @@ export function initTerrenoFlow(rol) {
 
   const pintar = iniciar(
     rol,
-    s => s.equipo === obtenerEquipoTerrenoActivo() && (((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno') || puedeRevertirVisitaFallida(rol, s)) || estadoPersonalizadoAsignado(s, rol)),
-    () => {
-      const equipo = obtenerEquipoTerrenoActivo();
+    () => actorActual,
+    (s, actor) => esPropio(actor, s) && (((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno') || puedeRevertirVisitaFallida(actor, s)) || estadoPersonalizadoAsignado(s, rol)),
+    actor => {
+      const u = resolverUsuario(actor);
+      const equipo = u?.equipo || obtenerEquipoTerrenoActivo();
       const totalEquipo = listarSitios().filter(s => s.equipo === equipo).length;
       const extra = totalEquipo
         ? ` <a class="detail-maps-link" href="${esc(urlPara('detalle.html', rol))}">Ver los ${totalEquipo} ${totalEquipo === 1 ? 'sitio' : 'sitios'} de ${esc(equipo)} en Mis sitios →</a>`
@@ -195,18 +226,22 @@ export function initTerrenoFlow(rol) {
     },
   );
 
-  actualizarCabeceraEquipo(obtenerEquipoTerrenoActivo());
+  actualizarCabeceraEquipo(resolverUsuario(actorActual)?.equipo || obtenerEquipoTerrenoActivo());
   document.querySelectorAll('[data-select-team]').forEach(btn => {
     btn.addEventListener('click', () => {
       const equipo = fijarEquipoTerrenoActivo(btn.dataset.selectTeam);
+      const userId = equipo === 'Equipo B' ? 'terreno-b' : 'terreno-a';
+      iniciarSesionDemo(userId);
+      actorActual = resolverUsuario(userId) ?? rol;
       actualizarCabeceraEquipo(equipo);
       pintar();
     });
   });
 }
 
-export function initDibujanteFlow(rol) {
-  const totalAsignados = listarSitios().filter(s => s.dibujante === ACTORES.dibujante).length;
+export function initDibujanteFlow(rol, usuario = null) {
+  const actor = usuario ?? rol;
+  const totalAsignados = listarSitios().filter(s => esPropio(actor, s)).length;
   const allLink = document.querySelector('[data-all-sites-link]');
   if (allLink) {
     allLink.href = urlPara('detalle.html', rol);
@@ -214,7 +249,8 @@ export function initDibujanteFlow(rol) {
   }
   return iniciar(
     rol,
-    s => s.dibujante === ACTORES.dibujante && (((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'dibujante')) || estadoPersonalizadoAsignado(s, rol)),
+    () => actor,
+    (s, act) => esPropio(act, s) && (((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'dibujante')) || estadoPersonalizadoAsignado(s, rol)),
     'No tienes planos asignados por ahora.',
   );
 }

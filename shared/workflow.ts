@@ -1,5 +1,6 @@
 export const WORKFLOW_STATES = [
-  { key: "recibido", label: "Recibido" },
+  // La clave interna sigue siendo "recibido" (datos guardados); el nombre visible es "Asignado".
+  { key: "recibido", label: "Asignado" },
   { key: "visita_programada", label: "Visita programada" },
   { key: "visitado", label: "Visitado" },
   { key: "evidencias_completas", label: "Evidencias completas" },
@@ -109,6 +110,7 @@ export function transitionFor(action: WorkflowAction): Transition | undefined {
 export function stateKey(value: string | number): WorkflowState | undefined {
   if (typeof value === "number") return ESTADO_KEYS[value];
   const legacy: Record<string, WorkflowState> = {
+    Recibido: "recibido", // nombre anterior del primer estado
     informe_cargado: "evidencias_completas",
     aprobado: "aprobado_interno",
     con_observaciones_del_cliente: "con_observaciones_cliente",
@@ -129,4 +131,35 @@ export function projectedDeadline(date: string): string {
   if (Number.isNaN(parsed.getTime())) throw new Error("Fecha inválida");
   parsed.setUTCDate(parsed.getUTCDate() + 7);
   return parsed.toISOString().slice(0, 10);
+}
+
+// --- Plazo y atraso --------------------------------------------------------
+// Regla del informe: el plazo es la visita realizada + 7 días. Antes de la visita
+// se proyecta desde la fecha programada. El atraso cuenta hasta la entrega al
+// cliente: desde «Entregado» (índice 9) en adelante, y en Anulado o Visita
+// fallida, el sitio ya no se marca atrasado.
+export const DEADLINE_DAYS = 7;
+export const DELIVERED_STATE_INDEX = 9;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+export function isIsoDate(value: unknown): value is string {
+  return typeof value === "string" && ISO_DATE.test(value) && !Number.isNaN(new Date(`${value}T00:00:00Z`).getTime());
+}
+
+/** Fecha local de hoy en formato AAAA-MM-DD (la operación es en Chile, no en UTC). */
+export function todayIso(date: Date = new Date()): string {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part, index) => String(part).padStart(index ? 2 : 4, "0")).join("-");
+}
+
+/** Plazo del sitio: visita realizada + 7; si aún no hay visita, programada + 7; sin fechas, null. */
+export function siteDeadline(visit: { completed?: string | null; scheduled?: string | null }): string | null {
+  const base = isIsoDate(visit.completed) ? visit.completed : isIsoDate(visit.scheduled) ? visit.scheduled : null;
+  return base ? projectedDeadline(base) : null;
+}
+
+/** Atrasado: hoy pasó el plazo y el sitio todavía no se entrega al cliente. */
+export function isOverdue(stateIndex: number | null | undefined, deadline: string | null, today: string = todayIso()): boolean {
+  if (deadline == null || stateIndex == null || !Number.isInteger(stateIndex)) return false;
+  if (stateIndex < 0 || stateIndex >= DELIVERED_STATE_INDEX) return false;
+  return today > deadline;
 }

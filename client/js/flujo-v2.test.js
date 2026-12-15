@@ -32,7 +32,7 @@ describe('contrato del flujo v2', () => {
     expect(ESTADOS_BASE).toHaveLength(15);
     expect(new Set(ESTADOS_BASE.map(estado => estado.nombre)).size).toBe(15);
     expect(ESTADOS_BASE.map(estado => estado.nombre)).toEqual([
-      'Recibido', 'Visita programada', 'Visitado', 'Evidencias completas', 'En dibujo',
+      'Asignado', 'Visita programada', 'Visitado', 'Evidencias completas', 'En dibujo',
       'Plano listo', 'En revisión', 'En corrección', 'Aprobado interno', 'Entregado',
       'Con observaciones del cliente', 'Aprobado por el cliente', 'Facturado', 'Anulado', 'Visita fallida'
     ]);

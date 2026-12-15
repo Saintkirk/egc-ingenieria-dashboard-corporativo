@@ -1,7 +1,9 @@
 import { svgIcon, ICONS } from './icons.js';
-import { ROLES, MENU_PUBLICO, urlPara } from './roles.js';
+import { ROLES, MENU_PUBLICO, urlPara, etiquetaUsuario } from './roles.js';
 import { obtenerTemaActual, sincronizarBotonesTema, themeToggleButtonHtml } from './theme.js';
 import { initNotificaciones } from './notifications.js';
+
+const esc = texto => String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const buildNavLink = (archivo, label, icon, rol) => {
   const href = rol ? urlPara(archivo, rol) : archivo;
@@ -25,7 +27,7 @@ const buildNavGroups = rol => (rol ? ROLES[rol].grupos : MENU_PUBLICO).map(g => 
           </div></div></div>
         </section>`).join('');
 
-export function initDesktopNav(currentRoute, rol = null) {
+export function initDesktopNav(currentRoute, rol = null, usuario = null) {
   const desktopSide = document.querySelector('.side');
   if (!desktopSide) return;
 
@@ -43,20 +45,20 @@ export function initDesktopNav(currentRoute, rol = null) {
       <div class="side-bottom-row">
         <div class="side-role-info">
           <span class="side-role-caption">${rol ? 'Perfil activo' : 'Modo'}</span>
-          <strong>${rol ? ROLES[rol].etiqueta : 'Vista pública'}</strong>
+          <strong>${rol ? esc(usuario ? etiquetaUsuario(usuario) : ROLES[rol].etiqueta) : 'Vista pública'}</strong>
         </div>
         ${rol ? logoutButtonHtml('Cerrar sesión', 'logout-btn--sidebar') : ''}
       </div>
     </div>`;
 
   // El encabezado muestra notificaciones, selector de tema y usuario del rol activo
-  const usuario = document.querySelector('.top .u');
+  const cabeceraUsuario = document.querySelector('.top .u');
   const toggleHtml = themeToggleButtonHtml(obtenerTemaActual());
-  if (rol && usuario) {
-    usuario.innerHTML = `<span class="notif-slot" data-notif-slot></span>${toggleHtml}<span class="user-email">${ROLES[rol].correo}</span><span class="user-divider" aria-hidden="true">|</span>${logoutButtonHtml('Salir', 'user-exit')}`;
-    initNotificaciones(rol);
-  } else if (usuario) {
-    usuario.insertAdjacentHTML('afterbegin', toggleHtml);
+  if (rol && cabeceraUsuario) {
+    cabeceraUsuario.innerHTML = `<span class="notif-slot" data-notif-slot></span>${toggleHtml}<span class="user-email">${esc(usuario?.correo ?? ROLES[rol].correo)}</span><span class="user-divider" aria-hidden="true">|</span>${logoutButtonHtml('Salir', 'user-exit')}`;
+    initNotificaciones(rol, document, usuario);
+  } else if (cabeceraUsuario) {
+    cabeceraUsuario.insertAdjacentHTML('afterbegin', toggleHtml);
   }
   sincronizarBotonesTema(obtenerTemaActual());
 
@@ -127,13 +129,13 @@ export function initDesktopNav(currentRoute, rol = null) {
   });
 }
 
-export function initMobileNav(currentRoute, rol = null) {
+export function initMobileNav(currentRoute, rol = null, usuario = null) {
   const mobileBar = document.querySelector('.mov .bar');
   if (!mobileBar || !rol) return;
 
   const { etiqueta, identidad, grupos } = ROLES[rol];
   const links = grupos.flatMap(g => g.links).filter(([archivo]) => archivo).map(([archivo, label]) => [archivo, label]);
-  const role = `${etiqueta} · ${identidad}`;
+  const role = esc(usuario ? etiquetaUsuario(usuario) : `${etiqueta} · ${identidad}`);
 
   mobileBar.innerHTML = `<div class="mobile-brand"><span class="brand-mark"><img src="${logoUrl()}" alt="EGC Ingeniería"></span><span>EGC <em>Ingeniería</em><small>${role} · ${logoutButtonHtml('Salir', 'logout-btn--inline')}</small></span></div><div class="mobile-bar-actions">${themeToggleButtonHtml(obtenerTemaActual())}<button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">${svgIcon(ICONS.menu, '')}<span>Secciones</span></button></div>`;
 

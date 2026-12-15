@@ -33,6 +33,7 @@ describe("validación de creación de sitios en demo-api", () => {
         latitud: -33.6117,
         longitud: -70.5758,
         elevacion: 570,
+        montoFacturar: null,
       },
     });
   });

@@ -1,4 +1,4 @@
-import { listarSitios, listarEstados, reagendarSitioLocal, esVisitaFallida } from './store.js';
+import { listarSitios, listarEstados, reagendarVisita, esVisitaFallida } from './store.js';
 import { esc, chip, mostrarAviso } from './ui.js';
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -92,16 +92,12 @@ async function seleccionar(site, panel, marker) {
     confirmButton?.addEventListener('click', async () => {
       const nueva = input.value || selected;
       if (!days.some(day => day.fecha === nueva)) return mostrarAviso({ titulo: 'Fecha fuera de ventana climática', texto: 'Elige una fecha visible en el pronóstico de 10 días antes de reagendar.', tipo: 'error' });
-      let persistencia = 'local';
-      try {
-        const response = await fetch(`/api/demo/sites/${encodeURIComponent(site.id)}/reschedule`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fecha: nueva }) });
-        const result = await response.json();
-        if (response.ok && result.ok) { Object.assign(site, result.sitio); persistencia = 'servidor'; }
-        else Object.assign(site, reagendarSitioLocal(site.id, nueva));
-      } catch {
-        Object.assign(site, reagendarSitioLocal(site.id, nueva));
+      const result = reagendarVisita(site.id, { fecha: nueva, equipo: site.equipo }, 'jefe');
+      if (!result.ok) {
+        return mostrarAviso({ titulo: 'No se pudo reagendar la visita', texto: esc(result.error), tipo: 'error' });
       }
-      mostrarAviso({ titulo: `Visita reagendada · Sitio ${site.id}`, texto: `Nueva fecha confirmada: <b>${esc(fechaLegible(nueva))}</b>`, detalle: persistencia === 'servidor' ? 'Persistida en el servidor.' : 'Guardada localmente en esta demo.' });
+      Object.assign(site, result.sitio);
+      mostrarAviso({ titulo: `Visita reagendada · Sitio ${site.id}`, texto: `Nueva fecha confirmada: <b>${esc(fechaLegible(nueva))}</b>`, detalle: result.remote ? 'Persistida en el servidor.' : 'Guardada localmente en esta demo.' });
       await seleccionar(site, panel, marker);
     });
   } catch (error) {

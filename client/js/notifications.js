@@ -27,7 +27,7 @@ export function guardarLeidas(setIds, storage = globalThis.localStorage) {
   } catch { /* almacenamiento no disponible */ }
 }
 
-export function generarNotificacionesRol(rol, sitios = listarSitios(), { ahora = Date.now(), equipoTerreno = obtenerEquipoTerrenoActivo() } = {}) {
+export function generarNotificacionesRol(rol, sitios = listarSitios(), { ahora = Date.now(), equipoTerreno = obtenerEquipoTerrenoActivo(), dibujanteNombre = ACTORES.dibujante } = {}) {
   if (!rol) return [];
   const lista = Array.isArray(sitios) ? sitios : [];
   const items = [];
@@ -98,7 +98,7 @@ export function generarNotificacionesRol(rol, sitios = listarSitios(), { ahora =
       }
     });
   } else if (rol === 'dibujante') {
-    lista.filter(s => s.dibujante === ACTORES.dibujante).forEach(s => {
+    lista.filter(s => s.dibujante === dibujanteNombre).forEach(s => {
       const estado = Number(s.estado);
       if (estado === 7 && s.observacionDestino === 'dibujante') {
         push('correccion_plano', 'alta', s, `Corrección de plano · ${s.id} ${s.nombre}`, s.observacion || 'Atender observación sobre el plano PN.');
@@ -111,9 +111,9 @@ export function generarNotificacionesRol(rol, sitios = listarSitios(), { ahora =
   return items.sort((a, b) => (SEVERIDAD_ORDEN[a.severidad] ?? 9) - (SEVERIDAD_ORDEN[b.severidad] ?? 9));
 }
 
-export function renderCentroNotificacionesHtml(rol, sitios = listarSitios(), { storage = globalThis.localStorage, ahora = Date.now(), equipoTerreno = obtenerEquipoTerrenoActivo() } = {}) {
+export function renderCentroNotificacionesHtml(rol, sitios = listarSitios(), { storage = globalThis.localStorage, ahora = Date.now(), equipoTerreno = obtenerEquipoTerrenoActivo(), dibujanteNombre = ACTORES.dibujante } = {}) {
   if (!rol) return '';
-  const items = generarNotificacionesRol(rol, sitios, { ahora, equipoTerreno });
+  const items = generarNotificacionesRol(rol, sitios, { ahora, equipoTerreno, dibujanteNombre });
   const leidas = obtenerLeidas(storage);
   const noLeidas = items.filter(item => !leidas.has(item.id)).length;
   const badgeHtml = noLeidas > 0 ? `<span class="notif-badge" data-notif-badge>${noLeidas}</span>` : '';
@@ -150,15 +150,22 @@ export function renderCentroNotificacionesHtml(rol, sitios = listarSitios(), { s
 }
 
 let rolActualNotif = null;
+let usuarioActualNotif = null;
 const documentosVinculados = new WeakSet();
 
-export function actualizarNotificaciones(rol = rolActualNotif, doc = globalThis.document) {
+const opcionesUsuarioNotif = usuario => ({
+  equipoTerreno: usuario?.equipo || obtenerEquipoTerrenoActivo(),
+  dibujanteNombre: usuario?.rol === 'dibujante' && usuario?.nombre ? usuario.nombre : ACTORES.dibujante,
+});
+
+export function actualizarNotificaciones(rol = rolActualNotif, doc = globalThis.document, usuario = usuarioActualNotif) {
   if (!rol || !doc) return;
   rolActualNotif = rol;
+  if (usuario !== undefined) usuarioActualNotif = usuario;
   const contenedor = doc.querySelector('[data-notif-slot]');
   if (!contenedor) return;
   const abierto = Boolean(contenedor.querySelector('[data-notif-popover]') && !contenedor.querySelector('[data-notif-popover]').hidden);
-  contenedor.innerHTML = renderCentroNotificacionesHtml(rol);
+  contenedor.innerHTML = renderCentroNotificacionesHtml(rol, listarSitios(), opcionesUsuarioNotif(usuarioActualNotif));
   if (abierto) {
     const trigger = contenedor.querySelector('[data-notif-trigger]');
     const popover = contenedor.querySelector('[data-notif-popover]');
@@ -169,10 +176,11 @@ export function actualizarNotificaciones(rol = rolActualNotif, doc = globalThis.
   }
 }
 
-export function initNotificaciones(rol, doc = globalThis.document) {
+export function initNotificaciones(rol, doc = globalThis.document, usuario = null) {
   if (!rol || !doc) return;
   rolActualNotif = rol;
-  actualizarNotificaciones(rol, doc);
+  usuarioActualNotif = usuario;
+  actualizarNotificaciones(rol, doc, usuario);
   if (documentosVinculados.has(doc)) return;
   documentosVinculados.add(doc);
 
@@ -190,9 +198,9 @@ export function initNotificaciones(rol, doc = globalThis.document) {
     const markAll = event.target?.closest?.('[data-notif-mark-all]');
     if (markAll) {
       const leidas = obtenerLeidas();
-      generarNotificacionesRol(rolActualNotif).forEach(item => leidas.add(item.id));
+      generarNotificacionesRol(rolActualNotif, listarSitios(), opcionesUsuarioNotif(usuarioActualNotif)).forEach(item => leidas.add(item.id));
       guardarLeidas(leidas);
-      actualizarNotificaciones(rolActualNotif, doc);
+      actualizarNotificaciones(rolActualNotif, doc, usuarioActualNotif);
       return;
     }
     const itemLink = event.target?.closest?.('[data-notif-id]');

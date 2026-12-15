@@ -2,6 +2,9 @@
 // localStorage permite abrir las páginas estáticas de GitHub Pages sin servidor.
 // Los índices de ESTADOS son identificadores operativos estables: el orden de pantalla
 // vive en ordenEstados para que insertar una etapa no cambie el significado de los datos.
+import { resolverUsuario, esSitioDe, DIBUJANTES, EQUIPOS } from '../../shared/demo-users.ts';
+import { siteDeadline, isOverdue, todayIso, isIsoDate, VISIT_TYPES } from '../../shared/workflow.ts';
+
 const CLAVE = 'egc-demo-v3';
 
 export const FASES_ESTADO = [
@@ -21,7 +24,7 @@ export const ROLES_ESTADO = {
 };
 
 export const ESTADOS_BASE = [
-  { id: 'base-0', nombre: 'Recibido', fase: 'planificacion' },
+  { id: 'base-0', nombre: 'Asignado', fase: 'planificacion' },
   { id: 'base-1', nombre: 'Visita programada', fase: 'planificacion' },
   { id: 'base-2', nombre: 'Visitado', fase: 'terreno' },
   { id: 'base-3', nombre: 'Evidencias completas', fase: 'terreno' },
@@ -42,9 +45,12 @@ export const ESTADOS_BASE = [
 export const ESTADOS = ESTADOS_BASE.map(estado => estado.nombre);
 const catalogoPorIndice = [...ESTADOS_BASE];
 
+// Identidades por defecto de la demo (datos antiguos y semillas). La propiedad de cada sitio
+// se decide con el usuario de la sesión: ver esSitioDe en shared/demo-users.ts.
 export const ACTORES = { terreno: 'Equipo A', dibujante: 'Dibujante 2' };
 export const EQUIPOS_TERRENO = ['Equipo A', 'Equipo B'];
 export const CLAVE_EQUIPO_TERRENO = 'egc-demo-equipo-terreno';
+export { DIBUJANTES, EQUIPOS };
 
 export const COMUNAS_COORDENADAS = {
   'Puente Alto · Metropolitana': [-33.6117, -70.5758, 680],
@@ -154,6 +160,20 @@ export const normalizarCliente = valor => {
   return String(valor ?? '').trim();
 };
 
+// Plazo = visita realizada + 7 días (proyectado desde la programada mientras no hay visita).
+// El atraso se calcula, no se guarda a mano: ver isOverdue en shared/workflow.ts.
+export const plazoDelSitio = sitio => siteDeadline({ completed: sitio?.visitaRealizada, scheduled: sitio?.visitaProgramada });
+const estadoOperativoCrudo = sitio => Number.isInteger(sitio?.estadoBase) ? sitio.estadoBase : (Number(sitio?.estado) < ESTADOS_BASE.length ? Number(sitio.estado) : null);
+const fechaLegible = iso => { const [yyyy, mm, dd] = String(iso).split('-'); return `${dd}-${mm}-${yyyy}`; };
+function calcularPlazoYAtraso(sitio, hoyIso = todayIso()) {
+  const estado = estadoOperativoCrudo(sitio);
+  // Datos anteriores a esta regla: un sitio ya visitado sin fecha real usa la programada.
+  if (!sitio.visitaRealizada && estado !== null && estado >= 2 && estado <= 12 && isIsoDate(sitio.visitaProgramada)) sitio.visitaRealizada = sitio.visitaProgramada;
+  const plazo = plazoDelSitio(sitio);
+  if (plazo) sitio.plazo = fechaLegible(plazo);
+  sitio.atraso = isOverdue(estado, plazo, hoyIso);
+}
+
 function normalizarDatos(d) {
   const datos = d && Array.isArray(d.sitios) ? d : { sitios: [] };
   (Array.isArray(datos.estados) ? datos.estados : []).forEach(estado => {
@@ -187,7 +207,7 @@ function normalizarDatos(d) {
       sitio.responsable = destino === 'dibujante' ? sitio.dibujante : sitio.equipo;
     }
     if (Number(sitio.estado) === 10 && sitio.responsable === 'Cliente') sitio.responsable = 'Revisor';
-    sitio.atraso = calcularAtrasoSitio(sitio);
+    calcularPlazoYAtraso(sitio);
   });
   const guardadosPorId = new Map((Array.isArray(datos.estados) ? datos.estados : []).map(e => [e.id, e]));
   const baseNormalizados = ESTADOS_BASE.map(base => {
@@ -230,9 +250,10 @@ export function tiempoRestanteReversionFallida(sitio, ahora = Date.now()) {
   return restante > 0 ? restante : 0;
 }
 
-export function puedeRevertirVisitaFallida(rol, sitio, ahora = Date.now()) {
-  if (!['terreno', 'jefe'].includes(rol)) return false;
-  if (!sitio || !esPropio(rol, sitio)) return false;
+export function puedeRevertirVisitaFallida(actor, sitio, ahora = Date.now()) {
+  const usuario = resolverActorConEquipo(actor);
+  if (!usuario || !['terreno', 'jefe'].includes(usuario.rol)) return false;
+  if (!sitio || !esPropio(actor, sitio)) return false;
   return tiempoRestanteReversionFallida(sitio, ahora) > 0;
 }
 
@@ -269,33 +290,25 @@ function fechaRelativa(dias, referencia = new Date()) {
   return { iso: `${yyyy}-${mm}-${dd}`, dmy: `${dd}-${mm}-${yyyy}` };
 }
 const conHistorial = s => { s.historial = Array.from({ length: s.estado + 1 }, (_, i) => ({ fecha: FECHAS_SEMILLA[i], texto: textoHistorial(i, s), estado: i })); return s; };
-const crearSemilla = (referencia = new Date()) => {
-  const f0412 = fechaRelativa(2, referencia);
-  const f0388 = fechaRelativa(-2, referencia);
-  const f0431 = fechaRelativa(4, referencia);
-  const f0377 = fechaRelativa(-3, referencia);
-  const f0420 = fechaRelativa(9, referencia);
-  const v0388 = fechaRelativa(1, referencia);
-  const v0377 = fechaRelativa(1, referencia);
-  const v0420 = fechaRelativa(6, referencia);
+const crearSemilla = () => {
   const sitios = [
-    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: f0412.dmy, estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 480000 },
-    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: f0388.dmy, estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, montoAdjudicado: 520000, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true } },
-    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: f0431.dmy, estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, montoAdjudicado: 360000, evidencias: { fotografias: true, croquis: true, informe: true, plano: false } },
-    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: f0377.dmy, estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 290000 },
-    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: f0420.dmy, estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, montoAdjudicado: 240000 }
+    { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: '28-11-2026', estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 480000, montoFacturar: 480000, atraso: false },
+    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: '25-11-2026', estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, montoAdjudicado: 520000, montoFacturar: 520000, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, atraso: true },
+    { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: '30-11-2026', estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, montoAdjudicado: 360000, montoFacturar: 360000, evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: false },
+    { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: '24-11-2026', estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 290000, montoFacturar: 290000, atraso: true },
+    { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: '02-12-2026', estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, montoAdjudicado: 240000, montoFacturar: 240000, atraso: false }
   ].map(conHistorial);
   const valle = sitios.find(s => s.id === '0431'); valle.historial.splice(4, 0, { fecha: '21-11', texto: 'Revisor aprobó el informe', estado: null });
   const geodata = {
-    '0412': [-33.0458, -71.6197, 118, f0412.iso],
-    '0388': [-33.3662, -70.7351, 612, v0388.iso],
-    '0431': [-33.5104, -70.7528, 486, f0431.iso],
-    '0377': [-22.4544, -68.9294, 2260, v0377.iso],
-    '0420': [-33.5319, -70.6287, 570, v0420.iso],
+    '0412': [-33.0458, -71.6197, 118, '2026-11-28'],
+    '0388': [-33.3662, -70.7351, 612, '2026-11-27'],
+    '0431': [-33.5104, -70.7528, 486, '2026-11-30'],
+    '0377': [-22.4544, -68.9294, 2260, '2026-11-26'],
+    '0420': [-33.5319, -70.6287, 570, '2026-12-02'],
   };
   sitios.forEach(s => {
     const [latitud, longitud, elevacion, visitaProgramada] = geodata[s.id] ?? [];
-    Object.assign(s, { latitud, longitud, elevacion, visitaProgramada, atraso: calcularAtrasoSitio(s, referencia) });
+    Object.assign(s, { latitud, longitud, elevacion, visitaProgramada });
   });
   return normalizarDatos({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) });
 };
@@ -343,10 +356,98 @@ export async function hidratarDesdeApi() {
   return false;
 }
 
-export const reagendarSitioLocal = (id, fecha) => { const d = datos(); const s = d.sitios.find(item => item.id === id); if (!s) return null; s.visitaProgramada = fecha; guardar(d); return s; };
-const persistirAccion = (id, accion, rol, detalles = {}) => fetch(`/api/demo/sites/${encodeURIComponent(id)}/actions`, {
+// --- Programación y reagendamiento de la visita (HU2) ------------------------
+// El jefe fija fecha y equipo al programar, y puede reagendar mientras la visita
+// no se realiza (estado «Visita programada»). El plazo proyectado se mueve solo.
+const ESTADO_VISITA_PROGRAMADA = 1;
+const validarProgramacion = ({ fecha, equipo }) => {
+  if (!isIsoDate(fecha)) return 'La fecha de la visita debe tener formato AAAA-MM-DD.';
+  if (fecha < todayIso()) return 'La visita no puede programarse en una fecha pasada.';
+  if (!EQUIPOS.includes(equipo)) return 'Selecciona un equipo de terreno válido.';
+  return null;
+};
+const persistirReagendamiento = (id, usuario, fecha, equipo) => fetch(`/api/demo/sites/${encodeURIComponent(id)}/reschedule`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ action: accion, role: rol, comment: detalles.comentario ?? detalles.motivo, destination: detalles.destino, amount: detalles.montoFacturar })
+  body: JSON.stringify({ fecha, equipo, user: usuario.id, role: usuario.rol }),
+}).then(r => r.json());
+
+export const reagendarVisita = (id, { fecha, equipo } = {}, actor = 'jefe') => {
+  const usuario = resolverUsuario(actor);
+  if (usuario?.rol !== 'jefe') return { ok: false, error: 'Solo el jefe de área puede reagendar una visita.' };
+  const d = datos(); const sitio = d.sitios.find(s => s.id === id);
+  if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
+  if (Number(sitio.estado) !== ESTADO_VISITA_PROGRAMADA) return { ok: false, error: `Solo se reagenda una visita programada que aún no se realiza; el sitio está en «${estadoNombre(sitio.estado)}».` };
+  const equipoFinal = equipo || sitio.equipo;
+  const error = validarProgramacion({ fecha, equipo: equipoFinal });
+  if (error) return { ok: false, error };
+  if (fecha === sitio.visitaProgramada && equipoFinal === sitio.equipo) return { ok: false, error: 'La visita ya está programada para esa fecha y ese equipo.' };
+  const anterior = sitio.visitaProgramada ? `${sitio.visitaProgramada} · ${sitio.equipo}` : 'sin fecha';
+  sitio.visitaProgramada = fecha;
+  sitio.equipo = equipoFinal;
+  sitio.responsable = equipoFinal;
+  sitio.reagendamientos = (Number(sitio.reagendamientos) || 0) + 1;
+  sitio.historial.push({ fecha: hoy(), texto: `Jefe reagendó la visita para ${fecha} · ${equipoFinal} (antes ${anterior})`, estado: null });
+  guardar(d);
+  const remote = apiActiva && !customStates(d).length;
+  if (remote) void persistirReagendamiento(id, usuario, fecha, equipoFinal);
+  return { ok: true, sitio, remote };
+};
+
+// --- Edición de un sitio por el jefe ----------------------------------------
+// La identidad (cliente, nemónico, alternativa, intento) no se edita: es la clave
+// única que evita duplicados. Tipo de visita y equipo solo cambian antes de la
+// visita, porque definen los entregables y quién la hace. Facturado y Anulado
+// quedan cerrados.
+const ESTADOS_CERRADOS = [12, 13];
+export const CAMPOS_EDITABLES = { nombre: 'Nombre', comuna: 'Comuna / región', tipo: 'Tipo de visita', equipo: 'Equipo', montoFacturar: 'Monto a facturar' };
+const normalizarMonto = valor => (valor === null || valor === '' ? null : Number(valor));
+const textoValor = (campo, valor) => campo === 'montoFacturar' ? (Number(valor) > 0 ? formatearMonto(valor) : 'sin monto') : String(valor ?? '');
+const persistirEdicion = (id, usuario, cambios) => fetch(`/api/demo/sites/${encodeURIComponent(id)}`, {
+  method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ ...cambios, user: usuario.id, role: usuario.rol }),
+}).then(r => r.json());
+
+export const puedeEditarCampo = (sitio, campo) => {
+  const estado = estadoOperativoCrudo(sitio);
+  if (ESTADOS_CERRADOS.includes(Number(sitio?.estado))) return false;
+  if (campo === 'tipo' || campo === 'equipo') return estado !== null && estado <= 1;
+  return Object.hasOwn(CAMPOS_EDITABLES, campo);
+};
+
+export const editarSitio = (id, entrada = {}, actor = 'jefe') => {
+  const usuario = resolverUsuario(actor);
+  if (usuario?.rol !== 'jefe') return { ok: false, error: 'Solo el jefe de área puede editar un sitio.' };
+  const d = datos(); const sitio = d.sitios.find(s => s.id === id);
+  if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
+  if (ESTADOS_CERRADOS.includes(Number(sitio.estado))) return { ok: false, error: `Un sitio en «${estadoNombre(sitio.estado)}» ya no se edita.` };
+  const propuesta = {};
+  for (const campo of Object.keys(CAMPOS_EDITABLES)) {
+    if (entrada[campo] === undefined) continue;
+    propuesta[campo] = campo === 'montoFacturar' ? normalizarMonto(entrada[campo]) : String(entrada[campo]).trim().replace(/\s+/g, ' ');
+  }
+  if ('nombre' in propuesta && (!propuesta.nombre || propuesta.nombre.length > 80)) return { ok: false, error: 'El nombre es obligatorio y admite hasta 80 caracteres.' };
+  if ('comuna' in propuesta && (!propuesta.comuna || propuesta.comuna.length > 80)) return { ok: false, error: 'La comuna es obligatoria y admite hasta 80 caracteres.' };
+  if ('tipo' in propuesta && !VISIT_TYPES.includes(propuesta.tipo)) return { ok: false, error: 'Selecciona un tipo de visita válido.' };
+  if ('equipo' in propuesta && !EQUIPOS.includes(propuesta.equipo)) return { ok: false, error: 'Selecciona un equipo de terreno válido.' };
+  if ('montoFacturar' in propuesta && propuesta.montoFacturar !== null && !(Number.isInteger(propuesta.montoFacturar) && propuesta.montoFacturar > 0)) return { ok: false, error: 'El monto debe ser un número entero positivo, o quedar vacío.' };
+  const cambios = Object.keys(propuesta).filter(campo => (propuesta[campo] ?? null) !== (sitio[campo] ?? null));
+  if (!cambios.length) return { ok: false, error: 'No hay cambios para guardar.' };
+  const bloqueado = cambios.find(campo => !puedeEditarCampo(sitio, campo));
+  if (bloqueado) return { ok: false, error: `${CAMPOS_EDITABLES[bloqueado]} solo se puede cambiar antes de registrar la visita.` };
+  const detalle = cambios.map(campo => `${CAMPOS_EDITABLES[campo].toLowerCase()}: ${textoValor(campo, sitio[campo])} → ${textoValor(campo, propuesta[campo])}`).join('; ');
+  cambios.forEach(campo => { sitio[campo] = propuesta[campo]; });
+  if (cambios.includes('equipo') && Number(sitio.estado) === 1) sitio.responsable = sitio.equipo;
+  sitio.historial.push({ fecha: hoy(), texto: `Jefe editó el sitio (${detalle})`, estado: null });
+  guardar(d);
+  const remote = apiActiva && !customStates(d).length;
+  if (remote) void persistirEdicion(id, usuario, Object.fromEntries(cambios.map(campo => [campo, propuesta[campo]])));
+  return { ok: true, sitio, cambios, remote };
+};
+
+export const reagendarSitioLocal = (id, fecha) => { const d = datos(); const s = d.sitios.find(item => item.id === id); if (!s) return null; s.visitaProgramada = fecha; guardar(d); return s; };
+const persistirAccion = (id, accion, usuario, detalles = {}) => fetch(`/api/demo/sites/${encodeURIComponent(id)}/actions`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ action: accion, role: usuario.rol, user: usuario.id, comment: detalles.comentario ?? detalles.motivo, destination: detalles.destino, amount: detalles.montoFacturar, drafter: detalles.dibujante, visitDate: detalles.fechaVisita, scheduledDate: detalles.fechaProgramada, team: detalles.equipo })
 }).then(r => r.json());
 export const persistirRevision = async (id, resultado, comentario, destino) => {
   if (!apiActiva) return { ok: true, remote: false };
@@ -406,26 +507,34 @@ export const buscarExistente = identidad => {
   return fuera ? { nombre: fuera.nombre, estado: ESTADOS[fuera.estado] } : null;
 };
 const plazoLegible = fecha => { const [yyyy, mm, dd] = String(fecha || '').split('-'); return yyyy && mm && dd ? `${dd}-${mm}-${yyyy}` : '05-12-2026'; };
-export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo, latitud, longitud, elevacion }) => {
+// Monto a facturar: vacío = sin monto; si no, un entero positivo en CLP.
+export const montoValido = valor => valor === null || valor === undefined || valor === '' || (Number.isInteger(Number(valor)) && Number(valor) > 0);
+export const formatearMonto = valor => Number(valor) > 0 ? `$${Number(valor).toLocaleString('es-CL')}` : 'Sin monto';
+
+export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, intento, tipo, comuna, equipo, plazo, montoFacturar = null, latitud, longitud, elevacion }) => {
+  if (!EQUIPOS.includes(equipo)) throw new Error(`Equipo no válido: ${equipo}`);
+  if (!montoValido(montoFacturar)) throw new Error(`Monto no válido: ${montoFacturar}`);
+  const monto = montoFacturar === null || montoFacturar === '' ? null : Number(montoFacturar);
   const d = datos(); const fechaObjetivo = plazo || '2026-12-05';
   const clienteCanonico = normalizarCliente(cliente);
   const nemonicoCanonico = canonTexto(nemonico);
   const alternativaCanonica = canonTexto(alternativa);
   const coords = resolverCoordenadas({ comuna, latitud, longitud, elevacion });
-  const plazoTexto = plazoLegible(fechaObjetivo);
-  const sitio = { id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento: Number(intento), tipo, comuna, ...coords, plazo: plazoTexto, visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: calcularAtrasoSitio({ plazo: plazoTexto, estado: 0 }), evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: 'Jefe registró la asignación', estado: 0 }] };
+  const sitio = { id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento: Number(intento), tipo, comuna, ...coords, plazo: plazoLegible(fechaObjetivo), visitaProgramada: fechaObjetivo, estado: 0, equipo, responsable: 'Jefe de área', dibujante: null, revision: null, atraso: false, montoFacturar: monto, ...(monto ? { montoAdjudicado: monto } : {}), evidencias: {}, archivos: [], historial: [{ fecha: hoy(), texto: monto ? `Jefe registró la asignación con monto ${formatearMonto(monto)}` : 'Jefe registró la asignación', estado: 0 }] };
   d.sitios.push(sitio); guardar(d);
-  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento, tipo, comuna, equipo, plazo: fechaObjetivo, ...coords }) });
+  if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento, tipo, comuna, equipo, plazo: fechaObjetivo, montoFacturar: monto, ...coords }) });
   return sitio;
 };
-export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe', extras = {}) => {
+export const registrarEvidencia = (id, tipo, nombre, actor = 'jefe', extras = {}) => {
+  const usuario = resolverActorConEquipo(actor);
+  if (!usuario) return { ok: false, error: 'Usuario de la sesión no reconocido.' };
+  const rol = usuario.rol;
   const permitidos = ['fotografias', 'croquis', 'informe', 'plano', 'fotomontaje'];
   if (!permitidos.includes(tipo)) return { ok: false, error: 'Tipo de evidencia no permitido.' };
   const d = datos(); const s = d.sitios.find(item => item.id === id);
   if (!s) return { ok: false, error: 'Sitio inexistente.' };
   const estado = Number(s.estado);
-  const equipoActivo = obtenerEquipoTerrenoActivo();
-  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (rol === 'terreno' && s.equipo === equipoActivo) || (rol === 'dibujante' && s.dibujante === ACTORES.dibujante);
+  const asignado = rol === 'jefe' || (rol === 'revisor' && tipo === 'fotomontaje') || (['terreno', 'dibujante'].includes(rol) && esSitioDe(usuario, s));
   const enEtapa = tipo === 'plano'
     ? [4, 7].includes(estado) && (estado !== 7 || s.observacionDestino === 'dibujante')
     : tipo === 'fotomontaje'
@@ -441,10 +550,10 @@ export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe', extras = {}) 
   s.evidencias = { ...(s.evidencias ?? {}), [tipo]: true };
   s.archivos = [
     ...(s.archivos ?? []).filter(a => a.tipo !== tipo),
-    { tipo, nombre: nombreSeguro, url: urlSegura, ...(notaSegura ? { nota: notaSegura } : {}), registradoPor: rol },
+    { tipo, nombre: nombreSeguro, url: urlSegura, ...(notaSegura ? { nota: notaSegura } : {}), registradoPor: usuario.nombre },
   ];
   guardar(d);
-  if (apiActiva && !customStates(d).length) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombreSeguro, url: urlSegura, role: rol }) });
+  if (apiActiva && !customStates(d).length) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombreSeguro, url: urlSegura, role: rol, user: usuario.id }) });
   return { ok: true, sitio: s };
 };
 
@@ -490,7 +599,16 @@ export const accionesAlternativas = (rol, sitio) => {
     ['anular', 'anular_programado', 'visita_fallida', 'visita_fallida_visitado'].includes(accion.id));
 };
 
-export const esPropio = (rol, sitio) => rol === 'terreno' ? sitio.equipo === obtenerEquipoTerrenoActivo() : rol === 'dibujante' ? sitio.dibujante === ACTORES.dibujante : true;
+// Resuelve actor (usuario, id o rol). Si solo llega 'terreno', respeta el equipo activo del selector.
+const resolverActorConEquipo = actor => {
+  if (actor === 'terreno') {
+    return resolverUsuario(obtenerEquipoTerrenoActivo() === 'Equipo B' ? 'terreno-b' : 'terreno-a');
+  }
+  return resolverUsuario(actor);
+};
+
+// actor: el usuario de la sesión, su id o, por compatibilidad, un rol.
+export const esPropio = (actor, sitio) => esSitioDe(resolverActorConEquipo(actor), sitio);
 const requisitosPorAccion = { informe: ['fotografias', 'croquis', 'informe'], dibujante: ['fotografias', 'croquis', 'informe'], plano: ['dibujante'], enviar_revision: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano'], enviar_revision_directa: ['fotografias', 'croquis', 'informe'], entregar: ['fotografias', 'croquis', 'informe', 'dibujante', 'plano', 'revision', 'fotomontaje'], facturar: ['revision'] };
 export const requisitosSitio = sitio => {
   const e = sitio.evidencias ?? {};
@@ -502,17 +620,19 @@ export const requisitosSitio = sitio => {
     fotomontaje: requiereFM ? Boolean(e.fotomontaje) : true, revision: sitio.revision?.resultado === 'aprobado' };
 };
 export const requisitosFaltantes = (sitio, ids = Object.keys(requisitosSitio(sitio))) => { const c = requisitosSitio(sitio); return REQUISITOS.filter(r => ids.includes(r.id) && !c[r.id]).map(r => r.etiqueta); };
-export const motivoBloqueo = (rol, sitio, accion) => {
+export const motivoBloqueo = (actor, sitio, accion) => {
+  const usuario = resolverActorConEquipo(actor);
+  const rol = usuario?.rol;
   if (!accion?.roles?.includes(rol)) return 'Tu rol no puede ejecutar esta acción.';
   if (accion.desde !== sitio.estado) return `La acción requiere el estado «${estadoNombre(accion.desde)}».`;
-  if (!esPropio(rol, sitio)) return rol === 'terreno' ? `El sitio pertenece a ${sitio.equipo}, no a tu equipo.` : 'El sitio no está asignado a ti.';
+  if (!esSitioDe(usuario, sitio)) return rol === 'terreno' ? `El sitio pertenece a ${sitio.equipo}, no a ${usuario.equipo}.` : 'El sitio no está asignado a ti.';
   if (['facturar', 'facturar_fallida'].includes(accion.id) && !(Number(sitio.montoFacturar) > 0)) return 'Ingresa un monto positivo antes de facturar.';
   if (accion.personalizada) return null;
   const faltantes = requisitosFaltantes(sitio, requisitosPorAccion[accion.id] ?? []);
   return faltantes.length ? `Acción bloqueada: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` : null;
 };
-const quienEjecuta = (rol, sitio) => ({ jefe: 'Jefe', terreno: sitio.equipo, dibujante: ACTORES.dibujante }[rol]);
-const verboHistorial = (accion, rol, sitio) => ({ programar: 'Jefe programó la visita', visita: `${quienEjecuta(rol, sitio)} registró la visita`, informe: `${quienEjecuta(rol, sitio)} completó las evidencias`, dibujante: `Jefe asignó a ${ACTORES.dibujante}`, plano: `${quienEjecuta(rol, sitio)} enlazó PN`, enviar_revision: 'Jefe envió el expediente a revisión', enviar_revision_directa: 'Jefe envió el expediente a revisión', observar: 'Revisor registró correcciones', aprobar: 'Revisor aprobó internamente', entregar: 'Revisor registró la entrega', observacion_cliente: 'Revisor registró observaciones del cliente', aprobar_cliente: 'Revisor registró la aprobación del cliente', derivar_observacion_cliente: 'Revisor derivó las observaciones del cliente', facturar: 'Jefe registró Facturado', anular: 'Jefe anuló el sitio', anular_programado: 'Jefe anuló el sitio', visita_fallida: `${quienEjecuta(rol, sitio)} registró visita fallida`, visita_fallida_visitado: `${quienEjecuta(rol, sitio)} registró visita fallida`, facturar_fallida: 'Jefe facturó la visita fallida', corregir: 'Se cerró la corrección y volvió a revisión' }[accion.id]);
+const quienEjecuta = usuario => usuario.rol === 'jefe' ? 'Jefe' : usuario.nombre;
+const verboHistorial = (accion, usuario, sitio) => ({ programar: `Jefe programó la visita para ${sitio.visitaProgramada ?? 'sin fecha'} · ${sitio.equipo}`, visita: `${quienEjecuta(usuario)} registró la visita`, informe: `${quienEjecuta(usuario)} completó las evidencias`, dibujante: `Jefe asignó a ${sitio.dibujante}`, plano: `${quienEjecuta(usuario)} enlazó PN`, enviar_revision: 'Jefe envió el expediente a revisión', enviar_revision_directa: 'Jefe envió el expediente a revisión', observar: 'Revisor registró correcciones', aprobar: 'Revisor aprobó internamente', entregar: 'Revisor registró la entrega', observacion_cliente: 'Revisor registró observaciones del cliente', aprobar_cliente: 'Revisor registró la aprobación del cliente', derivar_observacion_cliente: 'Revisor derivó las observaciones del cliente', facturar: 'Jefe registró Facturado', anular: 'Jefe anuló el sitio', anular_programado: 'Jefe anuló el sitio', visita_fallida: `${quienEjecuta(usuario)} registró visita fallida`, visita_fallida_visitado: `${quienEjecuta(usuario)} registró visita fallida`, facturar_fallida: 'Jefe facturó la visita fallida', corregir: 'Se cerró la corrección y volvió a revisión' }[accion.id]);
 const responsableTras = (estado, sitio) => ['Jefe de área', sitio.equipo, sitio.equipo, sitio.tipo === 'LVES' || sitio.tipo === 'Drone' ? 'Revisor' : (sitio.dibujante ?? 'Jefe de área'), sitio.dibujante ?? ACTORES.dibujante, 'Jefe de área', 'Revisor', sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.equipo, 'Jefe de área', 'Revisor', 'Revisor', 'Jefe de área', 'Jefe de área', 'Jefe de área', sitio.equipo][estado];
 const registrarEstadoActual = (sitio, texto) => sitio.historial.push({ fecha: hoy(), texto, estado: sitio.estado });
 const fijarEstadoDestino = (d, sitio, target, remainingPath = []) => {
@@ -533,7 +653,10 @@ const fijarEstadoDestino = (d, sitio, target, remainingPath = []) => {
   return true;
 };
 
-export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
+export const aplicarAccion = (id, accionId, actor, detalles = {}) => {
+  const usuario = resolverActorConEquipo(actor);
+  if (!usuario) return { ok: false, error: 'Usuario de la sesión no reconocido.' };
+  const rol = usuario.rol;
   const d = datos(); const sitio = d.sitios.find(s => s.id === id);
   if (!sitio) return { ok: false, error: 'Sitio o acción inexistente.' };
   const actual = catalogoPorIndice[Number(sitio.estado)];
@@ -547,7 +670,7 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
   if (!accion) return { ok: false, error: 'Sitio o acción inexistente.' };
   const requiereMonto = ['facturar', 'facturar_fallida'].includes(accion.id);
   const sitioValidacion = requiereMonto ? { ...sitio, montoFacturar: detalles.montoFacturar } : sitio;
-  const error = motivoBloqueo(rol, sitioValidacion, accion);
+  const error = motivoBloqueo(usuario, sitioValidacion, accion);
   if (error) return { ok: false, error };
 
   if (esAvancePersonalizado) {
@@ -569,8 +692,19 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
     if (!['terreno', 'dibujante'].includes(detalles.destino)) return { ok: false, error: 'Selecciona un responsable para la corrección.' };
     if (detalles.destino === 'dibujante' && (!['TSS Nuevo', 'Survey'].includes(sitio.tipo) || !sitio.dibujante)) return { ok: false, error: 'Este sitio no tiene un dibujante asignado para recibir la corrección.' };
   }
+  // Programar: si llegan fecha o equipo se validan; sin ellos se conservan los de la asignación.
+  const programacion = accion.id === 'programar' && (detalles.fechaProgramada !== undefined || detalles.equipo !== undefined)
+    ? { fecha: detalles.fechaProgramada ?? sitio.visitaProgramada, equipo: detalles.equipo || sitio.equipo } : null;
+  if (programacion) { const errorProgramacion = validarProgramacion(programacion); if (errorProgramacion) return { ok: false, error: errorProgramacion }; }
+  // La fecha real de la visita define el plazo; por defecto es hoy y no puede ser futura.
+  const fechaVisita = accion.id === 'visita' ? (detalles.fechaVisita || todayIso()) : null;
+  if (accion.id === 'visita' && !isIsoDate(fechaVisita)) return { ok: false, error: 'La fecha de la visita debe tener formato AAAA-MM-DD.' };
+  if (accion.id === 'visita' && fechaVisita > todayIso()) return { ok: false, error: 'La fecha de la visita no puede ser futura.' };
+  if (accion.id === 'dibujante' && !DIBUJANTES.includes(detalles.dibujante)) return { ok: false, error: 'Selecciona el dibujante que recibirá el sitio.' };
   if (requiereMonto) sitio.montoFacturar = Number(detalles.montoFacturar);
-  if (accion.id === 'dibujante') sitio.dibujante = ACTORES.dibujante;
+  if (accion.id === 'dibujante') sitio.dibujante = detalles.dibujante;
+  if (accion.id === 'visita') sitio.visitaRealizada = fechaVisita;
+  if (programacion) { sitio.visitaProgramada = programacion.fecha; sitio.equipo = programacion.equipo; }
   if (accion.id === 'plano') sitio.evidencias = { ...(sitio.evidencias ?? {}), plano: true };
   if (accion.id === 'observar') sitio.observacionDestino = sitio.observacionDestino || 'terreno';
   if (accion.id === 'observacion_cliente') sitio.observacion = comentario;
@@ -625,17 +759,16 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
     delete sitio.estadoBase;
     sitio.responsable = responsableTras(sitio.estado, sitio);
   }
-  sitio.atraso = calcularAtrasoSitio(sitio);
   if (accion.id === 'informe') { delete sitio.observacion; sitio.revision = null; }
   const textoEvento = accion.id === 'visita' && sitio.validacionRf
-    ? `${verboHistorial(accion, rol, sitio)} · RF ${sitio.validacionRf.factibilidad} (${sitio.validacionRf.tecnologia})`
+    ? `${verboHistorial(accion, usuario, sitio)} · RF ${sitio.validacionRf.factibilidad} (${sitio.validacionRf.tecnologia})`
     : accion.id === 'entregar'
-      ? `${verboHistorial(accion, rol, sitio)} #${sitio.entregaNumero} por ${sitio.canalEntrega === 'correo' ? 'correo' : 'plataforma'}`
-      : verboHistorial(accion, rol, sitio);
+      ? `${verboHistorial(accion, usuario, sitio)} #${sitio.entregaNumero} por ${sitio.canalEntrega === 'correo' ? 'correo' : 'plataforma'}`
+      : verboHistorial(accion, usuario, sitio);
   registrarEstadoActual(sitio, textoEvento);
   guardar(d);
   const soloLocal = Boolean(path?.length > 1 || customStates(d).length);
-  if (apiActiva && !soloLocal) void persistirAccion(id, accionId, rol, detalles);
+  if (apiActiva && !soloLocal) void persistirAccion(id, accionId, usuario, detalles);
   return { ok: true, sitio, desde: estadoNombre(accion.desde), hacia: estadoNombre(sitio.estado), remote: apiActiva && !soloLocal };
 };
 
@@ -822,13 +955,16 @@ export const eliminarEstadoPersonalizado = (id, rol = 'jefe') => {
   return { ok: true, eliminado, sitiosReubicados };
 };
 
-export const revertirVisitaFallida = (id, rol, { motivo = '', ahora = Date.now() } = {}) => {
+export const revertirVisitaFallida = (id, actor, { motivo = '', ahora = Date.now() } = {}) => {
+  const usuario = resolverActorConEquipo(actor);
+  if (!usuario) return { ok: false, error: 'Usuario de la sesión no reconocido.' };
+  const rol = usuario.rol;
   const d = datos();
   const sitio = d.sitios.find(item => item.id === id);
   if (!sitio) return { ok: false, error: 'Sitio inexistente.' };
   if (Number(sitio.estado) !== 14) return { ok: false, error: 'Solo se puede revertir un sitio que esté en estado «Visita fallida».' };
   if (!['terreno', 'jefe'].includes(rol)) return { ok: false, error: 'Tu rol no puede revertir una visita fallida.' };
-  if (!esPropio(rol, sitio)) return { ok: false, error: `El sitio pertenece a ${sitio.equipo}, no a tu equipo.` };
+  if (!esPropio(usuario, sitio)) return { ok: false, error: `El sitio pertenece a ${sitio.equipo}, no a tu equipo.` };
   if (tiempoRestanteReversionFallida(sitio, ahora) <= 0) {
     return { ok: false, error: 'El plazo hábil de 60 minutos para revertir la visita fallida ya expiró.' };
   }
@@ -840,10 +976,9 @@ export const revertirVisitaFallida = (id, rol, { motivo = '', ahora = Date.now()
   delete sitio.motivoVisitaFallida;
   delete sitio.visitaFallidaRegistradaEn;
   delete sitio.estadoPrevioFallida;
-  sitio.atraso = calcularAtrasoSitio(sitio);
   registrarEstadoActual(
     sitio,
-    `${quienEjecuta(rol, sitio)} revirtió la visita fallida dentro del plazo de 1 hora${motivoLimpio ? ` (${motivoLimpio})` : ''}`,
+    `${quienEjecuta(usuario)} revirtió la visita fallida dentro del plazo de 1 hora${motivoLimpio ? ` (${motivoLimpio})` : ''}`,
   );
   guardar(d);
   return { ok: true, sitio, desde: desdeNombre, hacia: estadoNombre(sitio.estado), remote: false };
