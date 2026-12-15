@@ -10,6 +10,35 @@ const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etique
 const contarIndices = (conteo, indices) => indices.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
 const mismoGrupo = (a, b) => Boolean(a) && a.length === b.length && b.every(index => a.includes(index));
 
+export const normalizarTextoBusqueda = valor => String(valor ?? '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/\s+/g, ' ')
+  .trim();
+
+export const indiceBusquedaSitio = sitio => normalizarTextoBusqueda([
+  sitio?.id,
+  sitio?.nemonico,
+  sitio?.nombre,
+  sitio?.comuna,
+  sitio?.cliente,
+  sitio?.tipo,
+  sitio?.equipo,
+  sitio?.responsable,
+  sitio?.dibujante,
+  sitio?.alternativa ? `alt ${sitio.alternativa}` : '',
+].filter(Boolean).join(' '));
+
+export function coincideBusquedaSitio(textoIndexado, consulta) {
+  const limpio = normalizarTextoBusqueda(consulta);
+  if (!limpio) return true;
+  const base = typeof textoIndexado === 'string'
+    ? normalizarTextoBusqueda(textoIndexado)
+    : indiceBusquedaSitio(textoIndexado);
+  return limpio.split(' ').every(termino => base.includes(termino));
+}
+
 export function parsearFechaPlazo(valor) {
   const texto = String(valor ?? '').trim();
   if (!texto) return null;
@@ -112,7 +141,7 @@ function renderizarPanel(rol) {
       ? `<div class="advance-next"><span class="advance-label">Próxima acción</span><strong>${esc(siguiente.etiqueta)}</strong><small class="table-gate ${bloqueo ? 'is-blocked' : 'is-ready'}">${bloqueo ? esc(bloqueo) : 'Listo para avanzar'}</small></div>`
       : '<div class="advance-next"><span class="advance-label">Estado</span><strong>Ciclo completo</strong></div>';
     return `
-      <tr class="tracking-row" data-sitio="${esc(s.id)}" data-estado="${s.estado}" data-plazo="${esc(fechaPlazoISO(s.plazo))}">
+      <tr class="tracking-row" data-sitio="${esc(s.id)}" data-estado="${s.estado}" data-plazo="${esc(fechaPlazoISO(s.plazo))}" data-search="${esc(indiceBusquedaSitio(s))}">
         <td data-label="Sitio">${siteDetailLinkHtml(s, rol)}</td>
         <td data-label="Cliente">${esc(s.cliente)}</td>
         <td data-label="Tipo de visita">${esc(s.tipo)}</td>
@@ -163,7 +192,8 @@ function renderizarPanel(rol) {
 export function initPanelFlow(rol = 'jefe') {
   renderizarPanel(rol);
   const kpis = [...document.querySelectorAll('.kpis-operativos .kpi')];
-  const selects = [...document.querySelectorAll('.filtros .in')];
+  const selects = [...document.querySelectorAll('.filtros select.in')];
+  const searchInput = document.getElementById('filtro-busqueda');
   const timeline = document.querySelector('.workflow-timeline');
   const lateFilterButton = document.querySelector('[data-filter-late]');
   let activeGroupStates = null;
@@ -174,6 +204,7 @@ export function initPanelFlow(rol = 'jefe') {
     const equipoSelect = document.getElementById('filtro-equipo') ?? selects[1];
     const clienteSelect = document.getElementById('filtro-cliente') ?? selects[2];
     const plazoSelect = document.getElementById('filtro-plazo') ?? selects[3];
+    const searchVal = searchInput?.value ?? '';
     const estadoVal = estadoSelect?.value ?? '';
     const equipoVal = (equipoSelect?.value || '').toLowerCase();
     const clienteVal = (clienteSelect?.value || '').toLowerCase();
@@ -185,12 +216,13 @@ export function initPanelFlow(rol = 'jefe') {
     filas.forEach(tr => {
       const text = tr.textContent.toLowerCase();
       const isLateRow = Boolean(tr.querySelector('.late'));
+      const matchBusqueda = coincideBusquedaSitio(tr.dataset.search ?? text, searchVal);
       const groupMatch = !activeGroupStates || activeGroupStates.includes(Number(tr.dataset.estado));
       const statusMatch = !estadoVal || Number(tr.dataset.estado) === Number(estadoVal);
       const matchEquipo = !equipoVal || equipoVal.includes('todos') || text.includes(equipoVal);
       const matchCliente = !clienteVal || clienteVal.includes('todos') || clienteVal.includes('entel y wom') || text.includes(clienteVal);
       const matchPlazo = coincideFiltroPlazo(tr.dataset.plazo, plazoVal, new Date(), { atraso: isLateRow });
-      const mostrar = groupMatch && statusMatch && matchEquipo && matchCliente && matchPlazo && (!onlyLate || isLateRow);
+      const mostrar = matchBusqueda && groupMatch && statusMatch && matchEquipo && matchCliente && matchPlazo && (!onlyLate || isLateRow);
       tr.style.display = mostrar ? '' : 'none';
       if (mostrar) visibles += 1;
     });
@@ -232,12 +264,16 @@ export function initPanelFlow(rol = 'jefe') {
     const equipoSelect = document.getElementById('filtro-equipo');
     const clienteSelect = document.getElementById('filtro-cliente');
     const plazoSelect = document.getElementById('filtro-plazo');
+    if (searchInput) searchInput.value = '';
     if (estadoSelect) estadoSelect.value = '';
     if (equipoSelect) equipoSelect.selectedIndex = 0;
     if (clienteSelect) clienteSelect.selectedIndex = 0;
     if (plazoSelect) plazoSelect.value = 'todos';
     applyPanelFilters();
   });
+
+  searchInput?.addEventListener('input', applyPanelFilters);
+  searchInput?.addEventListener('search', applyPanelFilters);
 
   timeline?.addEventListener('click', event => {
     const button = event.target.closest('[data-workflow-filter]');

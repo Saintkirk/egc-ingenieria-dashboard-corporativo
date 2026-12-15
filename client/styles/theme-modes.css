@@ -158,6 +158,15 @@ table.res {
   margin-bottom: 0;
 }
 
+.filtros .filter-search {
+  flex: 2 1 240px;
+  min-width: 220px;
+}
+
+.filtros .filter-search input[type="search"] {
+  padding-left: 12px;
+}
+
 /* Tabla con encabezados y filas alternas legibles */
 table.res {
   border-top: 3px solid var(--egc-blue);

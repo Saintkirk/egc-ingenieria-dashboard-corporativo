@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ESTADOS } from './store.js';
 import {
-  coincideFiltroPlazo, fechaPlazoISO, parsearFechaPlazo,
+  coincideBusquedaSitio, coincideFiltroPlazo, fechaPlazoISO,
+  indiceBusquedaSitio, parsearFechaPlazo,
   siteDetailLinkHtml, workflowStagesHtml,
 } from './panel-flow.js';
 
@@ -82,5 +83,35 @@ describe('filtro de plazo del panel', () => {
     expect(coincideFiltroPlazo('24-11-2026', 'vencidos', hoy)).toBe(true);
     expect(coincideFiltroPlazo('30-11-2026', 'vencidos', hoy)).toBe(false);
     expect(coincideFiltroPlazo('30-11-2026', 'vencidos', hoy, { atraso: true })).toBe(true);
+  });
+});
+
+describe('buscador rápido del panel', () => {
+  const sitio = {
+    id: '0412',
+    nemonico: 'VALPO-0412',
+    nombre: 'Cerro Alegre',
+    comuna: 'Valparaíso · Valparaíso',
+    cliente: 'WOM',
+    tipo: 'TSS Nuevo',
+    equipo: 'Equipo A',
+    responsable: 'Equipo A',
+    alternativa: 'A',
+  };
+
+  it('incluye el campo de búsqueda accesible en panel.html', () => {
+    expect(panelMarkup).toContain('id="filtro-busqueda"');
+    expect(panelMarkup).toContain('type="search"');
+  });
+
+  it('busca por código, nemónico, nombre, comuna o múltiples términos ignorando tildes y mayúsculas', () => {
+    const indice = indiceBusquedaSitio(sitio);
+    expect(coincideBusquedaSitio(indice, '')).toBe(true);
+    expect(coincideBusquedaSitio(indice, '0412')).toBe(true);
+    expect(coincideBusquedaSitio(indice, 'valparaiso')).toBe(true);
+    expect(coincideBusquedaSitio(indice, 'wom cerro')).toBe(true);
+    expect(coincideBusquedaSitio(indice, 'VALPO-0412')).toBe(true);
+    expect(coincideBusquedaSitio(indice, 'entel valparaiso')).toBe(false);
+    expect(coincideBusquedaSitio(indice, 'calama')).toBe(false);
   });
 });
