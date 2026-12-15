@@ -5,6 +5,7 @@ import {
 } from './store.js';
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
+import { renderAnaliticaEjecutivaHtml } from './analytics.js';
 
 const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etiqueta ?? 'Sin fase';
 const contarIndices = (conteo, indices) => indices.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
@@ -198,6 +199,11 @@ function renderizarPanel(rol) {
   if (metricLate) metricLate.textContent = String(atrasados);
   const aviso = document.querySelector('[data-filter-late]');
   if (aviso) aviso.textContent = `${atrasados} ${atrasados === 1 ? 'sitio con atraso' : 'sitios con atraso'}`;
+
+  const execContainer = document.querySelector('[data-exec-content]');
+  if (execContainer) {
+    execContainer.innerHTML = renderAnaliticaEjecutivaHtml(sitios, rol);
+  }
 
   const nuevoId = new URLSearchParams(location.search).get('nuevo');
   const nuevo = nuevoId && sitios.find(s => s.id === nuevoId);
