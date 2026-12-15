@@ -7,7 +7,32 @@ import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso, 
 import { abrirModalArchivos, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
 import { formatoCLP } from './analytics.js';
 
-const sitioPorDefecto = rol => (rol === 'terreno' || rol === 'dibujante') ? listarSitios().find(s => esPropio(rol, s))?.id : '0431';
+const sitioPorDefecto = rol => {
+  const propios = listarSitios().filter(s => esPropio(rol, s));
+  return propios[0]?.id ?? null;
+};
+
+export const selectorSitiosHtml = (sitios, sitioActivoId) => {
+  const tarjetas = sitios.map(s => {
+    const activo = s.id === sitioActivoId;
+    return `<button type="button" class="site-picker-card${activo ? ' is-active' : ''}" data-pick-site="${esc(s.id)}" aria-pressed="${activo}">
+      <div class="site-picker-head">
+        <strong>${esc(s.id)} · ${esc(s.nombre)}</strong>
+        <span class="site-picker-client">${esc(s.cliente)}</span>
+      </div>
+      <small class="site-picker-meta">${esc(s.tipo)} · ${esc(s.comuna || 'Sin comuna')}</small>
+      <div class="site-picker-chip">${chip(s.estado, { atraso: s.atraso, visitaFallida: esVisitaFallida(s) })}</div>
+    </button>`;
+  }).join('');
+  return `<div class="site-picker-bar">
+    <div>
+      <b>Sitios disponibles (${sitios.length})</b>
+      <p class="review-muted-note">Selecciona cualquier sitio para inspeccionar su expediente, evidencias e historial o ejecutar acciones.</p>
+    </div>
+    <input type="search" class="in site-picker-search" data-site-picker-search placeholder="Filtrar sitio por código, nombre o cliente…" autocomplete="off" aria-label="Filtrar sitios disponibles">
+  </div>
+  <div class="site-picker-grid" data-site-picker-grid>${tarjetas}</div>`;
+};
 
 export const pasosHtml = sitio => {
   const estados = listarEstados();
@@ -123,13 +148,50 @@ const accionesHtml = (rol, sitio) => {
 
 export function initDetalleFlow(rol) {
   const params = new URLSearchParams(location.search);
-  const id = params.get('sitio') ?? sitioPorDefecto(rol);
-  const sitio = id ? obtenerSitio(id) : null;
+  let activeId = params.get('sitio') ?? sitioPorDefecto(rol);
   const { etiqueta, inicio } = ROLES[rol];
-  if (!sitio) { mostrarAccesoDenegado(etiqueta, 'No hay un sitio disponible para mostrar con tu rol.', urlPara(inicio, rol), 'Ir a mi inicio'); return; }
-  if (!esPropio(rol, sitio)) { mostrarAccesoDenegado(etiqueta, `El sitio ${sitio.id} no es de tu alcance.`, urlPara(inicio, rol), 'Volver a mi inicio'); return; }
+  const inicial = activeId ? obtenerSitio(activeId) : null;
+  if (!inicial) { mostrarAccesoDenegado(etiqueta, 'No hay un sitio disponible para mostrar con tu rol.', urlPara(inicio, rol), 'Ir a mi inicio'); return; }
+  if (!esPropio(rol, inicial)) { mostrarAccesoDenegado(etiqueta, `El sitio ${inicial.id} no es de tu alcance.`, urlPara(inicio, rol), 'Volver a mi inicio'); return; }
+
+  let filtroSelector = '';
+
+  const pintarSelector = () => {
+    const contenedor = document.getElementById('detalle-selector');
+    if (!contenedor) return;
+    const accesibles = listarSitios().filter(s => esPropio(rol, s));
+    contenedor.innerHTML = selectorSitiosHtml(accesibles, activeId);
+    const searchEl = contenedor.querySelector('[data-site-picker-search]');
+    const aplicarFiltroSelector = () => {
+      const q = filtroSelector.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      contenedor.querySelectorAll('[data-pick-site]').forEach(btn => {
+        const s = accesibles.find(item => item.id === btn.dataset.pickSite);
+        const texto = `${s?.id ?? ''} ${s?.nombre ?? ''} ${s?.cliente ?? ''} ${s?.tipo ?? ''} ${s?.comuna ?? ''}`
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        btn.style.display = !q || q.split(/\s+/).every(t => texto.includes(t)) ? '' : 'none';
+      });
+    };
+    if (searchEl) {
+      searchEl.value = filtroSelector;
+      searchEl.addEventListener('input', () => {
+        filtroSelector = searchEl.value;
+        aplicarFiltroSelector();
+      });
+      aplicarFiltroSelector();
+    }
+    contenedor.querySelectorAll('[data-pick-site]').forEach(btn => btn.addEventListener('click', () => {
+      const nuevoId = btn.dataset.pickSite;
+      if (!nuevoId || nuevoId === activeId) return;
+      activeId = nuevoId;
+      try { history.replaceState(null, '', urlPara('detalle.html', rol, { sitio: activeId })); } catch { /* ignore */ }
+      pintar();
+    }));
+  };
 
   const pintar = () => {
+    const sitio = obtenerSitio(activeId);
+    if (!sitio) return;
+    pintarSelector();
     const estadoActual = listarEstados().find(estado => estado.index === Number(sitio.estado));
     document.title = `Detalle del sitio ${sitio.id} · EGC Ingeniería`;
     document.querySelector('.top h1').textContent = `Sitio ${sitio.id} · ${sitio.nombre}`;

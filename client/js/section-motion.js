@@ -2,6 +2,7 @@ const EXCLUDED_SELECTOR = '.motion-section, .section-heading, .sr-only, [role="s
 
 export const sectionLabel = element => {
   if (element.id === 'resultado-revision') return 'Resultado de la revisión';
+  if (element.id === 'detalle-selector') return 'Sitios disponibles';
   if (element.matches('.kpis')) return 'Estados del sitio';
   if (element.matches('.ops-summary')) return 'Resumen operativo';
   if (element.matches('.workflow-overview')) return 'Flujo de operación';

@@ -2150,3 +2150,131 @@ table.res tbody tr:hover td {
   border-color: rgba(251, 113, 133, 0.55);
   color: #ffe4e6;
 }
+
+/* ==========================================================================
+   11. SELECTOR INTERACTIVO DE SITIOS EN DETALLE ("Sitios")
+   ========================================================================== */
+.site-picker {
+  border-top: 4px solid #0284c7;
+}
+
+.site-picker-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.site-picker-bar b {
+  display: block;
+  font-size: 14px;
+  color: var(--egc-navy);
+}
+
+.site-picker-bar p {
+  margin: 4px 0 0;
+}
+
+.site-picker-search {
+  flex: 0 1 300px;
+  min-width: 220px;
+}
+
+.site-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.site-picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--egc-border-strong);
+  border-left: 4px solid #94a3b8;
+  border-radius: 9px;
+  background: #f8fafd;
+  color: var(--egc-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.site-picker-card:hover {
+  transform: translateY(-1px);
+  border-color: #0284c7;
+  background: #eff7ff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.site-picker-card.is-active,
+.site-picker-card[aria-pressed="true"] {
+  border-color: var(--egc-blue);
+  border-left-color: var(--egc-blue);
+  background: #e8f0fe;
+  box-shadow: inset 0 0 0 1px var(--egc-blue), 0 6px 16px rgba(12, 28, 140, 0.12);
+}
+
+.site-picker-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.site-picker-head strong {
+  font-size: 12.5px;
+  color: var(--egc-navy);
+}
+
+.site-picker-client {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e6eefc;
+  color: #1e3a8a;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.site-picker-meta {
+  font-size: 11px;
+  color: var(--egc-gray);
+}
+
+.site-picker-chip {
+  margin-top: 2px;
+}
+
+:root[data-theme="dark"] .site-picker {
+  border-top-color: #38bdf8;
+}
+
+:root[data-theme="dark"] .site-picker-card {
+  background: #152238;
+  border-color: #2b3e5e;
+  border-left-color: #475569;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .site-picker-card:hover {
+  background: #1b2e4d;
+  border-color: #38bdf8;
+}
+
+:root[data-theme="dark"] .site-picker-card.is-active,
+:root[data-theme="dark"] .site-picker-card[aria-pressed="true"] {
+  background: #1c3154;
+  border-color: #60a5fa;
+  border-left-color: #60a5fa;
+  box-shadow: inset 0 0 0 1px #60a5fa, 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] .site-picker-client {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { datosHtml, evidenciasHtml, googleMapsUrl, pasosHtml, puedeRegistrarEvidencia } from './detalle-flow.js';
+import { datosHtml, evidenciasHtml, googleMapsUrl, pasosHtml, puedeRegistrarEvidencia, selectorSitiosHtml } from './detalle-flow.js';
 
 describe('progreso del detalle', () => {
   it('permite al equipo de terreno asignado a Pampa Alta completar evidencias', () => {
@@ -86,5 +86,18 @@ describe('progreso del detalle', () => {
     expect(htmlRevisor).not.toContain('Facturación cerrada');
     expect(htmlRevisor).not.toContain('520.000');
     expect(htmlRevisor).toContain('Ronda #2');
+  });
+
+  it('renderiza el selector interactivo con todos los sitios accesibles y marca el sitio activo', () => {
+    const lista = [
+      { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', tipo: 'TSS Nuevo', comuna: 'Valparaíso', estado: 1, atraso: false },
+      { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', tipo: 'Survey', comuna: 'Maipú', estado: 4, atraso: false },
+    ];
+    const html = selectorSitiosHtml(lista, '0431');
+    expect(html).toContain('Sitios disponibles (2)');
+    expect(html).toContain('data-pick-site="0412"');
+    expect(html).toContain('data-pick-site="0431"');
+    expect(html).toContain('class="site-picker-card is-active" data-pick-site="0431" aria-pressed="true"');
+    expect(html).toContain('data-site-picker-search');
   });
 });
