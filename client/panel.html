@@ -111,7 +111,11 @@
             </select>
           </div>
           <div><button class="warn" type="button" data-filter-late aria-label="Alternar filtro de sitios con atraso" aria-pressed="false">Calculando atrasos…</button></div>
-          <a class="btn" href="asignacion.html">+ Nueva asignación</a>
+          <div class="panel-actions-group">
+            <a class="btn" href="asignacion.html">+ Nueva asignación</a>
+            <button class="btn g" type="button" data-export-csv aria-label="Exportar sitios visibles a CSV compatible con Excel">Exportar CSV</button>
+            <button class="btn g" type="button" data-export-print aria-label="Imprimir o guardar reporte operativo en PDF">Imprimir / PDF</button>
+          </div>
         </div>
 
         <table class="res tracking-table">

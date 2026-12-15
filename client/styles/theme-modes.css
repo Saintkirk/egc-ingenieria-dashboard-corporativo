@@ -1609,3 +1609,130 @@ table.res tbody tr:hover td {
 @media (max-width: 600px) {
   .exec-kpis { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   8. ACCIONES DE EXPORTACIÓN Y VISTA IMPRIMIBLE (PDF)
+   ========================================================================== */
+.filtros .panel-actions-group {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--egc-border-strong);
+}
+
+.filtros .panel-actions-group .btn {
+  min-height: 40px;
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --egc-navy: #0f172a;
+    --egc-ink: #1e293b;
+    --egc-gray: #475569;
+    --egc-border-strong: #cbd5e1;
+    --egc-border-soft: #e2e8f0;
+  }
+
+  html,
+  body,
+  :root[data-theme="dark"] body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .side,
+  .top .u,
+  .section-toggle,
+  .filtros,
+  .geo-overview,
+  .workflow-overview,
+  .demo-maintenance,
+  .toast,
+  .main::before {
+    display: none !important;
+  }
+
+  .app,
+  .main,
+  .content {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .motion-section.is-collapsed .motion-section-body {
+    grid-template-rows: 1fr !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .top {
+    position: static !important;
+    min-height: 0 !important;
+    padding: 0 0 10px !important;
+    margin-bottom: 12px !important;
+    border-bottom: 2px solid #0c1c8c !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card,
+  .kpi,
+  .ops-summary,
+  .exec-overview,
+  .exec-kpi,
+  .exec-chart-card,
+  table.res {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .tracking-table.res {
+    display: table !important;
+    width: 100% !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  .tracking-table.res thead {
+    display: table-header-group !important;
+  }
+
+  .tracking-table.res tbody {
+    display: table-row-group !important;
+  }
+
+  .tracking-table.res tr {
+    display: table-row !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .tracking-table.res th,
+  .tracking-table.res td {
+    display: table-cell !important;
+    padding: 7px 8px !important;
+    font-size: 10px !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .tracking-table.res td::before {
+    display: none !important;
+  }
+}

@@ -6,6 +6,7 @@ import {
 import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
 import { renderAnaliticaEjecutivaHtml } from './analytics.js';
+import { descargarCsvReporte } from './export-report.js';
 
 const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etiqueta ?? 'Sin fase';
 const contarIndices = (conteo, indices) => indices.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
@@ -329,6 +330,37 @@ export function initPanelFlow(rol = 'jefe') {
   }));
 
   lateFilterButton?.addEventListener('click', () => { onlyLate = !onlyLate; applyPanelFilters(); });
+
+  const obtenerSitiosVisibles = () => {
+    const idsVisibles = new Set(
+      [...document.querySelectorAll('table.res tbody tr.tracking-row')]
+        .filter(tr => tr.style.display !== 'none')
+        .map(tr => tr.dataset.sitio),
+    );
+    return listarSitios().filter(sitio => idsVisibles.has(sitio.id));
+  };
+
+  document.querySelector('[data-export-csv]')?.addEventListener('click', () => {
+    const visibles = obtenerSitiosVisibles();
+    if (!visibles.length) {
+      mostrarAviso({
+        titulo: 'Sin sitios para exportar',
+        texto: 'Ajusta o limpia los filtros activos antes de descargar el reporte.',
+        tipo: 'error',
+      });
+      return;
+    }
+    const { archivo, cantidad } = descargarCsvReporte(visibles, { rol });
+    mostrarAviso({
+      titulo: 'Reporte CSV descargado',
+      texto: `Se exportaron <b>${cantidad}</b> ${cantidad === 1 ? 'sitio' : 'sitios'} en <b>${esc(archivo)}</b>.`,
+      detalle: 'Formato UTF-8 con separador «;» listo para abrir directamente en Excel.',
+    });
+  });
+
+  document.querySelector('[data-export-print]')?.addEventListener('click', () => {
+    window.print();
+  });
 
   document.querySelector('[data-reset-demo]')?.addEventListener('click', () => {
     if (!window.confirm('¿Reiniciar los datos locales de la demo y restaurar los 15 estados originales?')) return;
