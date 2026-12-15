@@ -7,6 +7,7 @@ import { urlPara } from './roles.js';
 import { chip, esc, mostrarAviso } from './ui.js';
 import { renderAnaliticaEjecutivaHtml } from './analytics.js';
 import { descargarCsvReporte } from './export-report.js';
+import { abrirModalConfirmacion } from './modal.js';
 
 const etiquetaFase = fase => FASES_ESTADO.find(item => item.id === fase)?.etiqueta ?? 'Sin fase';
 const contarIndices = (conteo, indices) => indices.reduce((total, estado) => total + (conteo[estado] ?? 0), 0);
@@ -362,8 +363,15 @@ export function initPanelFlow(rol = 'jefe') {
     window.print();
   });
 
-  document.querySelector('[data-reset-demo]')?.addEventListener('click', () => {
-    if (!window.confirm('¿Reiniciar los datos locales de la demo y restaurar los 15 estados originales?')) return;
+  document.querySelector('[data-reset-demo]')?.addEventListener('click', async () => {
+    const confirmado = await abrirModalConfirmacion({
+      titulo: 'Reiniciar datos de la demo',
+      mensaje: '¿Deseas restablecer los sitios locales y restaurar los 15 estados originales del flujo?',
+      detalle: 'Se perderán los cambios y etapas personalizadas guardadas en este navegador.',
+      textoConfirmar: 'Sí, reiniciar demo',
+      textoCancelar: 'Mantener datos',
+    });
+    if (!confirmado) return;
     reiniciarDemo();
     location.href = urlPara('panel.html', rol);
   });

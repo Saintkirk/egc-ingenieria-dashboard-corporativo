@@ -387,7 +387,7 @@ export const registrarSitio = ({ id, nombre, cliente, nemonico, alternativa, int
   if (apiActiva) void fetch('/api/demo/sites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nombre, cliente: clienteCanonico, nemonico: nemonicoCanonico, alternativa: alternativaCanonica, intento, tipo, comuna, equipo, plazo: fechaObjetivo, ...coords }) });
   return sitio;
 };
-export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe') => {
+export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe', extras = {}) => {
   const permitidos = ['fotografias', 'croquis', 'informe', 'plano', 'fotomontaje'];
   if (!permitidos.includes(tipo)) return { ok: false, error: 'Tipo de evidencia no permitido.' };
   const d = datos(); const s = d.sitios.find(item => item.id === id);
@@ -404,10 +404,16 @@ export const registrarEvidencia = (id, tipo, nombre, rol = 'jefe') => {
     : tipo === 'fotomontaje' ? ['jefe', 'revisor'].includes(rol)
       : ['jefe', 'terreno'].includes(rol);
   if (!rolAutorizado || !asignado || !enEtapa) return { ok: false, error: 'Tu rol no puede registrar esta evidencia en el estado actual o el sitio no está asignado a ti.' };
+  const nombreSeguro = String(nombre || '').trim() || `${tipo}-${id}-v1`;
+  const urlSegura = String(extras?.url || '').trim() || `demo://egc/${id}/${tipo}/v1`;
+  const notaSegura = String(extras?.nota || '').trim();
   s.evidencias = { ...(s.evidencias ?? {}), [tipo]: true };
-  s.archivos = [...(s.archivos ?? []).filter(a => a.tipo !== tipo), { tipo, nombre: nombre || `${tipo}-${id}-v1`, url: `demo://egc/${id}/${tipo}/v1`, registradoPor: rol }];
+  s.archivos = [
+    ...(s.archivos ?? []).filter(a => a.tipo !== tipo),
+    { tipo, nombre: nombreSeguro, url: urlSegura, ...(notaSegura ? { nota: notaSegura } : {}), registradoPor: rol },
+  ];
   guardar(d);
-  if (apiActiva && !customStates(d).length) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombre || `${tipo}-${id}-v1`, role: rol }) });
+  if (apiActiva && !customStates(d).length) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombreSeguro, url: urlSegura, role: rol }) });
   return { ok: true, sitio: s };
 };
 
@@ -542,6 +548,16 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
   if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; sitio.revision = null; }
   if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id)) sitio.motivoVisitaFallida = motivo;
   if (['anular', 'anular_programado'].includes(accion.id)) sitio.motivoAnulacion = motivo;
+  if (accion.id === 'visita' && detalles.validacionRf) {
+    const rf = detalles.validacionRf;
+    sitio.validacionRf = {
+      factibilidad: String(rf.factibilidad || '').trim(),
+      tecnologia: String(rf.tecnologia || '').trim(),
+      orientacion: String(rf.orientacion || '').trim(),
+      ...(String(rf.observacion || '').trim() ? { observacion: String(rf.observacion).trim() } : {}),
+      fecha: hoy(),
+    };
+  }
   if (requiereMonto) sitio.facturacion = { monto: sitio.montoFacturar, moneda: 'CLP' };
 
   const destinoBase = Number.isInteger(accion.estadoFinal) ? accion.estadoFinal : accion.hacia;
@@ -563,7 +579,10 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
   }
   sitio.atraso = calcularAtrasoSitio(sitio);
   if (accion.id === 'informe') { delete sitio.observacion; sitio.revision = null; }
-  registrarEstadoActual(sitio, verboHistorial(accion, rol, sitio));
+  const textoEvento = accion.id === 'visita' && sitio.validacionRf
+    ? `${verboHistorial(accion, rol, sitio)} · RF ${sitio.validacionRf.factibilidad} (${sitio.validacionRf.tecnologia})`
+    : verboHistorial(accion, rol, sitio);
+  registrarEstadoActual(sitio, textoEvento);
   guardar(d);
   const soloLocal = Boolean(path?.length > 1 || customStates(d).length);
   if (apiActiva && !soloLocal) void persistirAccion(id, accionId, rol, detalles);

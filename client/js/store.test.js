@@ -285,4 +285,34 @@ describe('estados operativos configurables', () => {
     const semilla = listarSitios();
     expect(semilla.filter(s => s.atraso).map(s => s.id).sort()).toEqual(['0377', '0388']);
   });
+
+  it('persiste validación RF en visitas WOM y metadatos Drive en evidencias', () => {
+    const rfRes = aplicarAccion('0412', 'visita', 'terreno', {
+      validacionRf: {
+        factibilidad: 'Factible',
+        tecnologia: '4G LTE / 5G NR',
+        orientacion: '0° / 120° / 240°',
+        observacion: 'Línea de vista despejada',
+      },
+    });
+    expect(rfRes.ok).toBe(true);
+    expect(rfRes.sitio.validacionRf).toMatchObject({
+      factibilidad: 'Factible',
+      tecnologia: '4G LTE / 5G NR',
+      orientacion: '0° / 120° / 240°',
+      observacion: 'Línea de vista despejada',
+    });
+    expect(rfRes.sitio.historial.at(-1).texto).toContain('RF Factible');
+
+    const evRes = registrarEvidencia('0412', 'informe', 'informe-cerro-alegre.xlsx', 'terreno', {
+      url: 'https://drive.google.com/drive/folders/egc-0412-informe',
+      nota: 'Revisado en terreno',
+    });
+    expect(evRes.ok).toBe(true);
+    expect(evRes.sitio.archivos.find(a => a.tipo === 'informe')).toMatchObject({
+      nombre: 'informe-cerro-alegre.xlsx',
+      url: 'https://drive.google.com/drive/folders/egc-0412-informe',
+      nota: 'Revisado en terreno',
+    });
+  });
 });

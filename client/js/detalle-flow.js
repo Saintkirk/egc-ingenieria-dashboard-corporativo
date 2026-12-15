@@ -4,6 +4,7 @@ import {
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso, mostrarAccesoDenegado } from './ui.js';
+import { abrirModalArchivos, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
 
 const sitioPorDefecto = rol => (rol === 'terreno' || rol === 'dibujante') ? listarSitios().find(s => esPropio(rol, s))?.id : '0431';
 
@@ -56,7 +57,10 @@ export const evidenciasHtml = (rol, sitio) => {
 
 const datosHtml = (rol, sitio) => {
   const revision = sitio.revision ? `${sitio.revision.resultado === 'aprobado' ? 'Aprobado' : 'Observado'} ${sitio.revision.fecha}` : (obtenerEstadoOperativo(sitio) ?? -1) >= 3 ? 'Pendiente de revisión' : 'Aún sin informe';
-  return `<b>Datos del sitio</b><p class="mt-2"><b>Identidad:</b> ${esc(sitio.cliente)} · ${esc(sitio.nemonico || sitio.id)} · alt. ${esc(sitio.alternativa || 'A')} · intento ${esc(sitio.intento || 1)}</p><p class="mt-1"><b>Tipo de visita:</b> ${esc(sitio.tipo)}</p><p class="mt-1"><b>Comuna / región:</b> ${esc(sitio.comuna)}</p><p class="mt-1"><b>Plazo:</b> ${esc(sitio.plazo)}</p><p class="mt-1"><b>Equipo de terreno:</b> ${esc(sitio.equipo)}</p><p class="mt-1"><b>Revisión:</b> ${esc(revision)}</p><p class="mt-1"><b>Dibujante:</b> ${esc(sitio.dibujante ?? 'Sin asignar')}</p>${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio)}<b class="mt-3" style="display:block">Evidencias y archivos</b>${evidenciasHtml(rol, sitio)}`;
+  const rfHtml = sitio.validacionRf
+    ? `<p class="mt-1"><b>Validación RF (WOM):</b> ${esc(sitio.validacionRf.factibilidad)} · ${esc(sitio.validacionRf.tecnologia)} · Azimut ${esc(sitio.validacionRf.orientacion)}${sitio.validacionRf.observacion ? ` (${esc(sitio.validacionRf.observacion)})` : ''}</p>`
+    : '';
+  return `<b>Datos del sitio</b><p class="mt-2"><b>Identidad:</b> ${esc(sitio.cliente)} · ${esc(sitio.nemonico || sitio.id)} · alt. ${esc(sitio.alternativa || 'A')} · intento ${esc(sitio.intento || 1)}</p><p class="mt-1"><b>Tipo de visita:</b> ${esc(sitio.tipo)}</p><p class="mt-1"><b>Comuna / región:</b> ${esc(sitio.comuna)}</p><p class="mt-1"><b>Plazo:</b> ${esc(sitio.plazo)}</p><p class="mt-1"><b>Equipo de terreno:</b> ${esc(sitio.equipo)}</p><p class="mt-1"><b>Revisión:</b> ${esc(revision)}</p><p class="mt-1"><b>Dibujante:</b> ${esc(sitio.dibujante ?? 'Sin asignar')}</p>${rfHtml}${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio)}<b class="mt-3" style="display:block">Evidencias y archivos</b>${evidenciasHtml(rol, sitio)}`;
 };
 
 const historialHtml = sitio => [...(sitio.historial ?? [])].reverse().map((item, i) => `<p class="${i ? 'mt-1' : 'mt-2'}">${esc(item.fecha)} · ${esc(item.texto)}${item.estado === null ? '' : ` → <b>${esc(ESTADOS[item.estado] ?? 'Estado')}</b>`}</p>`).join('');
@@ -103,24 +107,44 @@ export function initDetalleFlow(rol) {
     document.getElementById('detalle-datos').innerHTML = datosHtml(rol, sitio);
     document.getElementById('detalle-historial').innerHTML = `<b>Historial</b>${historialHtml(sitio)}${accionesHtml(rol, sitio)}`;
 
-    document.querySelectorAll('[data-evidencia]').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-evidencia]').forEach(button => button.addEventListener('click', async () => {
       const tipo = button.dataset.evidencia;
-      const result = registrarEvidencia(sitio.id, tipo, `${tipo}-${sitio.id}-v1`, rol);
+      const etiquetaTipo = EVIDENCIAS.find(([clave]) => clave === tipo)?.[1] ?? tipo;
+      const carga = await abrirModalEvidencia({ tipo, etiquetaTipo, sitio });
+      if (!carga) return;
+      const result = registrarEvidencia(sitio.id, tipo, carga.nombre, rol, { url: carga.url, nota: carga.nota });
       if (!result.ok) return avisoRechazo(result.error, etiqueta);
       Object.assign(sitio, result.sitio); pintar();
-      mostrarAviso({ titulo: 'Evidencia registrada', texto: `${tipo} quedó persistido para este sitio.`, detalle: 'El avance de estado se habilita cuando se cumplen los requisitos.' });
+      mostrarAviso({ titulo: 'Evidencia registrada', texto: `<b>${esc(carga.nombre)}</b> quedó vinculado al expediente.`, detalle: 'El avance de estado se habilita cuando se cumplen los requisitos.' });
     }));
-    document.querySelectorAll('[data-accion]').forEach(button => button.addEventListener('click', event => {
+    document.querySelectorAll('[data-accion]').forEach(button => button.addEventListener('click', async event => {
       const accion = event.currentTarget.dataset.accion;
-      const requiereMotivo = ['anular', 'anular_programado', 'visita_fallida', 'visita_fallida_visitado'].includes(accion);
+      const esAnulacion = ['anular', 'anular_programado'].includes(accion);
+      const esFallida = ['visita_fallida', 'visita_fallida_visitado'].includes(accion);
       const monto = document.querySelector('[data-monto-facturar]')?.value;
-      const detalles = requiereMotivo ? { motivo: window.prompt('Indica el motivo para registrar esta excepción:')?.trim() }
-        : ['facturar', 'facturar_fallida'].includes(accion) ? { montoFacturar: monto } : {};
+      let detalles = {};
+      if (esAnulacion || esFallida) {
+        const motivo = await abrirModalMotivo({
+          titulo: esAnulacion ? 'Anular asignación de sitio' : 'Registrar visita fallida',
+          subtitulo: `Sitio ${sitio.id} · ${sitio.nombre} (${sitio.cliente})`,
+          etiqueta: esAnulacion ? 'Motivo de anulación' : 'Motivo de la visita fallida',
+          placeholder: esAnulacion ? 'Ej.: Sitio cancelado por el cliente antes de la visita…' : 'Ej.: Acceso cerrado o permiso pendiente en terreno…',
+          textoConfirmar: esAnulacion ? 'Confirmar anulación' : 'Registrar visita fallida',
+        });
+        if (!motivo) return;
+        detalles = { motivo };
+      } else if (accion === 'visita' && sitio.cliente === 'WOM') {
+        const validacionRf = await abrirModalValidacionRf({ sitio });
+        if (!validacionRf) return;
+        detalles = { validacionRf };
+      } else if (['facturar', 'facturar_fallida'].includes(accion)) {
+        detalles = { montoFacturar: monto };
+      }
       const result = aplicarAccion(sitio.id, accion, rol, detalles);
       if (!result.ok) return avisoRechazo(result.error, etiqueta);
       Object.assign(sitio, result.sitio); pintar(); avisoTransicion(result, etiqueta, result.remote);
     }));
-    document.querySelector('[data-drive]')?.addEventListener('click', () => mostrarAviso({ titulo: 'Archivos del sitio', texto: `${(sitio.archivos ?? []).length} registro(s) persistido(s) en el expediente.`, detalle: 'No se requiere Google Drive.' }));
+    document.querySelector('[data-drive]')?.addEventListener('click', () => { void abrirModalArchivos({ sitio }); });
   };
   pintar();
 }

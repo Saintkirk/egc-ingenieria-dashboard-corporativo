@@ -1736,3 +1736,251 @@ table.res tbody tr:hover td {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   9. MODALES CORPORATIVOS (claro y oscuro)
+   ========================================================================== */
+.egc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10, 18, 34, 0.56);
+  backdrop-filter: blur(4px);
+  animation: egc-modal-fade 0.16s ease;
+}
+
+.egc-modal {
+  width: min(100%, 520px);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border: 1px solid var(--egc-border-strong);
+  border-top: 4px solid var(--egc-blue);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--egc-ink);
+  box-shadow: 0 22px 54px rgba(10, 18, 34, 0.28);
+}
+
+.egc-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--egc-border-soft);
+}
+
+.egc-modal-head h2 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--egc-navy);
+}
+
+.egc-modal-sub {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--egc-gray);
+  line-height: 1.45;
+}
+
+.egc-modal-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--egc-border-soft);
+  border-radius: 7px;
+  background: #f3f6fb;
+  color: var(--egc-gray);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.egc-modal-close:hover {
+  background: #e3ebfa;
+  color: var(--egc-navy);
+}
+
+.egc-modal-body {
+  display: grid;
+  gap: 13px;
+  padding: 16px 20px;
+}
+
+.egc-modal-message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--egc-ink);
+}
+
+.egc-modal-field {
+  display: grid;
+  gap: 5px;
+}
+
+.egc-modal-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--egc-navy);
+}
+
+.egc-modal-req {
+  color: #dc2626;
+}
+
+.egc-modal-textarea {
+  min-height: 82px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.egc-modal-file {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.egc-modal-counter {
+  justify-self: end;
+  font-size: 10.5px;
+  color: var(--egc-gray);
+}
+
+.egc-modal-help {
+  margin: 0;
+  font-size: 11px;
+  color: var(--egc-gray);
+  line-height: 1.4;
+}
+
+.egc-modal-error {
+  margin: 0 20px 12px;
+  padding: 9px 12px;
+  border: 1px solid #f5a3a3;
+  border-radius: 7px;
+  background: #fde8e8;
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.egc-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--egc-border-soft);
+  background: #f8fafd;
+}
+
+.egc-btn-danger {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+
+.egc-btn-danger:hover {
+  background: #b91c1c !important;
+}
+
+.egc-modal-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.egc-modal-files li {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--egc-border-soft);
+  border-radius: 8px;
+  background: #f8fafd;
+}
+
+.egc-modal-files strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--egc-navy);
+}
+
+.egc-modal-files small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--egc-gray);
+}
+
+.egc-modal-url {
+  display: block;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #eaf0fb;
+  color: #16286b;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme="dark"] .egc-modal-backdrop {
+  background: rgba(4, 8, 16, 0.74);
+}
+
+:root[data-theme="dark"] .egc-modal {
+  background: #131e33;
+  border-color: #2f4569;
+  border-top-color: #60a5fa;
+  color: #e2e8f0;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme="dark"] .egc-modal-close {
+  background: #1b2b47;
+  border-color: #364d73;
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .egc-modal-close:hover {
+  background: #24385c;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .egc-modal-foot {
+  background: #0f182a;
+  border-top-color: #24344d;
+}
+
+:root[data-theme="dark"] .egc-modal-error {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: #fecdd3;
+}
+
+:root[data-theme="dark"] .egc-btn-danger {
+  background: #881337 !important;
+  border-color: #be123c !important;
+}
+
+:root[data-theme="dark"] .egc-btn-danger:hover {
+  background: #9f1239 !important;
+}
+
+:root[data-theme="dark"] .egc-modal-files li {
+  background: #18253d;
+  border-color: #2b3e5e;
+}
+
+:root[data-theme="dark"] .egc-modal-url {
+  background: #0d1628;
+  color: #93c5fd;
+}
+
+@keyframes egc-modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

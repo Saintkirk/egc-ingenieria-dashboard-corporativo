@@ -1,10 +1,11 @@
 // Vistas móviles de Terreno y Dibujante: tarjetas por sitio propio con la acción que su rol puede ejecutar.
 import {
-  ESTADOS, ACTORES, listarSitios, obtenerEstado, accionSiguiente, motivoBloqueo, aplicarAccion,
+  ESTADOS, ACTORES, listarSitios, obtenerSitio, obtenerEstado, accionSiguiente, motivoBloqueo, aplicarAccion,
   obtenerEquipoTerrenoActivo, fijarEquipoTerrenoActivo,
 } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo } from './ui.js';
+import { abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
 
 const metaHtml = s => `${esc(s.cliente)} · ${esc(s.tipo)} · Plazo ${s.plazo.slice(0, 5)}`;
 
@@ -44,12 +45,29 @@ function iniciar(rol, filtro, vacio) {
     if (idDestacado) lista.querySelector(`[data-sitio="${CSS.escape(idDestacado)}"] .chip`)?.classList.add('chip-nuevo');
   };
 
-  lista.addEventListener('click', e => {
+  lista.addEventListener('click', async e => {
     const boton = e.target.closest('[data-accion]');
     if (!boton) return;
     const id = boton.closest('[data-sitio]').dataset.sitio;
-    const datos = boton.dataset.accion.startsWith('visita_fallida') ? { motivo: window.prompt('Indica el motivo de la visita fallida:')?.trim() } : {};
-    const r = aplicarAccion(id, boton.dataset.accion, rol, datos);
+    const sitio = obtenerSitio(id);
+    const accionId = boton.dataset.accion;
+    let datos = {};
+    if (accionId.startsWith('visita_fallida')) {
+      const motivo = await abrirModalMotivo({
+        titulo: 'Registrar visita fallida',
+        subtitulo: sitio ? `Sitio ${sitio.id} · ${sitio.nombre} (${sitio.comuna})` : '',
+        etiqueta: 'Motivo de la visita fallida',
+        placeholder: 'Ej.: Acceso cerrado, cliente no disponible o condición climática adversa…',
+        textoConfirmar: 'Registrar visita fallida',
+      });
+      if (!motivo) return;
+      datos = { motivo };
+    } else if (accionId === 'visita' && sitio?.cliente === 'WOM') {
+      const validacionRf = await abrirModalValidacionRf({ sitio });
+      if (!validacionRf) return;
+      datos = { validacionRf };
+    }
+    const r = aplicarAccion(id, accionId, rol, datos);
     if (!r.ok) { avisoRechazo(r.error, ROLES[rol].etiqueta); return; }
     pintar(id);
     avisoTransicion(r, ROLES[rol].etiqueta);
