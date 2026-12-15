@@ -26,19 +26,37 @@ export const ROLES = {
     etiqueta: 'Revisor', correo: 'revisor@empresa.cl', identidad: 'Revisor', inicio: 'revisor.html',
     descripcion: 'Valida evidencias y planos en revisión, gestiona entregas y registra la respuesta del cliente.',
     permisos: ['Revisar expedientes', 'Aprobar u observar', 'Registrar entrega y respuesta del cliente'],
-    grupos: [{ id: 'control', titulo: 'Control', icono: 'control', links: [['revisor.html', 'Revisión', 'review']] }]
+    grupos: [{
+      id: 'control', titulo: 'Control', icono: 'control',
+      links: [
+        ['revisor.html', 'Revisión', 'review'],
+        ['detalle.html', 'Sitios', 'sites']
+      ]
+    }]
   },
   terreno: {
     etiqueta: 'Terreno', correo: 'terreno.a@empresa.cl', identidad: 'Equipo A', inicio: 'terreno.html',
     descripcion: 'Registra visitas y entrega la documentación levantada en terreno.',
     permisos: ['Registrar visitas', 'Enlazar informes', 'Ver sitios de Equipo A'],
-    grupos: [{ id: 'terreno', titulo: 'Mi trabajo', icono: 'grid', links: [['terreno.html', 'Mis visitas', 'sites']] }]
+    grupos: [{
+      id: 'terreno', titulo: 'Mi trabajo', icono: 'grid',
+      links: [
+        ['terreno.html', 'Mis visitas', 'sites'],
+        ['detalle.html', 'Mis sitios', 'panel']
+      ]
+    }]
   },
   dibujante: {
     etiqueta: 'Dibujante', correo: 'dibujante2@empresa.cl', identidad: 'Dibujante 2', inicio: 'dibujante.html',
     descripcion: 'Produce y entrega planos de los sitios asignados.',
     permisos: ['Ver asignaciones propias', 'Enlazar planos', 'Ver detalle del sitio'],
-    grupos: [{ id: 'dibujo', titulo: 'Mi trabajo', icono: 'grid', links: [['dibujante.html', 'Mis planos', 'plan']] }]
+    grupos: [{
+      id: 'dibujo', titulo: 'Mi trabajo', icono: 'grid',
+      links: [
+        ['dibujante.html', 'Mis planos', 'plan'],
+        ['detalle.html', 'Mis sitios', 'sites']
+      ]
+    }]
   }
 };
 

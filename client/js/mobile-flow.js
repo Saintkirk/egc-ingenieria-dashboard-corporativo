@@ -167,6 +167,12 @@ export function initTerrenoFlow(rol) {
     if (heading) heading.textContent = `Visitas asignadas a ${equipo}`;
     const emailEl = document.querySelector('.top .user-email');
     if (emailEl) emailEl.textContent = equipo === 'Equipo B' ? 'terreno.b@empresa.cl' : 'terreno.a@empresa.cl';
+    const totalEquipo = listarSitios().filter(s => s.equipo === equipo).length;
+    const allLink = document.querySelector('[data-all-sites-link]');
+    if (allLink) {
+      allLink.href = urlPara('detalle.html', rol);
+      allLink.textContent = `Ver todos los sitios de ${equipo} (${totalEquipo})`;
+    }
     document.querySelectorAll('[data-select-team]').forEach(btn => {
       const activo = btn.dataset.selectTeam === equipo;
       btn.setAttribute('aria-pressed', String(activo));
@@ -177,7 +183,14 @@ export function initTerrenoFlow(rol) {
   const pintar = iniciar(
     rol,
     s => s.equipo === obtenerEquipoTerrenoActivo() && (((s.estado >= 1 && s.estado <= 3) || (s.estado === 7 && s.observacionDestino === 'terreno') || puedeRevertirVisitaFallida(rol, s)) || estadoPersonalizadoAsignado(s, rol)),
-    () => `No hay visitas pendientes asignadas a ${obtenerEquipoTerrenoActivo()} en este momento.`,
+    () => {
+      const equipo = obtenerEquipoTerrenoActivo();
+      const totalEquipo = listarSitios().filter(s => s.equipo === equipo).length;
+      const extra = totalEquipo
+        ? ` <a class="detail-maps-link" href="${esc(urlPara('detalle.html', rol))}">Ver los ${totalEquipo} ${totalEquipo === 1 ? 'sitio' : 'sitios'} de ${esc(equipo)} en Mis sitios →</a>`
+        : '';
+      return `No hay visitas pendientes asignadas a ${esc(equipo)} en este momento.${extra}`;
+    },
   );
 
   actualizarCabeceraEquipo(obtenerEquipoTerrenoActivo());
@@ -190,8 +203,16 @@ export function initTerrenoFlow(rol) {
   });
 }
 
-export const initDibujanteFlow = rol => iniciar(
-  rol,
-  s => s.dibujante === ACTORES.dibujante && (((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'dibujante')) || estadoPersonalizadoAsignado(s, rol)),
-  'No tienes planos asignados por ahora.'
-);
+export function initDibujanteFlow(rol) {
+  const totalAsignados = listarSitios().filter(s => s.dibujante === ACTORES.dibujante).length;
+  const allLink = document.querySelector('[data-all-sites-link]');
+  if (allLink) {
+    allLink.href = urlPara('detalle.html', rol);
+    allLink.textContent = `Ver todos mis sitios (${totalAsignados})`;
+  }
+  return iniciar(
+    rol,
+    s => s.dibujante === ACTORES.dibujante && (((s.estado >= 4 && s.estado <= 5) || (s.estado === 7 && s.observacionDestino === 'dibujante')) || estadoPersonalizadoAsignado(s, rol)),
+    'No tienes planos asignados por ahora.',
+  );
+}

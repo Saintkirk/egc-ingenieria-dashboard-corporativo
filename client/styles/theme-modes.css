@@ -2309,3 +2309,15 @@ table.res tbody tr:hover td {
 :root[data-theme="dark"] .reversion-window-notice b {
   color: #fde68a;
 }
+
+.work-guidance--flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+}
+
+.work-guidance--flex .btn {
+  flex: none;
+}

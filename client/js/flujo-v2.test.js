@@ -109,4 +109,11 @@ describe('contrato del flujo v2', () => {
     expect(publicSites.find(site => site.id === '0412')?.cliente).toBe('WOM');
     expect(publicSites.find(site => site.id === '0388')?.estado).toBe(6);
   });
+
+  it('ofrece acceso directo a Sitios / Mis sitios en la navegación lateral de todos los perfiles', () => {
+    for (const rolKey of ['jefe', 'revisor', 'terreno', 'dibujante']) {
+      const links = ROLES[rolKey].grupos.flatMap(g => g.links).map(([href]) => href);
+      expect(links).toContain('detalle.html');
+    }
+  });
 });

@@ -13,7 +13,10 @@ const sitioPorDefecto = rol => {
   return propios[0]?.id ?? null;
 };
 
-export const selectorSitiosHtml = (sitios, sitioActivoId) => {
+export const selectorSitiosHtml = (sitios, sitioActivoId, rol = 'jefe') => {
+  const titulo = rol === 'terreno'
+    ? `Sitios de ${obtenerEquipoTerrenoActivo()} (${sitios.length})`
+    : `Sitios disponibles (${sitios.length})`;
   const tarjetas = sitios.map(s => {
     const activo = s.id === sitioActivoId;
     return `<button type="button" class="site-picker-card${activo ? ' is-active' : ''}" data-pick-site="${esc(s.id)}" aria-pressed="${activo}">
@@ -27,7 +30,7 @@ export const selectorSitiosHtml = (sitios, sitioActivoId) => {
   }).join('');
   return `<div class="site-picker-bar">
     <div>
-      <b>Sitios disponibles (${sitios.length})</b>
+      <b>${esc(titulo)}</b>
       <p class="review-muted-note">Selecciona cualquier sitio para inspeccionar su expediente, evidencias e historial o ejecutar acciones.</p>
     </div>
     <input type="search" class="in site-picker-search" data-site-picker-search placeholder="Filtrar sitio por código, nombre o cliente…" autocomplete="off" aria-label="Filtrar sitios disponibles">
@@ -166,7 +169,7 @@ export function initDetalleFlow(rol) {
     const contenedor = document.getElementById('detalle-selector');
     if (!contenedor) return;
     const accesibles = listarSitios().filter(s => esPropio(rol, s));
-    contenedor.innerHTML = selectorSitiosHtml(accesibles, activeId);
+    contenedor.innerHTML = selectorSitiosHtml(accesibles, activeId, rol);
     const searchEl = contenedor.querySelector('[data-site-picker-search]');
     const aplicarFiltroSelector = () => {
       const q = filtroSelector.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
