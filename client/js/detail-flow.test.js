@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evidenciasHtml, pasosHtml, puedeRegistrarEvidencia } from './detalle-flow.js';
+import { datosHtml, evidenciasHtml, googleMapsUrl, pasosHtml, puedeRegistrarEvidencia } from './detalle-flow.js';
 
 describe('progreso del detalle', () => {
   it('permite al equipo de terreno asignado a Pampa Alta completar evidencias', () => {
@@ -53,5 +53,34 @@ describe('progreso del detalle', () => {
     const htmlLves = evidenciasHtml('terreno', lves);
     expect(htmlLves).not.toContain('Plano PN');
     expect(htmlLves).toContain('data-evidencia="fotografias"');
+  });
+
+  it('muestra facturación solo al Jefe y expone motivos de excepción, ronda, canal y Google Maps', () => {
+    const sitio = {
+      id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1,
+      tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: '14-12-2026', equipo: 'Equipo A',
+      dibujante: 'Dibujante 2', estado: 12, latitud: -33.3662, longitud: -70.7351,
+      rondaRevision: 2, revision: { resultado: 'aprobado', fecha: '15-12', ronda: 2 },
+      entregaNumero: 2, canalEntrega: 'correo',
+      facturacion: { monto: 520000, moneda: 'CLP' },
+      motivoVisitaFallida: 'Acceso cerrado por propietario',
+      evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true },
+    };
+
+    expect(googleMapsUrl(sitio)).toContain('google.com/maps?q=-33.36620%2C-70.73510');
+
+    const htmlJefe = datosHtml('jefe', sitio);
+    expect(htmlJefe).toContain('Facturación cerrada:');
+    expect(htmlJefe).toContain('520.000');
+    expect(htmlJefe).toContain('Ronda #2');
+    expect(htmlJefe).toContain('Entrega #2');
+    expect(htmlJefe).toContain('Correo electrónico');
+    expect(htmlJefe).toContain('Acceso cerrado por propietario');
+    expect(htmlJefe).toContain('Abrir en Google Maps');
+
+    const htmlRevisor = datosHtml('revisor', sitio);
+    expect(htmlRevisor).not.toContain('Facturación cerrada');
+    expect(htmlRevisor).not.toContain('520.000');
+    expect(htmlRevisor).toContain('Ronda #2');
   });
 });

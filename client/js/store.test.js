@@ -315,4 +315,18 @@ describe('estados operativos configurables', () => {
       nota: 'Revisado en terreno',
     });
   });
+
+  it('incrementa rondas de revisión y registra número y canal de entrega', () => {
+    const r1 = revisarInforme('0388', 'observar', 'Corregir nota técnica', 'terreno');
+    expect(r1.ok).toBe(true);
+    expect(r1.sitio.rondaRevision).toBe(1);
+    expect(aplicarAccion('0388', 'corregir', 'terreno').ok).toBe(true);
+    const r2 = revisarInforme('0388', 'aprobar');
+    expect(r2.ok).toBe(true);
+    expect(r2.sitio.rondaRevision).toBe(2);
+    const entrega = aplicarAccion('0388', 'entregar', 'revisor', { canalEntrega: 'correo' });
+    expect(entrega.ok).toBe(true);
+    expect(entrega.sitio).toMatchObject({ entregaNumero: 1, canalEntrega: 'correo' });
+    expect(entrega.sitio.historial.at(-1).texto).toContain('por correo');
+  });
 });

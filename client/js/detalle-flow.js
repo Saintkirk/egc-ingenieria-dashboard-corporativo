@@ -5,6 +5,7 @@ import {
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo, mostrarAviso, mostrarAccesoDenegado } from './ui.js';
 import { abrirModalArchivos, abrirModalEvidencia, abrirModalMotivo, abrirModalValidacionRf } from './modal.js';
+import { formatoCLP } from './analytics.js';
 
 const sitioPorDefecto = rol => (rol === 'terreno' || rol === 'dibujante') ? listarSitios().find(s => esPropio(rol, s))?.id : '0431';
 
@@ -55,12 +56,40 @@ export const evidenciasHtml = (rol, sitio) => {
   }).join('')}</div>`;
 };
 
-const datosHtml = (rol, sitio) => {
-  const revision = sitio.revision ? `${sitio.revision.resultado === 'aprobado' ? 'Aprobado' : 'Observado'} ${sitio.revision.fecha}` : (obtenerEstadoOperativo(sitio) ?? -1) >= 3 ? 'Pendiente de revisión' : 'Aún sin informe';
+export const googleMapsUrl = sitio => {
+  const lat = Number(sitio?.latitud);
+  const lng = Number(sitio?.longitud);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return '';
+  return `https://www.google.com/maps?q=${encodeURIComponent(`${lat.toFixed(5)},${lng.toFixed(5)}`)}`;
+};
+
+export const datosHtml = (rol, sitio) => {
+  const rondaTexto = sitio.rondaRevision ? ` · Ronda #${sitio.rondaRevision}` : '';
+  const revision = sitio.revision
+    ? `${sitio.revision.resultado === 'aprobado' ? 'Aprobado' : 'Observado'} ${sitio.revision.fecha}${rondaTexto}`
+    : (obtenerEstadoOperativo(sitio) ?? -1) >= 3 ? `Pendiente de revisión${rondaTexto}` : 'Aún sin informe';
+  const mapsHref = googleMapsUrl(sitio);
+  const ubicacionHtml = mapsHref
+    ? `<p class="mt-1"><b>Ubicación GPS:</b> ${Number(sitio.latitud).toFixed(5)}, ${Number(sitio.longitud).toFixed(5)} · <a class="detail-maps-link" href="${esc(mapsHref)}" target="_blank" rel="noopener noreferrer">Abrir en Google Maps ↗</a></p>`
+    : '';
+  const entregaHtml = sitio.entregaNumero
+    ? `<p class="mt-1"><b>Entrega registrada:</b> Entrega #${esc(sitio.entregaNumero)} · Canal: ${esc(sitio.canalEntrega === 'correo' ? 'Correo electrónico' : 'Plataforma del cliente')}</p>`
+    : '';
   const rfHtml = sitio.validacionRf
     ? `<p class="mt-1"><b>Validación RF (WOM):</b> ${esc(sitio.validacionRf.factibilidad)} · ${esc(sitio.validacionRf.tecnologia)} · Azimut ${esc(sitio.validacionRf.orientacion)}${sitio.validacionRf.observacion ? ` (${esc(sitio.validacionRf.observacion)})` : ''}</p>`
     : '';
-  return `<b>Datos del sitio</b><p class="mt-2"><b>Identidad:</b> ${esc(sitio.cliente)} · ${esc(sitio.nemonico || sitio.id)} · alt. ${esc(sitio.alternativa || 'A')} · intento ${esc(sitio.intento || 1)}</p><p class="mt-1"><b>Tipo de visita:</b> ${esc(sitio.tipo)}</p><p class="mt-1"><b>Comuna / región:</b> ${esc(sitio.comuna)}</p><p class="mt-1"><b>Plazo:</b> ${esc(sitio.plazo)}</p><p class="mt-1"><b>Equipo de terreno:</b> ${esc(sitio.equipo)}</p><p class="mt-1"><b>Revisión:</b> ${esc(revision)}</p><p class="mt-1"><b>Dibujante:</b> ${esc(sitio.dibujante ?? 'Sin asignar')}</p>${rfHtml}${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio)}<b class="mt-3" style="display:block">Evidencias y archivos</b>${evidenciasHtml(rol, sitio)}`;
+  const facturacionHtml = rol === 'jefe'
+    ? sitio.facturacion?.monto > 0
+      ? `<div class="detail-highlight detail-highlight--ok mt-2"><b>Facturación cerrada:</b> ${esc(formatoCLP(sitio.facturacion.monto))} (${esc(sitio.facturacion.moneda || 'CLP')})</div>`
+      : Number(sitio.montoAdjudicado) > 0 && Number(sitio.estado) !== 13
+        ? `<p class="mt-1"><b>Monto adjudicado (solo Jefe):</b> ${esc(formatoCLP(sitio.montoAdjudicado))}</p>`
+        : ''
+    : '';
+  const excepcionHtml = [
+    sitio.motivoAnulacion ? `<div class="detail-highlight detail-highlight--alert mt-2"><b>Motivo de anulación:</b> ${esc(sitio.motivoAnulacion)}</div>` : '',
+    sitio.motivoVisitaFallida ? `<div class="detail-highlight detail-highlight--warn mt-2"><b>Motivo de visita fallida:</b> ${esc(sitio.motivoVisitaFallida)}</div>` : '',
+  ].join('');
+  return `<b>Datos del sitio</b><p class="mt-2"><b>Identidad:</b> ${esc(sitio.cliente)} · ${esc(sitio.nemonico || sitio.id)} · alt. ${esc(sitio.alternativa || 'A')} · intento ${esc(sitio.intento || 1)}</p><p class="mt-1"><b>Tipo de visita:</b> ${esc(sitio.tipo)}</p><p class="mt-1"><b>Comuna / región:</b> ${esc(sitio.comuna)}</p>${ubicacionHtml}<p class="mt-1"><b>Plazo:</b> ${esc(sitio.plazo)}</p><p class="mt-1"><b>Equipo de terreno:</b> ${esc(sitio.equipo)}</p><p class="mt-1"><b>Revisión:</b> ${esc(revision)}</p><p class="mt-1"><b>Dibujante:</b> ${esc(sitio.dibujante ?? 'Sin asignar')}</p>${entregaHtml}${rfHtml}${facturacionHtml}${excepcionHtml}${sitio.observacion ? `<p class="mt-1"><b>Observación:</b> ${esc(sitio.observacion)}</p>` : ''}${checklistHtml(sitio)}<b class="mt-3" style="display:block">Evidencias y archivos</b>${evidenciasHtml(rol, sitio)}`;
 };
 
 const historialHtml = sitio => [...(sitio.historial ?? [])].reverse().map((item, i) => `<p class="${i ? 'mt-1' : 'mt-2'}">${esc(item.fecha)} · ${esc(item.texto)}${item.estado === null ? '' : ` → <b>${esc(ESTADOS[item.estado] ?? 'Estado')}</b>`}</p>`).join('');
@@ -74,8 +103,13 @@ const accionesHtml = (rol, sitio) => {
   } else if (siguiente?.roles.includes(rol)) {
     const bloqueo = motivoBloqueo(rol, sitio, siguiente);
     const montoPendiente = ['facturar', 'facturar_fallida'].includes(siguiente.id) && bloqueo?.includes('monto positivo');
+    const montoSugerido = Number(sitio.montoFacturar) > 0
+      ? Number(sitio.montoFacturar)
+      : siguiente.id === 'facturar' && Number(sitio.montoAdjudicado) > 0
+        ? Number(sitio.montoAdjudicado)
+        : '';
     const montoHtml = ['facturar', 'facturar_fallida'].includes(siguiente.id)
-      ? `<label class="text-sm mt-2" style="display:block">${siguiente.id === 'facturar_fallida' ? 'Tarifa de visita fallida' : 'Monto a facturar'} (CLP)<input class="in" type="number" min="1" step="1" inputmode="numeric" data-monto-facturar value="${Number(sitio.montoFacturar) > 0 ? Number(sitio.montoFacturar) : ''}" required></label>` : '';
+      ? `<label class="text-sm mt-2" style="display:block">${siguiente.id === 'facturar_fallida' ? 'Tarifa de visita fallida' : 'Monto a facturar'} (CLP)<input class="in" type="number" min="1" step="1" inputmode="numeric" data-monto-facturar value="${montoSugerido}" required></label>` : '';
     principal = bloqueo && !montoPendiente
       ? `<div class="flex gap-2 mt-2 flex-wrap"><button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button></div><p class="text-sm text-muted mt-1">No disponible: ${esc(bloqueo)}</p>`
       : `${montoHtml}<div class="flex gap-2 mt-2 flex-wrap"><button class="btn" type="button" data-accion="${esc(siguiente.id)}">${esc(siguiente.etiqueta)}</button></div><p class="text-sm text-muted mt-1">${esc(ESTADOS[siguiente.desde] ?? 'Etapa personalizada')} → ${esc(ESTADOS[siguiente.hacia] ?? 'Siguiente etapa')}</p>`;

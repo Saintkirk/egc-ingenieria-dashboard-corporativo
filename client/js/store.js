@@ -548,6 +548,11 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
   if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; sitio.revision = null; }
   if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id)) sitio.motivoVisitaFallida = motivo;
   if (['anular', 'anular_programado'].includes(accion.id)) sitio.motivoAnulacion = motivo;
+  if (accion.id === 'entregar') {
+    const canal = detalles.canalEntrega === 'correo' ? 'correo' : 'plataforma';
+    sitio.entregaNumero = (Number(sitio.entregaNumero) || 0) + 1;
+    sitio.canalEntrega = canal;
+  }
   if (accion.id === 'visita' && detalles.validacionRf) {
     const rf = detalles.validacionRf;
     sitio.validacionRf = {
@@ -581,7 +586,9 @@ export const aplicarAccion = (id, accionId, rol, detalles = {}) => {
   if (accion.id === 'informe') { delete sitio.observacion; sitio.revision = null; }
   const textoEvento = accion.id === 'visita' && sitio.validacionRf
     ? `${verboHistorial(accion, rol, sitio)} · RF ${sitio.validacionRf.factibilidad} (${sitio.validacionRf.tecnologia})`
-    : verboHistorial(accion, rol, sitio);
+    : accion.id === 'entregar'
+      ? `${verboHistorial(accion, rol, sitio)} #${sitio.entregaNumero} por ${sitio.canalEntrega === 'correo' ? 'correo' : 'plataforma'}`
+      : verboHistorial(accion, rol, sitio);
   registrarEstadoActual(sitio, textoEvento);
   guardar(d);
   const soloLocal = Boolean(path?.length > 1 || customStates(d).length);
@@ -622,15 +629,17 @@ export const revisarInforme = (id, resultado, comentario = '', destino = 'terren
   if (faltantes.length) return { ok: false, error: `No se puede revisar: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` };
   if (sitio.revision?.resultado === 'aprobado') return { ok: false, error: `El informe ya fue aprobado el ${sitio.revision.fecha}.` };
   if (resultado === 'aprobar') {
-    sitio.revision = { resultado: 'aprobado', fecha: hoy() };
-    aplicarResultadoRevision(d, sitio, 8, 'Revisor aprobó internamente', 'Jefe de área');
+    sitio.rondaRevision = (Number(sitio.rondaRevision) || 0) + 1;
+    sitio.revision = { resultado: 'aprobado', fecha: hoy(), ronda: sitio.rondaRevision };
+    aplicarResultadoRevision(d, sitio, 8, `Revisor aprobó internamente (ronda #${sitio.rondaRevision})`, 'Jefe de área');
     return { ok: true, sitio, desde: ESTADOS[6], hacia: estadoNombre(sitio.estado) };
   }
-  sitio.revision = { resultado: 'observado', fecha: hoy() };
+  sitio.rondaRevision = (Number(sitio.rondaRevision) || 0) + 1;
+  sitio.revision = { resultado: 'observado', fecha: hoy(), ronda: sitio.rondaRevision };
   sitio.observacion = comentarioSeguro;
   sitio.observacionDestino = destino;
   const responsable = sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.observacionDestino === 'revisor' ? 'Revisor' : sitio.equipo;
-  aplicarResultadoRevision(d, sitio, 7, 'Revisor registró correcciones', responsable);
+  aplicarResultadoRevision(d, sitio, 7, `Revisor registró correcciones (ronda #${sitio.rondaRevision})`, responsable);
   return { ok: true, sitio, desde: ESTADOS[6], hacia: estadoNombre(sitio.estado) };
 };
 
