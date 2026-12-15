@@ -63,13 +63,20 @@
             <select id="filtro-estado" class="in"><option value="">Todos</option></select>
           </div>
           <div>
-            <label for="filtro-equipo">Equipo</label>
+            <label for="filtro-equipo">Equipo / Responsable</label>
             <select id="filtro-equipo" class="in">
-              <option>Todos</option>
-              <option>Equipo A</option>
-              <option>Equipo B</option>
-              <option>Dibujante 2</option>
-              <option>Revisor</option>
+              <option value="">Todos</option>
+              <optgroup label="Cuadrilla asignada">
+                <option value="equipo:Equipo A">Equipo A (todos sus sitios)</option>
+                <option value="equipo:Equipo B">Equipo B (todos sus sitios)</option>
+              </optgroup>
+              <optgroup label="Responsable actual">
+                <option value="responsable:Jefe de área">Jefe de área</option>
+                <option value="responsable:Equipo A">Equipo A (en turno ahora)</option>
+                <option value="responsable:Equipo B">Equipo B (en turno ahora)</option>
+                <option value="responsable:Dibujante 2">Dibujante 2</option>
+                <option value="responsable:Revisor">Revisor</option>
+              </optgroup>
             </select>
           </div>
           <div>

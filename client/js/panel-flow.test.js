@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ESTADOS } from './store.js';
 import {
-  coincideBusquedaSitio, coincideFiltroPlazo, fechaPlazoISO,
+  coincideBusquedaSitio, coincideFiltroCliente, coincideFiltroEquipo,
+  coincideFiltroPlazo, fechaPlazoISO,
   indiceBusquedaSitio, parsearFechaPlazo,
   siteDetailLinkHtml, workflowStagesHtml,
 } from './panel-flow.js';
@@ -113,5 +114,31 @@ describe('buscador rápido del panel', () => {
     expect(coincideBusquedaSitio(indice, 'VALPO-0412')).toBe(true);
     expect(coincideBusquedaSitio(indice, 'entel valparaiso')).toBe(false);
     expect(coincideBusquedaSitio(indice, 'calama')).toBe(false);
+  });
+});
+
+describe('filtros exactos de equipo/responsable y cliente', () => {
+  const lomas = { equipo: 'Equipo A', responsable: 'Revisor', cliente: 'WOM' };
+  const valle = { equipo: 'Equipo B', responsable: 'Dibujante 2', cliente: 'Entel' };
+  const cerro = { equipo: 'Equipo A', responsable: 'Equipo A', cliente: 'WOM' };
+
+  it('distingue entre cuadrilla asignada y responsable actual sin falsos positivos', () => {
+    expect(coincideFiltroEquipo(lomas, 'equipo:Equipo A')).toBe(true);
+    expect(coincideFiltroEquipo(lomas, 'responsable:Equipo A')).toBe(false);
+    expect(coincideFiltroEquipo(lomas, 'responsable:Revisor')).toBe(true);
+
+    expect(coincideFiltroEquipo(cerro, 'equipo:Equipo A')).toBe(true);
+    expect(coincideFiltroEquipo(cerro, 'responsable:Equipo A')).toBe(true);
+
+    expect(coincideFiltroEquipo(valle, 'equipo:Equipo B')).toBe(true);
+    expect(coincideFiltroEquipo(valle, 'responsable:Equipo B')).toBe(false);
+    expect(coincideFiltroEquipo(valle, 'responsable:Dibujante 2')).toBe(true);
+  });
+
+  it('filtra por cliente exacto sin depender del texto completo de la fila', () => {
+    expect(coincideFiltroCliente(lomas.cliente, 'Entel y WOM')).toBe(true);
+    expect(coincideFiltroCliente(lomas.cliente, 'WOM')).toBe(true);
+    expect(coincideFiltroCliente(lomas.cliente, 'Entel')).toBe(false);
+    expect(coincideFiltroCliente(valle.cliente, 'Entel')).toBe(true);
   });
 });

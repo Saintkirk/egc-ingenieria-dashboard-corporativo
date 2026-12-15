@@ -186,6 +186,20 @@ table.res tbody tr:hover td {
   background: #ebf2ff;
 }
 
+.responsible-cell strong {
+  display: block;
+  color: var(--egc-navy);
+  font-size: 12.5px;
+}
+
+.row-team-meta {
+  display: block;
+  margin-top: 3px;
+  color: var(--egc-gray);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
 .empty-filter-row td {
   padding: 28px 20px;
   text-align: center;
