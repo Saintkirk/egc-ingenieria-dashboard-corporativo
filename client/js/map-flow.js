@@ -67,9 +67,20 @@ async function seleccionar(site, panel, marker) {
     };
     render(true);
     const onDateEdit = () => {
+      if (!input.value) return;
       selected = input.value;
       render(false);
     };
+    input.addEventListener('keydown', event => {
+      if (['Tab', 'Escape'].includes(event.key)) return;
+      event.preventDefault();
+      if (['Enter', ' ', 'ArrowDown'].includes(event.key)) {
+        try { input.showPicker?.(); } catch { /* navegador sin showPicker */ }
+      }
+    });
+    input.addEventListener('click', () => {
+      try { input.showPicker?.(); } catch { /* navegador sin showPicker */ }
+    });
     input.addEventListener('input', onDateEdit);
     input.addEventListener('change', onDateEdit);
     input.addEventListener('blur', () => {
