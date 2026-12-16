@@ -168,6 +168,9 @@ const accionesHtml = (rol, sitio, actor = rol) => {
   const { etiqueta, inicio } = ROLES[rol];
   const siguiente = accionSiguiente(sitio);
   const alternativas = accionesAlternativas(rol, sitio);
+  const correccionHtml = rol === 'dibujante' && Number(sitio.estado) === 7 && sitio.observacionDestino === 'dibujante'
+    ? `<div class="detail-highlight detail-highlight--warn mt-2"><b>Corrección solicitada por el Revisor</b><p class="text-sm mt-1">Carga una nueva versión del PN para reemplazar el archivo observado. Después podrás cerrar la corrección.</p><div class="flex gap-2 mt-2 flex-wrap"><button class="btn" type="button" data-upload-correction>Subir corrección PN</button></div></div>`
+    : '';
   let principal;
   if (rol === 'revisor' && !siguiente?.personalizada) {
     principal = `<p class="text-sm text-muted mt-2">El fotomontaje se registra aquí o desde el detalle antes de entregar. El dictamen se ejecuta desde la bandeja.</p><div class="flex gap-2 mt-2 flex-wrap"><a class="btn" href="${urlPara('revisor.html', rol)}">Ir a Revisión</a></div>`;
@@ -200,7 +203,7 @@ const accionesHtml = (rol, sitio, actor = rol) => {
   const reversionHtml = puedeRevertir
     ? `<div class="reversion-window-notice mt-3"><b>Ventana hábil de reversión (1 hora)</b><span>Quedan <strong>${minutosRestantes} min</strong> para cancelar esta visita fallida y retomar el trabajo si cambiaron las condiciones en terreno.</span><div class="mt-2"><button class="btn g" type="button" data-revertir-fallida>Revertir visita fallida</button></div></div>`
     : '';
-  return `<b class="mt-3" style="display:block">Acciones disponibles para tu rol (${esc(etiqueta)})</b>${principal}${reagendarHtml(rol, sitio)}${reversionHtml}${excepcionesHtml}<div class="flex gap-2 mt-2 flex-wrap"><button class="btn g" type="button" data-drive>Ver archivos registrados</button><a class="btn g" href="${urlPara(inicio, rol)}">${rol === 'jefe' ? 'Volver al panel' : 'Volver a mi inicio'}</a></div>`;
+  return `<b class="mt-3" style="display:block">Acciones disponibles para tu rol (${esc(etiqueta)})</b>${correccionHtml}${principal}${reagendarHtml(rol, sitio)}${reversionHtml}${excepcionesHtml}<div class="flex gap-2 mt-2 flex-wrap"><button class="btn g" type="button" data-drive>Ver archivos registrados</button><a class="btn g" href="${urlPara(inicio, rol)}">${rol === 'jefe' ? 'Volver al panel' : 'Volver a mi inicio'}</a></div>`;
 };
 
 export function initDetalleFlow(rol, usuario = null) {
@@ -359,6 +362,15 @@ export function initDetalleFlow(rol, usuario = null) {
       const result = revertirVisitaFallida(sitio.id, actor, { motivo: 'Condiciones favorables retomadas en terreno' });
       if (!result.ok) return avisoRechazo(result.error, etiqueta);
       Object.assign(sitio, result.sitio); pintar(); avisoTransicion(result, etiqueta, false);
+    });
+
+    document.querySelector('[data-upload-correction]')?.addEventListener('click', async () => {
+      const carga = await abrirModalEvidencia({ tipo: 'plano', etiquetaTipo: 'Plano PN corregido', sitio });
+      if (!carga) return;
+      const result = registrarEvidencia(sitio.id, 'plano', carga.nombre, actor, { url: carga.url, nota: carga.nota });
+      if (!result.ok) return avisoRechazo(result.error, etiqueta);
+      Object.assign(sitio, result.sitio); pintar();
+      mostrarAviso({ titulo: 'Corrección cargada', texto: `<b>${esc(carga.nombre)}</b> quedó registrada como nueva versión del PN.`, detalle: 'Ahora puedes cerrar la corrección para volver a En revisión.' });
     });
 
     document.querySelector('[data-drive]')?.addEventListener('click', () => { void abrirModalArchivos({ sitio }); });

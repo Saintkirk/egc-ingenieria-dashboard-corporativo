@@ -173,7 +173,11 @@ describe('estados operativos configurables', () => {
     revisarInforme('0388', 'aprobar');
     aplicarAccion('0388', 'entregar', 'revisor');
     expect(aplicarAccion('0388', 'observacion_cliente', 'revisor', { comentario: 'Actualizar la orientación del plano.' })).toMatchObject({ ok: true, sitio: { estado: 10, responsable: 'Revisor' } });
-    expect(aplicarAccion('0388', 'derivar_observacion_cliente', 'revisor', { destino: 'dibujante' })).toMatchObject({ ok: true, sitio: { estado: 7, responsable: 'Dibujante 2', observacionDestino: 'dibujante' } });
+    expect(aplicarAccion('0388', 'derivar_observacion_cliente', 'revisor', { destino: 'dibujante' })).toMatchObject({ ok: true, sitio: { estado: 7, responsable: 'Dibujante 2', observacionDestino: 'dibujante', correccionPendiente: true } });
+    expect(aplicarAccion('0388', 'corregir', 'dibujante')).toMatchObject({ ok: false, error: expect.stringContaining('subir el PN corregido') });
+    const carga = registrarEvidencia('0388', 'plano', 'PN-0388-v2.pdf', 'dibujante', { url: 'demo://egc/0388/plano/v2', nota: 'Corrección aplicada según observación del Revisor.' });
+    expect(carga).toMatchObject({ ok: true, sitio: { estado: 7, correccionPendiente: false } });
+    expect(carga.sitio.archivos.find(a => a.tipo === 'plano')).toMatchObject({ version: 2, correccion: true, nombre: 'PN-0388-v2.pdf' });
     expect(aplicarAccion('0388', 'corregir', 'dibujante')).toMatchObject({ ok: true, sitio: { estado: 6, revision: null } });
     expect(revisarInforme('0388', 'aprobar')).toMatchObject({ ok: true, sitio: { estado: 8 } });
     aplicarAccion('0388', 'entregar', 'revisor');
@@ -196,6 +200,20 @@ describe('estados operativos configurables', () => {
     expect(registrarEvidencia('0388', 'plano', 'plano.pdf', 'terreno')).toMatchObject({ ok: false });
     expect(registrarEvidencia('0412', 'fotografias', 'fotos.zip', 'terreno')).toMatchObject({ ok: false });
     expect(registrarEvidencia('0388', 'fotomontaje', 'fm.pdf', 'revisor')).toMatchObject({ ok: true });
+  });
+
+  it('migra una corrección PN antigua a pendiente y exige cargar una nueva versión', () => {
+    const sitios = listarSitios().map(sitio => ({ ...sitio, archivos: [...(sitio.archivos ?? [])] }));
+    const sitio = sitios.find(item => item.id === '0388');
+    sitio.estado = 7;
+    sitio.observacionDestino = 'plano';
+    sitio.dibujante = 'Dibujante 2';
+    local.setItem('egc-demo-v3', JSON.stringify({ sitios, estados: ESTADOS_BASE, ordenEstados: ESTADOS_BASE.map(estado => estado.id) }));
+
+    expect(listarSitios().find(item => item.id === '0388')).toMatchObject({ observacionDestino: 'dibujante', correccionPendiente: true });
+    expect(aplicarAccion('0388', 'corregir', 'dibujante')).toMatchObject({ ok: false });
+    expect(registrarEvidencia('0388', 'plano', 'PN-0388-corregido.dwg', 'dibujante')).toMatchObject({ ok: true, sitio: { correccionPendiente: false } });
+    expect(aplicarAccion('0388', 'corregir', 'dibujante')).toMatchObject({ ok: true, sitio: { estado: 6 } });
   });
 
   it('migra los destinos antiguos plano y revisor a una bandeja capaz de cerrar la corrección', () => {

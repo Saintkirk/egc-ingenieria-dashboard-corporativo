@@ -119,9 +119,17 @@ describe('contrato del flujo v2', () => {
 
   it('simula la carga del archivo PN antes de avanzar desde Dibujante', () => {
     const flow = readFileSync(resolve(process.cwd(), 'client/js/mobile-flow.js'), 'utf8');
+    const detail = readFileSync(resolve(process.cwd(), 'client/js/detalle-flow.js'), 'utf8');
+    const store = readFileSync(resolve(process.cwd(), 'client/js/store.js'), 'utf8');
     expect(flow).toContain("} else if (accionId === 'plano')");
     expect(flow).toContain("abrirModalEvidencia({ tipo: 'plano', etiquetaTipo: 'Plano PN', sitio })");
     expect(flow).toContain("registrarEvidencia(id, 'plano', carga.nombre, actor, { url: carga.url, nota: carga.nota })");
     expect(flow).toContain("const r = aplicarAccion(id, accionId, actor, datos)");
+    expect(flow).toContain('data-accion="subir_correccion"');
+    expect(flow).toContain("accionId === 'subir_correccion'");
+    expect(detail).toContain('data-upload-correction');
+    expect(detail).toContain("etiquetaTipo: 'Plano PN corregido'");
+    expect(store).toContain('correccionPendiente = true');
+    expect(store).toContain('Debes subir el PN corregido antes de cerrar la corrección.');
   });
 });

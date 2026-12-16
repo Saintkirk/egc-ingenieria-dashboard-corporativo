@@ -205,6 +205,7 @@ function normalizarDatos(d) {
       if (destino === 'dibujante' && !sitio.dibujante) destino = 'terreno';
       sitio.observacionDestino = destino;
       sitio.responsable = destino === 'dibujante' ? sitio.dibujante : sitio.equipo;
+      if (destino === 'dibujante' && sitio.correccionPendiente !== false) sitio.correccionPendiente = true;
     }
     if (Number(sitio.estado) === 10 && sitio.responsable === 'Cliente') sitio.responsable = 'Revisor';
     calcularPlazoYAtraso(sitio);
@@ -298,7 +299,7 @@ const crearSemilla = (referencia = new Date()) => {
   const v0420 = fechaRelativa(2, referencia);
   const sitios = [
     { id: '0412', nombre: 'Cerro Alegre', cliente: 'WOM', nemonico: '0412', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Valparaíso · Valparaíso', plazo: v0412.dmy, estado: 1, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 480000, montoFacturar: 480000, atraso: true },
-    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: v0388.dmy, estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, montoAdjudicado: 520000, montoFacturar: 520000, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, atraso: true },
+    { id: '0388', nombre: 'Lomas Norte', cliente: 'WOM', nemonico: '0388', alternativa: 'A', intento: 1, tipo: 'TSS Nuevo', comuna: 'Quilicura · Metropolitana', plazo: v0388.dmy, estado: 6, equipo: 'Equipo A', responsable: 'Revisor', dibujante: 'Dibujante 2', revision: null, montoAdjudicado: 520000, montoFacturar: 520000, evidencias: { fotografias: true, croquis: true, informe: true, plano: true, fotomontaje: true }, archivos: [{ tipo: 'plano', nombre: 'PN-0388-revision-1.pdf', url: 'demo://egc/0388/plano/v1', version: 1, registradoPor: 'Dibujante 2' }], atraso: true },
     { id: '0431', nombre: 'Valle Sur', cliente: 'Entel', nemonico: '0431', alternativa: 'A', intento: 1, tipo: 'Survey', comuna: 'Maipú · Metropolitana', plazo: v0431.dmy, estado: 4, equipo: 'Equipo B', responsable: 'Dibujante 2', dibujante: 'Dibujante 2', revision: { resultado: 'aprobado', fecha: '21-11' }, montoAdjudicado: 360000, montoFacturar: 360000, evidencias: { fotografias: true, croquis: true, informe: true, plano: false }, atraso: false },
     { id: '0377', nombre: 'Pampa Alta', cliente: 'WOM', nemonico: '0377', alternativa: 'A', intento: 1, tipo: 'LVES', comuna: 'Calama · Antofagasta', plazo: v0377.dmy, estado: 2, equipo: 'Equipo A', responsable: 'Equipo A', dibujante: null, revision: null, montoAdjudicado: 290000, montoFacturar: 290000, atraso: true },
     { id: '0420', nombre: 'Santa Rosa', cliente: 'Entel', nemonico: '0420', alternativa: 'A', intento: 1, tipo: 'Drone', comuna: 'La Granja · Metropolitana', plazo: v0420.dmy, estado: 0, equipo: 'Equipo A', responsable: 'Jefe de área', dibujante: null, revision: null, montoAdjudicado: 240000, montoFacturar: 240000, atraso: false }
@@ -553,10 +554,15 @@ export const registrarEvidencia = (id, tipo, nombre, actor = 'jefe', extras = {}
   const nombreSeguro = String(nombre || '').trim() || `${tipo}-${id}-v1`;
   const urlSegura = String(extras?.url || '').trim() || `demo://egc/${id}/${tipo}/v1`;
   const notaSegura = String(extras?.nota || '').trim();
+  const archivoAnterior = (s.archivos ?? []).find(a => a.tipo === tipo);
+  const version = Number(archivoAnterior?.version) > 0 ? Number(archivoAnterior.version) + 1 : 1;
   s.evidencias = { ...(s.evidencias ?? {}), [tipo]: true };
+  if (tipo === 'plano' && estado === 7 && s.observacionDestino === 'dibujante') {
+    s.correccionPendiente = false;
+  }
   s.archivos = [
     ...(s.archivos ?? []).filter(a => a.tipo !== tipo),
-    { tipo, nombre: nombreSeguro, url: urlSegura, ...(notaSegura ? { nota: notaSegura } : {}), registradoPor: usuario.nombre },
+    { tipo, nombre: nombreSeguro, url: urlSegura, version, ...(estado === 7 ? { correccion: true } : {}), ...(notaSegura ? { nota: notaSegura } : {}), registradoPor: usuario.nombre },
   ];
   guardar(d);
   if (apiActiva && !customStates(d).length) void fetch(`/api/demo/sites/${encodeURIComponent(id)}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nombre: nombreSeguro, url: urlSegura, role: rol, user: usuario.id }) });
@@ -633,6 +639,7 @@ export const motivoBloqueo = (actor, sitio, accion) => {
   if (accion.desde !== sitio.estado) return `La acción requiere el estado «${estadoNombre(accion.desde)}».`;
   if (!esSitioDe(usuario, sitio)) return rol === 'terreno' ? `El sitio pertenece a ${sitio.equipo}, no a ${usuario.equipo}.` : 'El sitio no está asignado a ti.';
   if (['facturar', 'facturar_fallida'].includes(accion.id) && !(Number(sitio.montoFacturar) > 0)) return 'Ingresa un monto positivo antes de facturar.';
+  if (accion.id === 'corregir' && sitio.observacionDestino === 'dibujante' && sitio.correccionPendiente !== false) return 'Debes subir el PN corregido antes de cerrar la corrección.';
   if (accion.personalizada) return null;
   const faltantes = requisitosFaltantes(sitio, requisitosPorAccion[accion.id] ?? []);
   return faltantes.length ? `Acción bloqueada: falta${faltantes.length > 1 ? 'n' : ''} ${faltantes.join(', ')}.` : null;
@@ -715,8 +722,11 @@ export const aplicarAccion = (id, accionId, actor, detalles = {}) => {
   if (accion.id === 'observar') sitio.observacionDestino = sitio.observacionDestino || 'terreno';
   if (accion.id === 'observacion_cliente') sitio.observacion = comentario;
   if (accion.id === 'aprobar_cliente') delete sitio.observacion;
-  if (accion.id === 'derivar_observacion_cliente') sitio.observacionDestino = detalles.destino;
-  if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; sitio.revision = null; }
+  if (accion.id === 'derivar_observacion_cliente') {
+    sitio.observacionDestino = detalles.destino;
+    if (detalles.destino === 'dibujante') sitio.correccionPendiente = true;
+  }
+  if (accion.id === 'corregir') { delete sitio.observacion; delete sitio.observacionDestino; delete sitio.correccionPendiente; sitio.revision = null; }
   if (['visita_fallida', 'visita_fallida_visitado'].includes(accion.id)) {
     sitio.motivoVisitaFallida = motivo;
     sitio.visitaFallidaRegistradaEn = Number.isFinite(Number(detalles.ahora)) ? Number(detalles.ahora) : Date.now();
@@ -820,6 +830,7 @@ export const revisarInforme = (id, resultado, comentario = '', destino = 'terren
   sitio.revision = { resultado: 'observado', fecha: hoy(), ronda: sitio.rondaRevision };
   sitio.observacion = comentarioSeguro;
   sitio.observacionDestino = destino;
+  sitio.correccionPendiente = destino === 'dibujante';
   const responsable = sitio.observacionDestino === 'dibujante' ? (sitio.dibujante ?? ACTORES.dibujante) : sitio.observacionDestino === 'revisor' ? 'Revisor' : sitio.equipo;
   aplicarResultadoRevision(d, sitio, 7, `Revisor registró correcciones (ronda #${sitio.rondaRevision})`, responsable);
   return { ok: true, sitio, desde: ESTADOS[6], hacia: estadoNombre(sitio.estado) };

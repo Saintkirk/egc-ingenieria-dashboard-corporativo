@@ -284,7 +284,7 @@ export async function abrirModalArchivos({ sitio }) {
         <li>
           <div>
             <strong>${esc(a.nombre || a.tipo)}</strong>
-            <small>Tipo: ${esc(a.tipo)} · Registrado por: ${esc(a.registradoPor || 'Equipo')}</small>
+            <small>Tipo: ${esc(a.tipo)}${a.version ? ` · Versión ${esc(a.version)}` : ''}${a.correccion ? ' · Corrección' : ''} · Registrado por: ${esc(a.registradoPor || 'Equipo')}</small>
             ${a.nota ? `<small>Nota: ${esc(a.nota)}</small>` : ''}
           </div>
           <code class="egc-modal-url">${esc(a.url || `demo://egc/${sitio.id}/${a.tipo}`)}</code>
