@@ -65,7 +65,10 @@ function tarjeta(s, rol, actor = rol) {
   const fechaVisita = puede && siguiente.id === 'visita'
     ? `<label class="text-sm mt-2" style="display:block">Fecha de la visita<input class="in" type="date" data-fecha-visita value="${todayIso()}" max="${todayIso()}" required></label>`
     : '';
-  const acciones = `${fechaVisita}<div class="card-actions">${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}${botonRevertir}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
+  const correccion = rol === 'dibujante' && Number(s.estado) === 7 && s.observacionDestino === 'dibujante'
+    ? '<button class="btn" type="button" data-accion="subir_correccion">Subir corrección PN</button>'
+    : '';
+  const acciones = `${fechaVisita}<div class="card-actions">${correccion}${puede ? `<button class="btn" type="button" data-accion="${siguiente.id}">${esc(siguiente.etiqueta)}</button>` : bloqueo ? `<button class="btn" type="button" disabled>${esc(siguiente.etiqueta)}</button>` : ''}${visitaFallida}${botonRevertir}<a class="btn g" href="${urlPara('detalle.html', rol, { sitio: s.id })}">Ver detalle</a></div>`;
   return `
       <article class="card" data-sitio="${esc(s.id)}">
         <div class="card-heading"><b>${esc(s.id)} · ${esc(s.nombre)}</b>${chip(s.estado, { atraso: s.atraso })}</div>
@@ -146,6 +149,15 @@ function iniciar(rol, obtenerActor, filtro, vacio) {
     const id = tarjetaSitio.dataset.sitio;
     const sitio = obtenerSitio(id);
     const accionId = boton.dataset.accion;
+    if (accionId === 'subir_correccion') {
+      const carga = await abrirModalEvidencia({ tipo: 'plano', etiquetaTipo: 'Plano PN corregido', sitio });
+      if (!carga) return;
+      const registro = registrarEvidencia(id, 'plano', carga.nombre, actor, { url: carga.url, nota: carga.nota });
+      if (!registro.ok) { avisoRechazo(registro.error, ROLES[rol].etiqueta); return; }
+      pintar(id);
+      mostrarAviso({ titulo: 'Corrección cargada', texto: `<b>${esc(carga.nombre)}</b> quedó registrada como nueva versión del PN.`, detalle: 'Ahora puedes cerrar la corrección para volver a En revisión.' });
+      return;
+    }
     let datos = {};
     if (accionId.startsWith('visita_fallida')) {
       const motivo = await abrirModalMotivo({
