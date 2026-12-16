@@ -1,5 +1,5 @@
 // Vistas móviles de Terreno y Dibujante: tarjetas por sitio propio con la acción que su rol puede ejecutar.
-import { ESTADOS, ACTORES, listarSitios, accionSiguiente, motivoBloqueo, aplicarAccion } from './store.js';
+import { ESTADOS, ACTORES, listarSitios, accionSiguiente, motivoBloqueo, aplicarAccion, registrarEvidencia } from './store.js';
 import { ROLES, urlPara } from './roles.js';
 import { esc, chip, checklistHtml, avisoTransicion, avisoRechazo } from './ui.js';
 
@@ -44,8 +44,30 @@ function iniciar(rol, filtro, vacio) {
     const boton = e.target.closest('[data-accion]');
     if (!boton) return;
     const id = boton.closest('[data-sitio]').dataset.sitio;
-    const datos = boton.dataset.accion === 'visita_fallida' ? { motivo: window.prompt('Indica el motivo de la visita fallida:')?.trim() } : {};
-    const r = aplicarAccion(id, boton.dataset.accion, rol, datos);
+    const accion = boton.dataset.accion;
+    if (accion === 'plano') {
+      const selector = document.createElement('input');
+      selector.type = 'file';
+      selector.accept = '.dwg,.pdf,application/pdf,application/acad,application/octet-stream';
+      selector.setAttribute('aria-label', 'Seleccionar plano PN');
+      selector.addEventListener('change', () => {
+        const archivo = selector.files?.[0];
+        selector.remove();
+        if (!archivo) return;
+        const registro = registrarEvidencia(id, 'plano', archivo.name, rol);
+        if (!registro.ok) { avisoRechazo(registro.error, ROLES[rol].etiqueta); return; }
+        const r = aplicarAccion(id, accion, rol);
+        if (!r.ok) { avisoRechazo(r.error, ROLES[rol].etiqueta); return; }
+        pintar(id);
+        avisoTransicion(r, ROLES[rol].etiqueta);
+        window.dispatchEvent(new CustomEvent('egc:archivo-enlazado', { detail: { id, tipo: 'plano', nombre: archivo.name } }));
+      });
+      document.body.append(selector);
+      selector.click();
+      return;
+    }
+    const datos = accion === 'visita_fallida' ? { motivo: window.prompt('Indica el motivo de la visita fallida:')?.trim() } : {};
+    const r = aplicarAccion(id, accion, rol, datos);
     if (!r.ok) { avisoRechazo(r.error, ROLES[rol].etiqueta); return; }
     pintar(id);
     avisoTransicion(r, ROLES[rol].etiqueta);

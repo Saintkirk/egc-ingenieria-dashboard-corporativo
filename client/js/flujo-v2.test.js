@@ -54,4 +54,12 @@ describe('contrato del flujo v2', () => {
     expect(links.some(([, label]) => label === 'Calendario · V2')).toBe(false);
     expect(links.map(([href]) => href)).toEqual(['panel.html', 'asignacion.html', 'detalle.html']);
   });
+
+  it('simula la carga del archivo PN antes de avanzar desde Dibujante', () => {
+    const flow = readFileSync(resolve(process.cwd(), 'client/js/mobile-flow.js'), 'utf8');
+    expect(flow).toContain("if (accion === 'plano')");
+    expect(flow).toContain("selector.accept = '.dwg,.pdf");
+    expect(flow).toContain("registrarEvidencia(id, 'plano', archivo.name, rol)");
+    expect(flow).toContain("aplicarAccion(id, accion, rol)");
+  });
 });
