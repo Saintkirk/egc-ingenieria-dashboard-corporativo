@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AuthorizationError, assertActiveUser, assertSiteAccess, canAccessSite, canManageBilling, canManageUsers, sanitizeSiteForRole, toTRPCForbidden } from "./authorization";
+import { AuthorizationError, assertActiveUser, assertSiteAccess, canAccessSite, canManageBilling, canManageUsers, sanitizeSiteForRole, toTRPCForbidden, workflowRoleSchema } from "./authorization";
 
 const site = { id: 10, teamId: 4, assignedUserId: 20, assignedDrafterId: 30, montoFacturar: 150000 };
 
@@ -9,9 +9,8 @@ describe("RBAC y aislamiento por objeto", () => {
     expect(() => assertSiteAccess({ id: 11, role: "terreno", teamId: 9 }, site)).toThrow(AuthorizationError);
   });
 
-  it("rechaza IDOR de contratista y permite solo su asignación", () => {
-    expect(canAccessSite({ id: 21, role: "contratista" }, site)).toBe(false);
-    expect(canAccessSite({ id: 20, role: "contratista" }, site)).toBe(true);
+  it("rechaza el perfil Contratista retirado del contrato de roles", () => {
+    expect(workflowRoleSchema.safeParse("contratista").success).toBe(false);
   });
 
   it("restringe dibujante a la asignación de dibujo", () => {
@@ -25,8 +24,8 @@ describe("RBAC y aislamiento por objeto", () => {
   });
 
   it("rechaza usuario desactivado aunque tenga asignación", () => {
-    expect(canAccessSite({ id: 20, role: "contratista", active: false }, site)).toBe(false);
-    expect(() => assertSiteAccess({ id: 20, role: "contratista", active: false }, site)).toThrow("desactivado");
+    expect(canAccessSite({ id: 20, role: "terreno", teamId: 4, active: false }, site)).toBe(false);
+    expect(() => assertSiteAccess({ id: 20, role: "terreno", teamId: 4, active: false }, site)).toThrow("desactivado");
   });
 
   it("mantiene la gestión sensible exclusiva del jefe", () => {

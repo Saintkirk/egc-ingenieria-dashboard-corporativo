@@ -1,11 +1,21 @@
 // Utilidades de interfaz compartidas: escape de texto, chips de estado y avisos de transición.
-import { ESTADOS, REQUISITOS, requisitosSitio } from './store.js';
+import { ESTADOS, REQUISITOS, listarEstados, requisitosSitio } from './store.js';
 
 export const esc = texto => String(texto).replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 
-export const chip = estado => `<span class="chip s${estado + 1}">${ESTADOS[estado]}</span>`;
+export const chip = (estado, { atraso = false, visitaFallida = false } = {}) => {
+  if (!Number.isInteger(estado) || estado < 0 || estado >= ESTADOS.length) return '<span class="chip status-chip status-chip--invalid">Estado desconocido</span>';
+  const meta = listarEstados().find(item => item.index === estado);
+  if (!meta) return '<span class="chip status-chip status-chip--invalid">Estado desconocido</span>';
+  const nombre = meta.nombre;
+  const posicion = String(meta.posicion).padStart(2, '0');
+  const atrasoHtml = atraso ? '<span class="status-chip__late">Atraso</span>' : '';
+  const fallidaExtra = Boolean(visitaFallida && Number(estado) !== 14);
+  const fallidaHtml = fallidaExtra ? '<span class="status-chip__failed">Visita fallida</span>' : '';
+  return `<span class="chip status-chip status-chip--phase-${meta.fase} s${Math.min(meta.posicion, 15)}${atraso ? ' status-chip--late' : ''}${fallidaExtra ? ' status-chip--failed-visit' : ''}" data-estado="${estado}" aria-label="Estado ${posicion} de ${listarEstados().length}: ${esc(nombre)}${fallidaExtra ? ' · Por visita fallida' : ''}${atraso ? ' · Con atraso' : ''}"><span class="status-chip__step" aria-hidden="true">${posicion}<span> / ${listarEstados().length}</span></span><span class="status-chip__name">${esc(nombre)}</span>${fallidaHtml}${atrasoHtml}</span>`;
+};
 
 export const checklistHtml = (sitio, titulo = 'Requisitos de avance') => {
   const completos = requisitosSitio(sitio);

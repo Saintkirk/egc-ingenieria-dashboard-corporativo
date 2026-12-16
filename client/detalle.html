@@ -19,8 +19,12 @@
       </header>
 
       <main class="content">
+        <section class="card mb-3 site-picker" id="detalle-selector" aria-label="Sitios disponibles"></section>
+
         <div class="card mb-3">
-          <div class="steps" id="detalle-pasos" aria-label="Progreso de 15 estados del sitio"></div>
+          <div class="flow-current-status"><span>Estado actual</span><div id="detalle-estado"></div></div>
+          <div class="steps" id="detalle-pasos" role="list" tabindex="0" aria-label="Progreso del sitio en quince estados"></div>
+          <p class="steps-hint">Desliza horizontalmente para consultar las demás etapas.</p>
         </div>
 
         <div class="grid2">

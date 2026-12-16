@@ -42,7 +42,12 @@ const fileAliases: Record<string, FileType> = {
 };
 
 export function normalizeFiles(files: string[]): FileType[] {
-  return [...new Set(files.map(file => fileAliases[file]).filter(Boolean))];
+  const normalized: FileType[] = [];
+  for (const file of files) {
+    if (file === "plano") normalized.push("plano_dwg", "plano_pdf");
+    else if (fileAliases[file]) normalized.push(fileAliases[file]);
+  }
+  return [...new Set(normalized)];
 }
 
 export function requiredFilesForAction(action: WorkflowAction, type: VisitType | VisitTypeKey, client?: string): FileType[] {
@@ -70,17 +75,17 @@ export function evaluateTransition(action: WorkflowAction, context: WorkflowCont
   const missing = required.filter(file => !context.files.includes(file));
   if (missing.length) return { ok: false, error: `Acción bloqueada: faltan ${missing.join(", ")}.` };
   if (action === "observar" && !context.files.length) return { ok: false, error: "La observación requiere un expediente cargado." };
-  if (action === "facturar" && (!context.clientApproved || context.amount == null || context.amount <= 0)) {
+  if (action === "facturar" && (!context.clientApproved || context.amount == null || !Number.isFinite(context.amount) || context.amount <= 0)) {
     return { ok: false, error: "No se puede facturar sin aprobación del cliente y monto_facturar positivo." };
   }
-  if (action === "facturar_visita_fallida" && (!context.zone || !context.failureTariff || context.failureTariff <= 0)) {
+  if (action === "facturar_visita_fallida" && (!context.zone || !context.failureTariff || !Number.isFinite(context.failureTariff) || context.failureTariff <= 0)) {
     return { ok: false, error: "La visita fallida requiere zona y tarifa aplicable." };
   }
-  if (action === "observar") {
+  if (action === "observar" || action === "derivar_observacion_cliente") {
     if (!context.comment?.trim()) return { ok: false, error: "La observación requiere un comentario." };
     if (context.comment.length > 200) return { ok: false, error: "El comentario no puede superar los 200 caracteres." };
     if (!context.observationDestination || !OBSERVATION_DESTINATIONS.includes(context.observationDestination as never)) {
-      return { ok: false, error: "La observación requiere un destino válido." };
+      return { ok: false, error: "La observación requiere un destino operativo válido." };
     }
   }
   return { ok: true, action, from: context.state, to: transition.to };
@@ -96,5 +101,5 @@ export function actionsFor(context: Omit<WorkflowContext, "files" | "amount" | "
 }
 
 export function mustHaveComment(action: WorkflowAction): boolean {
-  return action === "observar" || action === "anular" || action === "visita_fallida";
+  return action === "observar" || action === "derivar_observacion_cliente" || action === "anular" || action === "visita_fallida";
 }

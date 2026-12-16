@@ -2,7 +2,7 @@
   {
     "id": "0412",
     "nombre": "Cerro Alegre",
-    "cliente": "Entel",
+    "cliente": "WOM",
     "tipo": "TSS Nuevo",
     "comuna": "Valparaíso · Valparaíso",
     "estado": 1,
@@ -17,7 +17,7 @@
     "cliente": "WOM",
     "tipo": "TSS Nuevo",
     "comuna": "Quilicura · Metropolitana",
-    "estado": 3,
+    "estado": 6,
     "latitud": -33.3662,
     "longitud": -70.7351,
     "elevacion": 612,

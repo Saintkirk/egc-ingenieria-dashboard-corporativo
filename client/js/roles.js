@@ -2,9 +2,11 @@
 // En el sistema real la validación vive en el backend (DRF, respuesta 403); aquí se representa
 // en el cliente para que el prototipo muestre el mismo comportamiento.
 
+import { usuarioPorId, usuarioPorDefecto } from '../../shared/demo-users.ts';
+
 const CLAVE_ROL = 'egc-demo-rol';
 // Evita recuperar HTML antiguo sin bundle después de una publicación.
-const UI_VERSION = 'egc-20261125';
+const UI_VERSION = 'egc-20261211';
 
 // links: [archivo, etiqueta, ícono, { deshabilitado }]
 export const ROLES = {
@@ -17,33 +19,46 @@ export const ROLES = {
       links: [
         ['panel.html', 'Panel', 'panel'],
         ['asignacion.html', 'Nueva asignación', 'add'],
-        ['detalle.html', 'Sitios', 'sites']
+        ['detalle.html', 'Sitios', 'sites'],
+        ['crear-estado.html', 'Crear estado', 'add']
       ]
     }]
   },
   revisor: {
     etiqueta: 'Revisor', correo: 'revisor@empresa.cl', identidad: 'Revisor', inicio: 'revisor.html',
-    descripcion: 'Valida informes, croquis y antecedentes antes de pasar a dibujo.',
-    permisos: ['Revisar informes', 'Aprobar', 'Registrar observaciones'],
-    grupos: [{ id: 'control', titulo: 'Control', icono: 'control', links: [['revisor.html', 'Revisión', 'review']] }]
+    descripcion: 'Valida evidencias y planos en revisión, gestiona entregas y registra la respuesta del cliente.',
+    permisos: ['Revisar expedientes', 'Aprobar u observar', 'Registrar entrega y respuesta del cliente'],
+    grupos: [{
+      id: 'control', titulo: 'Control', icono: 'control',
+      links: [
+        ['revisor.html', 'Revisión', 'review'],
+        ['detalle.html', 'Sitios', 'sites']
+      ]
+    }]
   },
   terreno: {
     etiqueta: 'Terreno', correo: 'terreno.a@empresa.cl', identidad: 'Equipo A', inicio: 'terreno.html',
     descripcion: 'Registra visitas y entrega la documentación levantada en terreno.',
-    permisos: ['Registrar visitas', 'Enlazar informes', 'Ver sitios de Equipo A'],
-    grupos: [{ id: 'terreno', titulo: 'Mi trabajo', icono: 'grid', links: [['terreno.html', 'Mis visitas', 'sites']] }]
-  },
-  contratista: {
-    etiqueta: 'Contratista', correo: 'contratista1@empresa.cl', identidad: 'Contratista 1', inicio: 'detalle.html',
-    descripcion: 'Opera visitas y evidencias únicamente en los sitios que tiene asignados.',
-    permisos: ['Ver sitios asignados', 'Registrar evidencias', 'Informar visita'],
-    grupos: [{ id: 'contratista', titulo: 'Mi trabajo', icono: 'grid', links: [['detalle.html', 'Sitios asignados', 'sites']] }]
+    permisos: ['Registrar visitas', 'Enlazar informes', 'Ver sitios de su equipo'],
+    grupos: [{
+      id: 'terreno', titulo: 'Mi trabajo', icono: 'grid',
+      links: [
+        ['terreno.html', 'Mis visitas', 'sites'],
+        ['detalle.html', 'Mis sitios', 'panel']
+      ]
+    }]
   },
   dibujante: {
     etiqueta: 'Dibujante', correo: 'dibujante2@empresa.cl', identidad: 'Dibujante 2', inicio: 'dibujante.html',
     descripcion: 'Produce y entrega planos de los sitios asignados.',
     permisos: ['Ver asignaciones propias', 'Enlazar planos', 'Ver detalle del sitio'],
-    grupos: [{ id: 'dibujo', titulo: 'Mi trabajo', icono: 'grid', links: [['dibujante.html', 'Mis planos', 'plan']] }]
+    grupos: [{
+      id: 'dibujo', titulo: 'Mi trabajo', icono: 'grid',
+      links: [
+        ['dibujante.html', 'Mis planos', 'plan'],
+        ['detalle.html', 'Mis sitios', 'sites']
+      ]
+    }]
   }
 };
 
@@ -51,7 +66,8 @@ export const ROLES = {
 export const PANTALLAS = {
   'panel.html': ['jefe'],
   'asignacion.html': ['jefe'],
-  'detalle.html': ['jefe', 'revisor', 'terreno', 'contratista', 'dibujante'],
+  'crear-estado.html': ['jefe'],
+  'detalle.html': ['jefe', 'revisor', 'terreno', 'dibujante'],
   'revisor.html': ['revisor'],
   'terreno.html': ['terreno'],
   'dibujante.html': ['dibujante']
@@ -63,30 +79,54 @@ export const MENU_PUBLICO = [{
   links: [['login.html', 'Inicio de sesión', 'panel']]
 }];
 
-const leerRol = () => { try { return localStorage.getItem(CLAVE_ROL); } catch { return null; } };
-const guardarRol = rol => { try { localStorage.setItem(CLAVE_ROL, rol); } catch { /* sin almacenamiento */ } };
-const borrarRol = () => { try { localStorage.removeItem(CLAVE_ROL); } catch { /* sin almacenamiento */ } };
+const CLAVE_USUARIO = 'egc-demo-usuario';
+const leer = clave => { try { return localStorage.getItem(clave); } catch { return null; } };
+const escribir = (clave, valor) => { try { localStorage.setItem(clave, valor); } catch { /* sin almacenamiento */ } };
+const borrar = clave => { try { localStorage.removeItem(clave); } catch { /* sin almacenamiento */ } };
+const guardarSesion = usuario => { escribir(CLAVE_ROL, usuario.rol); escribir(CLAVE_USUARIO, usuario.id); };
 
-export function iniciarSesionDemo(rol) {
-  if (!Object.hasOwn(ROLES, rol)) return false;
-  guardarRol(rol);
+// Acepta el id de un usuario del catálogo o, por compatibilidad, un rol (usa su usuario por defecto).
+export function iniciarSesionDemo(usuarioORol) {
+  const usuario = usuarioPorId(usuarioORol) ?? usuarioPorDefecto(usuarioORol);
+  if (!usuario || !Object.hasOwn(ROLES, usuario.rol)) return false;
+  guardarSesion(usuario);
   return true;
+}
+
+// Usuario de la sesión simulada. Prioridad: ?usuario= en la URL, el usuario guardado
+// (si su rol coincide con ?rol=), el usuario por defecto de ?rol= y, por último, el de la pantalla.
+function resolverUsuarioSesion(permitidos) {
+  const params = new URLSearchParams(location.search);
+  const pedidoUsuario = usuarioPorId(params.get('usuario'));
+  if (pedidoUsuario) return pedidoUsuario;
+  const pedidoRol = params.get('rol');
+  const guardado = usuarioPorId(leer(CLAVE_USUARIO));
+  const rolValido = Object.hasOwn(ROLES, pedidoRol ?? '') ? pedidoRol : null;
+  if (guardado && (!rolValido || guardado.rol === rolValido)) return guardado;
+  return usuarioPorDefecto(rolValido) ?? usuarioPorDefecto(leer(CLAVE_ROL)) ?? usuarioPorDefecto(permitidos[0]);
 }
 
 export function resolverSesion(ruta) {
   const permitidos = PANTALLAS[ruta];
   if (!permitidos) {
-    if (ruta === 'login.html') borrarRol(); // entrar al ingreso equivale a cerrar sesión
-    return { publica: true, rol: null, permitido: true };
+    if (ruta === 'login.html') { borrar(CLAVE_ROL); borrar(CLAVE_USUARIO); } // entrar al ingreso equivale a cerrar sesión
+    return { publica: true, rol: null, usuario: null, permitido: true };
   }
-  const pedido = new URLSearchParams(location.search).get('rol');
-  const rol = [pedido, leerRol()].find(r => Object.hasOwn(ROLES, r ?? '')) ?? permitidos[0];
-  guardarRol(rol);
-  return { publica: false, rol, permitido: permitidos.includes(rol) };
+  const usuario = resolverUsuarioSesion(permitidos);
+  guardarSesion(usuario);
+  return { publica: false, rol: usuario.rol, usuario, permitido: permitidos.includes(usuario.rol) };
 }
 
-// Enlaces internos: conservan el rol para que la sesión simulada sea explícita
+// Enlaces internos: conservan el rol para que la sesión simulada sea explícita.
+// El usuario concreto viaja en localStorage; ?usuario= permite compartir un enlace a un usuario.
 export function urlPara(archivo, rol, params = {}) {
   const q = new URLSearchParams({ rol, ...params, v: UI_VERSION });
   return `${archivo}?${q}`;
 }
+
+// Etiqueta visible de un usuario: «Terreno · Equipo B», «Dibujante · Dibujante 1» o «Jefe de área».
+export const etiquetaUsuario = usuario => {
+  if (!usuario) return '';
+  const rol = ROLES[usuario.rol]?.etiqueta ?? usuario.rol;
+  return rol === usuario.nombre ? rol : `${rol} · ${usuario.nombre}`;
+};
