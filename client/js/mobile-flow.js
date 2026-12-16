@@ -175,6 +175,11 @@ function iniciar(rol, obtenerActor, filtro, vacio) {
       } else {
         datos = { fechaVisita };
       }
+    } else if (accionId === 'plano') {
+      const carga = await abrirModalEvidencia({ tipo: 'plano', etiquetaTipo: 'Plano PN', sitio });
+      if (!carga) return;
+      const registro = registrarEvidencia(id, 'plano', carga.nombre, actor, { url: carga.url, nota: carga.nota });
+      if (!registro.ok) { avisoRechazo(registro.error, ROLES[rol].etiqueta); return; }
     }
     const r = aplicarAccion(id, accionId, actor, datos);
     if (!r.ok) { avisoRechazo(r.error, ROLES[rol].etiqueta); return; }
